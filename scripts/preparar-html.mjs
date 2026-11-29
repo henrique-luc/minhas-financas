@@ -11,10 +11,18 @@
 //     tudo sozinho e faz cópias automáticas).
 //  3. Acrescenta, na página Ajustes, um quadro "Backup e dados" para quem
 //     precisar trazer dados de outro lugar (por exemplo, da versão no navegador).
+//  4. TRANCA as páginas que ainda não foram finalizadas (veja PAGINAS_BLOQUEADAS).
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+// Páginas trancadas na versão distribuída. Elas aparecem no menu com um cadeado
+// e avisam "em breve" ao clicar. Para liberar uma página, REMOVA o nome dela da
+// lista, rode "npm.cmd run preparar" e publique uma nova versão.
+// Nomes possíveis: "ano" (Ano), "metas" (Metas), "mae" (Dívidas), "lista" (Compras),
+// "str" (Assinaturas), "cfg" (Ajustes).
+const PAGINAS_BLOQUEADAS = ["ano", "metas", "mae", "lista"];
 
 const origem = process.argv[2];
 if (!origem) {
@@ -67,6 +75,17 @@ trocar(
 function viewCfg(){`,
   "início da função viewCfg"
 );
+
+// 4) Páginas trancadas
+trocar(
+  "function setTab(t){tab=t;render()}",
+  "var LOCK=" + JSON.stringify(PAGINAS_BLOQUEADAS) + ";function setTab(t){if(LOCK.indexOf(t)>-1){toast('Esta página ainda está em desenvolvimento e será liberada em breve.');return}tab=t;render()}",
+  "função setTab"
+);
+trocar("function render(){", "function render(){if(LOCK.indexOf(tab)>-1)tab='mes';", "início da função render");
+trocar("(tab===t[0]?'on':'')", "(tab===t[0]?'on':'')+(LOCK.indexOf(t[0])>-1?' lk':'')", "classe dos botões das abas");
+trocar("'+t[1]+'</button>'", String.raw`'+(LOCK.indexOf(t[0])>-1?'🔒 '+t[1].replace(/^\S+\s/,''):t[1])+'</button>'`, "texto dos botões das abas");
+trocar("</style>", ".tabs button.lk{opacity:.55}\n</style>", "fim do CSS");
 
 fs.writeFileSync(destino, html, "utf8");
 console.log("Pronto: app/index.html gerado (" + Math.round(html.length / 1024) + " KB).");

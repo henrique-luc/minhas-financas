@@ -43,7 +43,7 @@ O instalador fica em `dist/` (algo como `Minhas Finanças Setup 1.0.0.exe`). Ao 
    git add .
    git commit -m "primeira versão"
    git branch -M main
-   git remote add origin https://github.com/SEU_USUARIO/minhas-financas.git
+   git remote add origin https://github.com/Henrique_Luciano/minhas-financas.git
    git push -u origin main
    ```
    O `.gitignore` já impede que o arquivo `financas.html` (com seus dados pessoais), o `node_modules` e o `dist` sejam enviados. **Repositório público = todo mundo vê o código. Nunca coloque backups nem dados pessoais nele.**
