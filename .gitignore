@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+# O arquivo completo do app contém dados pessoais: NUNCA suba para o GitHub.
+/financas.html
+*.json.bak

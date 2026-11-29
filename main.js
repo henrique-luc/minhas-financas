@@ -1,0 +1,324 @@
+// Processo principal do programa desktop "Minhas Finanças".
+//
+// O que ele faz:
+//  - abre a janela com o app (app/index.html);
+//  - guarda os dados no próprio computador (o localStorage do programa fica na
+//    pasta de dados do usuário, que NÃO é apagada quando o programa é atualizado);
+//  - faz uma cópia de segurança automática por dia;
+//  - verifica e instala atualizações sozinho (electron-updater).
+
+const { app, BrowserWindow, Menu, dialog, shell, session } = require("electron");
+const { autoUpdater } = require("electron-updater");
+const path = require("path");
+const fs = require("fs");
+
+// Mesma chave usada em app/index.html (variável K). Se mudar lá, mude aqui.
+const CHAVE = "fin_v1";
+
+let janela = null;
+let verificacaoManual = false;
+
+app.setAppUserModelId("com.minhasfinancas.app");
+
+// ---------------------------------------------------------------------------
+// Só permite abrir uma janela do programa por vez
+// ---------------------------------------------------------------------------
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (janela) {
+      if (janela.isMinimized()) janela.restore();
+      janela.focus();
+    }
+  });
+  app.whenReady().then(iniciar);
+  app.on("window-all-closed", () => app.quit());
+}
+
+function iniciar() {
+  // O app não precisa de câmera, microfone, localização etc.
+  session.defaultSession.setPermissionRequestHandler((_wc, _permissao, resposta) => resposta(false));
+
+  criarJanela();
+  Menu.setApplicationMenu(montarMenu());
+  iniciarAtualizacoes();
+
+  // Cópia de segurança: pouco depois de abrir e a cada 6 horas.
+  setTimeout(() => backupAutomatico().catch(console.error), 15000);
+  setInterval(() => backupAutomatico().catch(console.error), 6 * 60 * 60 * 1000);
+}
+
+function criarJanela() {
+  janela = new BrowserWindow({
+    width: 1100,
+    height: 860,
+    minWidth: 380,
+    minHeight: 600,
+    title: "Minhas Finanças",
+    backgroundColor: "#dff2ff",
+    icon: path.join(__dirname, "build", "icon.png"),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  janela.loadFile(path.join(__dirname, "app", "index.html"));
+
+  // Links externos abrem no navegador, nunca dentro do programa.
+  janela.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: "deny" };
+  });
+  janela.webContents.on("will-navigate", (evento, url) => {
+    if (!url.startsWith("file://")) {
+      evento.preventDefault();
+      shell.openExternal(url);
+    }
+  });
+
+  // Ao fechar, faz o backup antes de sair.
+  janela.on("close", async (evento) => {
+    if (janela.__podeFechar) return;
+    evento.preventDefault();
+    try {
+      await backupAutomatico();
+    } catch (erro) {
+      console.error("Backup ao fechar falhou:", erro);
+    }
+    janela.__podeFechar = true;
+    janela.close();
+  });
+  janela.on("closed", () => {
+    janela = null;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Backups
+// ---------------------------------------------------------------------------
+function pastaBackups() {
+  const pasta = path.join(app.getPath("userData"), "backups");
+  fs.mkdirSync(pasta, { recursive: true });
+  return pasta;
+}
+
+function dataHoje() {
+  const d = new Date();
+  const dois = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+}
+
+// Lê, como texto, os dados que o app guardou (o mesmo texto do "Copiar backup").
+async function lerDados() {
+  if (!janela || janela.isDestroyed()) return null;
+  try {
+    return await janela.webContents.executeJavaScript(`localStorage.getItem(${JSON.stringify(CHAVE)})`);
+  } catch {
+    return null;
+  }
+}
+
+// Dois tipos de cópia:
+//  - financas-AAAA-MM-DD.json : a primeira do dia (guardamos as 30 mais recentes);
+//  - financas-ultimo.json     : sempre a mais recente.
+async function backupAutomatico() {
+  const dados = await lerDados();
+  if (!dados) return;
+  const pasta = pastaBackups();
+
+  fs.writeFileSync(path.join(pasta, "financas-ultimo.json"), dados, "utf8");
+
+  const doDia = path.join(pasta, `financas-${dataHoje()}.json`);
+  if (!fs.existsSync(doDia)) fs.writeFileSync(doDia, dados, "utf8");
+
+  const antigos = fs
+    .readdirSync(pasta)
+    .filter((nome) => /^financas-\d{4}-\d{2}-\d{2}\.json$/.test(nome))
+    .sort();
+  while (antigos.length > 30) fs.unlinkSync(path.join(pasta, antigos.shift()));
+}
+
+async function exportarBackup() {
+  const dados = await lerDados();
+  if (!dados) {
+    dialog.showMessageBox(janela, { type: "info", message: "Ainda não há dados para exportar." });
+    return;
+  }
+  const r = await dialog.showSaveDialog(janela, {
+    title: "Exportar backup",
+    defaultPath: `financas-backup-${dataHoje()}.json`,
+    filters: [{ name: "Backup", extensions: ["json"] }],
+  });
+  if (r.canceled || !r.filePath) return;
+  fs.writeFileSync(r.filePath, dados, "utf8");
+}
+
+async function importarBackup() {
+  const r = await dialog.showOpenDialog(janela, {
+    title: "Importar backup",
+    properties: ["openFile"],
+    filters: [{ name: "Backup", extensions: ["json", "txt"] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return;
+
+  let texto;
+  try {
+    texto = fs.readFileSync(r.filePaths[0], "utf8").trim();
+    const objeto = JSON.parse(texto);
+    if (!objeto || !Array.isArray(objeto.tx)) throw new Error("formato inesperado");
+  } catch {
+    dialog.showMessageBox(janela, { type: "error", message: "Este arquivo não parece ser um backup do Minhas Finanças." });
+    return;
+  }
+
+  const c = await dialog.showMessageBox(janela, {
+    type: "warning",
+    buttons: ["Importar", "Cancelar"],
+    defaultId: 1,
+    cancelId: 1,
+    message: "Importar este backup vai substituir os dados atuais.",
+    detail: "Uma cópia dos dados atuais fica guardada na pasta de backups automáticos.",
+  });
+  if (c.response !== 0) return;
+
+  await backupAutomatico(); // guarda o estado atual antes de substituir
+  await janela.webContents.executeJavaScript(
+    `localStorage.setItem(${JSON.stringify(CHAVE)}, ${JSON.stringify(texto)}); location.reload();`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Menu
+// ---------------------------------------------------------------------------
+function montarMenu() {
+  const modelo = [
+    {
+      label: "Arquivo",
+      submenu: [
+        { label: "Exportar backup…", click: exportarBackup },
+        { label: "Importar backup…", click: importarBackup },
+        { label: "Abrir pasta dos backups automáticos", click: () => shell.openPath(pastaBackups()) },
+        { type: "separator" },
+        { label: "Sair", role: "quit" },
+      ],
+    },
+    {
+      label: "Editar",
+      submenu: [
+        { label: "Desfazer", role: "undo" },
+        { label: "Refazer", role: "redo" },
+        { type: "separator" },
+        { label: "Recortar", role: "cut" },
+        { label: "Copiar", role: "copy" },
+        { label: "Colar", role: "paste" },
+        { label: "Selecionar tudo", role: "selectAll" },
+      ],
+    },
+    {
+      label: "Exibir",
+      submenu: [
+        { label: "Aumentar zoom", role: "zoomIn" },
+        { label: "Diminuir zoom", role: "zoomOut" },
+        { label: "Tamanho normal", role: "resetZoom" },
+        { type: "separator" },
+        { label: "Tela cheia", role: "togglefullscreen" },
+        ...(app.isPackaged ? [] : [{ type: "separator" }, { label: "Ferramentas de desenvolvedor", role: "toggleDevTools" }]),
+      ],
+    },
+    {
+      label: "Ajuda",
+      submenu: [
+        { label: "Verificar atualizações", click: verificarManual },
+        {
+          label: "Sobre",
+          click: () =>
+            dialog.showMessageBox(janela, {
+              type: "info",
+              title: "Sobre",
+              message: "Minhas Finanças",
+              detail: `Versão ${app.getVersion()}\nSeus dados ficam salvos neste computador.`,
+            }),
+        },
+      ],
+    },
+  ];
+  return Menu.buildFromTemplate(modelo);
+}
+
+// ---------------------------------------------------------------------------
+// Atualização automática
+//
+// Funciona só no programa instalado (não em "npm start"). O endereço de onde
+// vêm as atualizações está em package.json, em build.publish.
+// ---------------------------------------------------------------------------
+autoUpdater.autoDownload = true; // baixa sozinho em segundo plano
+autoUpdater.autoInstallOnAppQuit = true; // instala ao fechar, se você escolher "Depois"
+
+autoUpdater.on("update-available", (info) => {
+  if (verificacaoManual) {
+    dialog.showMessageBox(janela, {
+      type: "info",
+      message: `Encontrei a versão ${info.version}.`,
+      detail: "Ela está sendo baixada em segundo plano. Aviso quando estiver pronta.",
+    });
+  }
+});
+
+autoUpdater.on("update-not-available", () => {
+  if (verificacaoManual) {
+    dialog.showMessageBox(janela, { type: "info", message: "Você já está na versão mais recente." });
+  }
+  verificacaoManual = false;
+});
+
+autoUpdater.on("update-downloaded", async (info) => {
+  verificacaoManual = false;
+  const r = await dialog.showMessageBox(janela, {
+    type: "info",
+    buttons: ["Reiniciar agora", "Depois"],
+    defaultId: 0,
+    cancelId: 1,
+    title: "Atualização pronta",
+    message: `A versão ${info.version} foi baixada.`,
+    detail: "Reinicie para instalar. Seus dados não são afetados. Se escolher \"Depois\", ela é instalada quando você fechar o programa.",
+  });
+  if (r.response === 0) {
+    try {
+      await backupAutomatico();
+    } catch (erro) {
+      console.error(erro);
+    }
+    if (janela) janela.__podeFechar = true;
+    autoUpdater.quitAndInstall();
+  }
+});
+
+autoUpdater.on("error", (erro) => {
+  console.error("Erro na atualização:", erro);
+  if (verificacaoManual) {
+    dialog.showMessageBox(janela, {
+      type: "error",
+      message: "Não consegui verificar as atualizações agora.",
+      detail: "Confira sua conexão com a internet e tente de novo mais tarde.",
+    });
+  }
+  verificacaoManual = false;
+});
+
+function iniciarAtualizacoes() {
+  if (!app.isPackaged) return;
+  setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 10000);
+  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
+}
+
+function verificarManual() {
+  if (!app.isPackaged) {
+    dialog.showMessageBox(janela, { type: "info", message: "A verificação de atualizações só funciona no programa instalado." });
+    return;
+  }
+  verificacaoManual = true;
+  autoUpdater.checkForUpdates().catch(() => {});
+}
