@@ -42,6 +42,7 @@
 				"dmg",
 				"zip"
 			],
+			"artifactName": "minhas-financas-${version}-${arch}.${ext}",
 			"icon": "build/icon.png",
 			"category": "public.app-category.finance"
 		},
