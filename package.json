@@ -1,14 +1,15 @@
 {
 	"name": "minhas-financas",
 	"productName": "Minhas Finanças",
-	"version": "1.1.0",
-	"description": "Gestão financeira pessoal (programa para Windows)",
+	"version": "1.2.0",
+	"description": "Gestão financeira pessoal (programa para Windows e macOS)",
 	"main": "main.js",
 	"private": true,
 	"scripts": {
 		"start": "electron .",
 		"preparar": "node scripts/preparar-html.mjs financas.html",
 		"dist": "electron-builder --win",
+		"dist:mac": "electron-builder --mac",
 		"publicar": "electron-builder --win --publish always"
 	},
 	"dependencies": {
@@ -35,6 +36,14 @@
 				"nsis"
 			],
 			"icon": "build/icon.png"
+		},
+		"mac": {
+			"target": [
+				"dmg",
+				"zip"
+			],
+			"icon": "build/icon.png",
+			"category": "public.app-category.finance"
 		},
 		"nsis": {
 			"oneClick": true,
