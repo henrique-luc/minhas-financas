@@ -1,7 +1,7 @@
 {
 	"name": "minhas-financas",
 	"productName": "Minhas Finanças",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"description": "Gestão financeira pessoal (programa para Windows e macOS)",
 	"main": "main.js",
 	"private": true,
