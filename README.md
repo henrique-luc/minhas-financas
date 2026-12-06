@@ -79,7 +79,7 @@ Para gerar um instalador só para testar no seu computador: `npm.cmd run dist` (
 ### O que acontece em quem já tem o programa
 
 - **Windows:** o programa verifica sozinho ao abrir (e a cada 4 horas), baixa em segundo plano e pergunta se quer reiniciar para instalar.
-- **Mac:** o programa avisa que há versão nova e, em **Baixar agora**, abre a página de download. Basta baixar o `.dmg`, abrir e arrastar o programa para **Aplicativos**, substituindo o antigo. (A instalação automática no Mac exige uma assinatura paga da Apple — veja "Avisos de segurança".)
+- **Mac:** o programa avisa que há versão nova e, em **Baixar agora**, abre a página de download. Basta baixar o `.dmg` certo (`arm64` para Macs com chip Apple M1/M2/M3…, `x64` para Macs com Intel; o aviso do programa já diz qual), abrir e arrastar o programa para **Aplicativos**, substituindo o antigo. (A instalação automática no Mac exige uma assinatura paga da Apple — veja "Avisos de segurança".)
 - Nos dois: os dados **não são afetados**. Dá para verificar à mão em **Ajuda → Verificar atualizações**.
 
 ## Trazer os seus dados da versão do navegador

@@ -277,7 +277,7 @@ async function avisarVersaoNoMac(info) {
     title: "Nova versão disponível",
     message: `A versão ${info.version} do Minhas Finanças está disponível.`,
     detail:
-      "Clique em \"Baixar agora\" para abrir a página de download. Baixe o arquivo .dmg, abra-o e arraste o programa para a pasta Aplicativos, substituindo o antigo. Seus dados não são afetados.",
+      `Clique em "Baixar agora" para abrir a página de download. Baixe o arquivo que termina em ${process.arch === "arm64" ? "arm64.dmg" : "x64.dmg"} (o certo para este Mac), abra-o e arraste o programa para a pasta Aplicativos, substituindo o antigo. Seus dados não são afetados.`,
   });
   if (r.response === 0) shell.openExternal(PAGINA_DOWNLOAD);
 }
