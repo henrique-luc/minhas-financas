@@ -1,0 +1,120 @@
+// Funções pequenas usadas no app inteiro: datas, meses, dinheiro e contas.
+
+export const MN = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+// Formas de pagamento que não são cartão.
+export const CASH = ['Pix', 'Débito', 'Boleto', 'Dinheiro'];
+export const CORES_PAGAMENTO = { Pix: '#12a36a', 'Débito': '#64748b', Boleto: '#b45309', Dinheiro: '#15803d' };
+export const PALETA = ['#e5483a', '#ff8a3d', '#3b82f6', '#06b6d4', '#a855f7', '#ec4899', '#84cc16'];
+
+/** Valor em reais: 1234.5 -> "R$ 1.234,50" */
+export function R(v) {
+  return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function uid() {
+  return Math.random().toString(36).slice(2, 9);
+}
+
+/** Data -> "AAAA-MM-DD" (no fuso do computador) */
+export function fd(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+export function hoje() {
+  return fd(new Date());
+}
+
+/** Mês atual, "AAAA-MM" */
+export function mesAtual() {
+  return hoje().slice(0, 7);
+}
+
+/** "AAAA-MM-DD" -> "DD/MM" */
+export function br(s) {
+  const p = s.split('-');
+  return p[2] + '/' + p[1];
+}
+
+export function sum(a) {
+  return a.reduce((x, t) => x + t.v, 0);
+}
+
+/** Soma i meses a "AAAA-MM" */
+export function addM(m, i) {
+  const p = m.split('-').map(Number);
+  const d = new Date(p[0], p[1] - 1 + i, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+/** "AAAA-MM" -> "jan/2026" */
+export function lbl(m) {
+  const p = m.split('-');
+  return MN[p[1] - 1].slice(0, 3).toLowerCase() + '/' + p[0];
+}
+
+/** Nome do mês de "AAAA-MM" */
+export function nomeMes(m) {
+  return MN[+m.split('-')[1] - 1];
+}
+
+/** "AAAA-MM" -> número sequencial do mês */
+export function mIdx(m) {
+  const p = m.split('-');
+  return +p[0] * 12 + +p[1] - 1;
+}
+
+/** número sequencial do mês -> "AAAA-MM" */
+export function mkm(i) {
+  return Math.floor(i / 12) + '-' + String((i % 12) + 1).padStart(2, '0');
+}
+
+export function az(a, b) {
+  return a.localeCompare(b, 'pt-BR');
+}
+
+/** Texto sem acento, minúsculo e sem espaços nas pontas */
+export function norm(s) {
+  return String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+/**
+ * Lê um valor digitado. Aceita vírgula e contas simples: "16+16", "10,50*2".
+ * Retorna NaN se não for um valor válido.
+ */
+export function ev(s) {
+  s = String(s).replace(/\s/g, '').replace(/,/g, '.');
+  if (!s || !/^[0-9.+\-*/]+$/.test(s)) return NaN;
+  const tm = s.match(/[+-]?[^+-]+/g);
+  if (!tm || tm.join('') !== s) return NaN;
+  let tot = 0;
+  for (let i = 0; i < tm.length; i++) {
+    let t = tm[i];
+    let sg = 1;
+    if (t[0] === '+') t = t.slice(1);
+    else if (t[0] === '-') {
+      sg = -1;
+      t = t.slice(1);
+    }
+    const q = t.split(/([*/])/);
+    let v = parseFloat(q[0]);
+    for (let j = 1; j < q.length; j += 2) {
+      const n = parseFloat(q[j + 1]);
+      v = q[j] === '*' ? v * n : v / n;
+    }
+    tot += sg * v;
+  }
+  return isFinite(tot) ? Math.round(tot * 100) / 100 : NaN;
+}
+
+/** Se o texto for uma conta ("16+16"), devolve o resultado ("32"); senão, o próprio texto. */
+export function resolverConta(texto) {
+  const v = ev(texto);
+  if (!isNaN(v) && /[+\-*/]/.test(texto.replace(/^-/, ''))) return String(v).replace('.', ',');
+  return texto;
+}
+
+/** Número -> texto para campo de valor: 12.5 -> "12,5" */
+export function valorCampo(v) {
+  return v ? String(v).replace('.', ',') : '';
+}

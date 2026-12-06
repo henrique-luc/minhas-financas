@@ -1,0 +1,124 @@
+// Lista de lançamentos com cabeçalho que ordena ao clicar.
+//
+// pb (o "formato" da lista):
+//   0 = parcelados (com coluna de parcela)
+//   1 = entradas / investimentos / dívidas (só descrição, data e valor)
+//   2 = gastos (com categoria e pagamento)
+
+import { S, commit } from '../lib/store.js';
+import { ofs, ovs, pc } from '../lib/calc.js';
+import { R, br } from '../lib/util.js';
+import { useUI } from './contexto.jsx';
+import { Chip } from './comuns.jsx';
+import { EditarLancamento, DividirGasto, SomarValor } from '../dialogos/Lancamentos.jsx';
+
+function ordenar(arr, sort) {
+  const valor = (t) => {
+    const k = sort.k;
+    return k === 'v' ? t.v : k === 'c' ? t.c || '' : k === 'pay' ? t.pay || '' : k === 'd' ? t.d : t.date;
+  };
+  return arr.slice().sort((a, b) => {
+    const av = valor(a);
+    const bv = valor(b);
+    return (av < bv ? -1 : av > bv ? 1 : 0) * sort.d;
+  });
+}
+
+function Coluna({ rotulo, chave }) {
+  const { sort, setSort } = useUI();
+  return (
+    <span className="hs" onClick={() => setSort(chave)}>
+      {rotulo}
+      {sort.k === chave ? (sort.d === 1 ? ' ▲' : ' ▼') : ''}
+    </span>
+  );
+}
+
+export function CabecalhoLista({ pb }) {
+  if (pb === 1) {
+    return (
+      <div className="row th t2">
+        <Coluna rotulo="Descrição" chave="d" />
+        <div className="mt"><Coluna rotulo="Data" chave="date" /></div>
+        <span className="v"><Coluna rotulo="Valor" chave="v" /></span>
+        <span />
+      </div>
+    );
+  }
+  return (
+    <div className={'row th ' + (pb === 2 ? 't3' : 't')}>
+      <Coluna rotulo="Descrição" chave="d" />
+      <div className="mt">
+        <Coluna rotulo="Data" chave="date" />
+        <Coluna rotulo="Categoria / local" chave="c" />
+        <Coluna rotulo="Pagamento" chave="pay" />
+        {pb === 0 && <span>Parcela</span>}
+      </div>
+      <span className="v"><Coluna rotulo="Valor" chave="v" /></span>
+      <span />
+    </div>
+  );
+}
+
+export function ListaLancamentos({ arr, pb, vazio = '' }) {
+  const { sort } = useUI();
+  if (!arr.length) return <div className="empty">{vazio}</div>;
+  return (
+    <>
+      <CabecalhoLista pb={pb} />
+      {ordenar(arr, sort).map((t) => <Linha key={t.id} t={t} s={pb} />)}
+    </>
+  );
+}
+
+function Linha({ t, s }) {
+  const { setTab, abrir } = useUI();
+  const cor = t.pay ? pc(t.pay) : '';
+  const outros = ofs(t);
+  const excluir = () => {
+    S.tx = S.tx.filter((x) => x.id !== t.id);
+    commit();
+  };
+  return (
+    <div className={'row ' + (s === 1 ? 't2' : s === 2 ? 't3' : 't')} style={cor ? { '--c': cor } : undefined}>
+      <span className="n">
+        <b>{t.d}</b>
+        {outros.length > 0 && (
+          <small>com {outros.map((q) => q.w + ' ' + R(q.v)).join(', ')} (sua parte {R(t.v - ovs(t))})</small>
+        )}
+        {t.x && t.x.length > 0 && <small>inclui extras: {t.x.map((v) => '+' + R(v)).join(' ')}</small>}
+      </span>
+      <div className="mt">
+        <span className="dt">{br(t.date)}</span>
+        {s !== 1 && (
+          <>
+            <span className="ct">{t.c}</span>
+            <span className="pg"><Chip n={t.pay} /></span>
+          </>
+        )}
+        {s === 0 && <span className="pa" title="Parcela">{t.par || ''}</span>}
+      </div>
+      <span className="v">
+        {R(t.v)}
+        {s === 0 && t.par && <small className="tt">total {R(t.v * (+t.par.split('/')[1] || 1))}</small>}
+      </span>
+      <span className="ac">
+        {t.as ? (
+          <button className="x ed" aria-label="Gerenciar em Assinaturas" title="Gerenciar em Assinaturas" onClick={() => setTab('str')}>↗</button>
+        ) : (
+          <>
+            <button className="x ed" aria-label="Editar" title="Editar" onClick={() => abrir(<EditarLancamento id={t.id} />)}>✎</button>
+            {s === 1 ? (
+              t.k === 'in' && (
+                <button className="x ed" aria-label="Somar valor" title="Somar valor recebido" onClick={() => abrir(<SomarValor id={t.id} />)}>+</button>
+              )
+            ) : (
+              <button className="x" aria-label="Dividir" title="Dividir com alguém" onClick={() => abrir(<DividirGasto id={t.id} />)}>÷</button>
+            )}
+            <button className="x" aria-label="Excluir" title="Excluir" onClick={excluir}>×</button>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}

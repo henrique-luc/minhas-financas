@@ -1,0 +1,268 @@
+// Janelas ligadas aos lançamentos: editar, dividir com pessoas, somar valor
+// e data de recebimento.
+
+import { useState } from 'react';
+import { S, commit } from '../lib/store.js';
+import { ofs, ovs, formasPagamento } from '../lib/calc.js';
+import { R, ev, hoje, sum, valorCampo } from '../lib/util.js';
+import { Dialogo, useUI } from '../ui/contexto.jsx';
+import { Campo, SelectCategoria } from '../ui/comuns.jsx';
+
+function acharLancamento(id) {
+  return S.tx.find((x) => x.id === id);
+}
+
+export function EditarLancamento({ id }) {
+  const { fechar, toast } = useUI();
+  const t = acharLancamento(id);
+  const [d, setD] = useState(t ? t.d : '');
+  const [dt, setDt] = useState(t ? t.date : '');
+  const [v, setV] = useState(t ? valorCampo(t.v) : '');
+  const [k, setK] = useState(t ? t.k : '');
+  const [c, setC] = useState(t ? t.c || '' : '');
+  const pays = formasPagamento();
+  if (t && t.pay && pays.indexOf(t.pay) < 0) pays.push(t.pay);
+  const [pay, setPay] = useState(t ? (pays.includes(t.pay) ? t.pay : pays[0]) : '');
+  if (!t) return null;
+
+  const gasto = t.k === 'fixo' || t.k === 'var';
+  const invOuDivida = t.k === 'inv' || t.k === 'divpag';
+
+  const salvar = () => {
+    const valor = ev(v) || 0;
+    if (!d.trim() || !(valor > 0)) {
+      toast('Preencha a descrição e um valor maior que zero.');
+      return;
+    }
+    if (ovs(t) > valor + 0.004) {
+      toast('A soma das partes das outras pessoas passa do novo valor. Ajuste primeiro em ÷.');
+      return;
+    }
+    t.d = d.trim();
+    t.date = dt || t.date;
+    t.v = valor;
+    if (invOuDivida) t.k = k;
+    if (gasto) {
+      t.k = k;
+      t.c = c;
+      t.pay = pay;
+    }
+    commit();
+    fechar();
+  };
+
+  return (
+    <Dialogo titulo="Editar lançamento" botoes={[['Salvar', salvar]]}>
+      <Campo rotulo="Descrição" value={d} onChange={(e) => setD(e.target.value)} />
+      <Campo rotulo="Data" type="date" value={dt} onChange={(e) => setDt(e.target.value)} />
+      <Campo rotulo="Valor (R$, aceita somas como 16+16)" inputMode="text" value={v} onChange={(e) => setV(e.target.value)} />
+      {invOuDivida && (
+        <label className="fl">
+          Tipo
+          <select value={k} onChange={(e) => setK(e.target.value)}>
+            <option value="inv">Guardar / investir</option>
+            <option value="divpag">Pagamento de dívida</option>
+          </select>
+        </label>
+      )}
+      {gasto && (
+        <>
+          <label className="fl">
+            Tipo de gasto
+            <select value={k} onChange={(e) => setK(e.target.value)}>
+              <option value="fixo">Gasto fixo</option>
+              <option value="var">Gasto do dia a dia</option>
+            </select>
+          </label>
+          <label className="fl">
+            Categoria / local
+            <SelectCategoria value={c} onChange={setC} />
+          </label>
+          <label className="fl">
+            Pagamento
+            <select value={pay} onChange={(e) => setPay(e.target.value)}>
+              {pays.map((x) => <option key={x}>{x}</option>)}
+            </select>
+          </label>
+          {t.par && <p className="mu">Parcela {t.par}: a edição vale só para este mês.</p>}
+        </>
+      )}
+    </Dialogo>
+  );
+}
+
+export function SomarValor({ id }) {
+  const { fechar, toast } = useUI();
+  const [x, setX] = useState('');
+  const t = acharLancamento(id);
+  if (!t) return null;
+  const somar = () => {
+    const v = ev(x) || 0;
+    if (!(v > 0)) {
+      toast('Informe um valor maior que zero.');
+      return;
+    }
+    t.v = Math.round((t.v + v) * 100) / 100;
+    t.x = (t.x || []).concat(v);
+    commit();
+    fechar();
+  };
+  return (
+    <Dialogo titulo="Somar ao valor" botoes={[['Somar', somar]]}>
+      <p className="mu">{t.d}: {R(t.v)}. Informe o valor extra que você recebeu (pode somar, ex.: 50+30).</p>
+      <Campo rotulo="Valor a somar (R$)" inputMode="text" value={x} onChange={(e) => setX(e.target.value)} autoFocus />
+    </Dialogo>
+  );
+}
+
+export function EditarDataRecebimento({ chave }) {
+  const { fechar, toast } = useUI();
+  const atual = S.rc[chave];
+  const [d, setD] = useState(typeof atual === 'string' ? atual : hoje());
+  const salvar = () => {
+    if (!d) {
+      toast('Escolha a data.');
+      return;
+    }
+    S.rc[chave] = d;
+    commit();
+    fechar();
+  };
+  return (
+    <Dialogo titulo="Data do recebimento" botoes={[['Salvar', salvar]]}>
+      <p className="mu">Em que dia você recebeu esse valor?</p>
+      <Campo rotulo="Data" type="date" value={d} onChange={(e) => setD(e.target.value)} />
+    </Dialogo>
+  );
+}
+
+/** Dividir um gasto já lançado (botão ÷ da lista) */
+export function DividirGasto({ id }) {
+  const t = acharLancamento(id);
+  if (!t) return null;
+  const atuais = ofs(t);
+  return (
+    <DividirComPessoas
+      titulo="Dividir gasto"
+      total={t.v}
+      lista={atuais}
+      aoSalvar={(l) => {
+        delete t.o;
+        if (l.length) t.os = l;
+        else delete t.os;
+        commit();
+      }}
+      aoRemover={
+        atuais.length
+          ? () => {
+              delete t.o;
+              delete t.os;
+              commit();
+            }
+          : null
+      }
+    />
+  );
+}
+
+/**
+ * Janela "Dividir com pessoas": cada linha é uma pessoa e quanto ela paga.
+ * aoSalvar recebe [{w: nome, v: valor}].
+ */
+export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover }) {
+  const { fechar, toast } = useUI();
+  const [linhas, setLinhas] = useState(() => {
+    const l = (lista || []).map((q) => ({ w: q.w, t: valorCampo(q.v) }));
+    return l.length ? l : [{ w: '', t: '' }];
+  });
+  const [incluirVoce, setIncluirVoce] = useState(true);
+
+  const comNome = linhas.filter((r) => r.w.trim());
+  // Se só uma pessoa tem nome e o valor está vazio, ela paga o total.
+  const valorDe = (r) => {
+    const v = ev(r.t);
+    if (!(v > 0) && !r.t.trim() && r.w.trim() && comNome.length === 1) return total;
+    return v;
+  };
+  const soma = linhas.reduce((s, r) => {
+    const v = valorDe(r);
+    return v > 0 ? s + v : s;
+  }, 0);
+  const sua = total - soma;
+
+  const mudar = (i, campo, valor) => setLinhas((ls) => ls.map((r, j) => (j === i ? { ...r, [campo]: valor } : r)));
+  const remover = (i) =>
+    setLinhas((ls) => {
+      const n = ls.filter((_, j) => j !== i);
+      return n.length ? n : [{ w: '', t: '' }];
+    });
+
+  const dividirIgual = () => {
+    const ns = linhas.filter((r) => r.w.trim());
+    if (!ns.length) {
+      toast('Escreva o nome de pelo menos uma pessoa.');
+      return;
+    }
+    const n = ns.length + (incluirVoce ? 1 : 0);
+    const parte = valorCampo(Math.round((total / n) * 100) / 100);
+    setLinhas(ns.map((r) => ({ ...r, t: parte })).concat(linhas.filter((r) => !r.w.trim())));
+  };
+
+  const salvar = () => {
+    const l = [];
+    const visto = {};
+    for (const r of linhas) {
+      const w = r.w.trim();
+      if (!w && !r.t.trim()) continue;
+      const v = valorDe(r);
+      if (!w) {
+        toast('Falta o nome de uma pessoa.');
+        return;
+      }
+      if (!(v > 0)) {
+        toast('Informe o valor de ' + w + ' (ou use o botão Total).');
+        return;
+      }
+      const k = w.toLowerCase();
+      if (visto[k]) {
+        toast(w + ' aparece mais de uma vez. Junte os valores numa linha só.');
+        return;
+      }
+      visto[k] = 1;
+      l.push({ w, v: Math.round(v * 100) / 100 });
+    }
+    if (sum(l) > total + 0.004) {
+      toast('A soma das partes passa do valor do gasto (' + R(total) + ').');
+      return;
+    }
+    aoSalvar(l);
+    fechar();
+  };
+
+  const botoes = [['Salvar', salvar]];
+  if (aoRemover) botoes.push(['Tirar divisão', () => { aoRemover(); fechar(); }]);
+
+  return (
+    <Dialogo titulo={titulo} botoes={botoes}>
+      <p className="mu">
+        Valor do gasto: {R(total)}. Informe cada pessoa e quanto ela paga. Para a pessoa pagar o valor todo, use o botão Total (ou deixe o valor vazio, se for só uma pessoa).
+      </p>
+      {linhas.map((r, i) => (
+        <div key={i} className="row" style={{ gap: 6, borderTop: 0, padding: '4px 0' }}>
+          <input list="ppl" placeholder="Nome" aria-label="Nome" value={r.w} style={{ flex: 1.4 }} onChange={(e) => mudar(i, 'w', e.target.value)} />
+          <input placeholder="R$ (aceita somas)" aria-label="Valor" value={r.t} style={{ flex: 1 }} onChange={(e) => mudar(i, 't', e.target.value)} />
+          <button type="button" className="btn sm" title="A pessoa paga o valor todo" onClick={() => mudar(i, 't', valorCampo(total))}>Total</button>
+          <button className="x" aria-label="Remover pessoa" onClick={() => remover(i)}>×</button>
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
+        <button className="btn sm" onClick={() => setLinhas((ls) => ls.concat({ w: '', t: '' }))}>+ Pessoa</button>
+        <button className="btn sm" onClick={dividirIgual}>Dividir igual</button>
+      </div>
+      <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={incluirVoce} onChange={(e) => setIncluirVoce(e.target.checked)} /> Contar você na divisão igual
+      </label>
+      <b style={{ color: sua < -0.004 ? 'var(--rd)' : 'var(--tx)' }}>{sua < -0.004 ? 'Passou do valor em ' + R(-sua) : 'Sua parte: ' + R(sua)}</b>
+    </Dialogo>
+  );
+}

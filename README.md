@@ -1,69 +1,88 @@
-# Minhas Finanças — programa para Windows
+# Minhas Finanças — programa para Windows e macOS
 
-Este projeto transforma o app de finanças em um programa instalável (`.exe`) que:
+Programa de finanças pessoais instalado no computador, feito com **React** (a interface) e **Electron** (o programa em volta). Ele:
 
 - guarda tudo **no próprio computador** (nada vai para a internet);
 - faz **uma cópia de segurança automática por dia**;
-- **se atualiza sozinho** quando você publica uma versão nova.
+- **se atualiza sozinho no Windows** e **avisa quando há versão nova no Mac**.
 
-> Importante: o conteúdo de `app/index.html` é a versão **limpa** do app (sem os seus dados pessoais). Os seus dados entram depois, por backup (veja o passo 6).
-
-Em todos os comandos abaixo, no PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execução de scripts desabilitada").
+No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execução de scripts desabilitada").
 
 ---
 
-## 1. Preparação (uma vez só)
+## Como o projeto está organizado
 
-1. Tenha o [Node.js](https://nodejs.org) instalado.
-2. Crie uma conta no [GitHub](https://github.com) e um **repositório público** chamado `minhas-financas`.
-3. Abra o `package.json` e troque `SEU_USUARIO_DO_GITHUB` pelo seu usuário (em `build.publish`).
-4. Na pasta do projeto: `npm.cmd install`
+| Arquivo / pasta | O que é |
+| --- | --- |
+| `src/` | **O código do app em React.** É aqui que você mexe para mudar o app. |
+| `src/paginas/` | Uma página por arquivo: `Mes.jsx`, `Assinaturas.jsx`, `Ano.jsx`, `Metas.jsx`, `Dividas.jsx`, `Compras.jsx`, `Ajustes.jsx`. |
+| `src/dialogos/` | As janelas que abrem por cima (editar lançamento, dividir gasto, assinatura…). |
+| `src/ui/` | Peças da tela usadas em vários lugares (lista de lançamentos, formulário de novo lançamento…). |
+| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês e das assinaturas), `util.js` (datas, dinheiro). |
+| `src/config.js` | **Páginas trancadas** ("em breve") e a lista de abas. |
+| `src/estilos.css` | O visual (cores, botões, quadros). |
+| `src/assets/fonts/` | A fonte Fredoka, embutida para funcionar sem internet. |
+| `main.js` | O "programa" em volta do app: janela, menus, backups e atualizações. |
+| `vite.config.mjs` | Configuração do Vite, que transforma o código de `src/` na pasta `app/`. |
+| `app/` | **Gerada automaticamente** pelo `npm.cmd run build`. Não edite (e ela não vai para o GitHub). |
+| `.github/workflows/release.yml` | Gera os instaladores de Windows e Mac no GitHub e publica a Release. |
 
-## 2. Testar sem instalar
+## 1. Preparação (uma vez por computador)
+
+1. Tenha o [Node.js](https://nodejs.org) instalado (versão 22 ou mais nova).
+2. Na pasta do projeto: `npm.cmd install`
+
+## 2. Mexer no app e testar
+
+```
+npm.cmd run dev
+```
+
+Abre o app no **navegador** e atualiza sozinho a cada arquivo salvo em `src/`. É o jeito mais rápido de trabalhar. (Os dados ficam separados dos do programa instalado.)
+
+Para testar como **programa** (com menus, backups etc.):
 
 ```
 npm.cmd start
 ```
 
-Abre o programa numa janela. (A atualização automática não roda neste modo; só no programa instalado.)
+Isso gera a pasta `app/` e abre o programa numa janela. A atualização automática não roda neste modo; só no programa instalado.
 
-## 3. Gerar o instalador (só para testar)
+### Liberar uma página trancada
+
+Abra `src/config.js` e tire o nome da página da lista `PAGINAS_BLOQUEADAS_NA_VERSAO`. Depois lance uma versão nova.
+
+Para ver as páginas trancadas funcionando sem liberar para todo mundo:
 
 ```
-npm.cmd run dist
+$env:VITE_LIBERAR_TUDO="1"; npm.cmd run dev
 ```
 
-O instalador fica em `dist/` (algo como `Minhas Finanças Setup 1.0.0.exe`). Ao instalar, o Windows pode mostrar o aviso "Windows protegeu o computador" (o programa não tem assinatura digital paga). Clique em **Mais informações → Executar assim mesmo**.
+## 3. Lançar uma versão nova
 
-## 4. Publicar a primeira versão (GitHub)
+Quem gera e publica os instaladores é o **GitHub**, para Windows e Mac ao mesmo tempo. Você só precisa enviar uma "tag" de versão:
 
-1. Envie o projeto para o seu repositório:
+1. Aumente o número da `"version"` no `package.json` (por exemplo, `1.3.0` → `1.3.1`). **Sem aumentar a versão, ninguém é atualizado.**
+2. No PowerShell, na pasta do projeto (troque `1.3.1` pela versão nova, igual à do `package.json`):
    ```
-   git init
    git add .
-   git commit -m "primeira versão"
-   git branch -M main
-   git remote add origin https://github.com/Henrique_Luciano/minhas-financas.git
-   git push -u origin main
+   git commit -m "versao 1.3.1"
+   git tag v1.3.1
+   git push origin main --tags
    ```
-   O `.gitignore` já impede que o arquivo `financas.html` (com seus dados pessoais), o `node_modules` e o `dist` sejam enviados. **Repositório público = todo mundo vê o código. Nunca coloque backups nem dados pessoais nele.**
-2. No GitHub, crie um **token de acesso** (Settings → Developer settings → Personal access tokens) com permissão de escrita no conteúdo do repositório. Os nomes das telas do GitHub podem mudar.
-3. No PowerShell, na pasta do projeto:
-   ```
-   $env:GH_TOKEN="cole_o_token_aqui"
-   npm.cmd run publicar
-   ```
-   Isso gera o instalador e cria uma "Release" no GitHub com os arquivos necessários (`.exe`, `latest.yml` e `.blockmap`). Quem instalar o programa passa a receber as atualizações dessa Release.
+3. Acompanhe em **GitHub → Actions**. Em poucos minutos a Release aparece em **GitHub → Releases**.
 
-## 5. Lançar uma atualização
+> Não use o `npm.cmd run publicar` para lançar versões: ele só gera a versão de Windows e pode publicar em duplicidade com o GitHub. Ele continua no `package.json` só como alternativa de emergência.
 
-1. Altere o app (veja "Como atualizar o conteúdo do app" abaixo).
-2. Aumente o número da `"version"` no `package.json` (por exemplo, `1.0.0` → `1.0.1`). **Sem aumentar a versão, ninguém é atualizado.**
-3. Rode de novo `npm.cmd run publicar`.
+Para gerar um instalador só para testar no seu computador: `npm.cmd run dist` (Windows) ou `npm.cmd run dist:mac` (num Mac). O instalador fica em `dist/`.
 
-Quem já tem o programa instalado: ele verifica sozinho ao abrir (e a cada 4 horas), baixa em segundo plano e pergunta se quer reiniciar para instalar. Os dados **não são afetados**. Também dá para verificar à mão em **Ajuda → Verificar atualizações**.
+### O que acontece em quem já tem o programa
 
-## 6. Trazer os seus dados da versão do navegador
+- **Windows:** o programa verifica sozinho ao abrir (e a cada 4 horas), baixa em segundo plano e pergunta se quer reiniciar para instalar.
+- **Mac:** o programa avisa que há versão nova e, em **Baixar agora**, abre a página de download. Basta baixar o `.dmg`, abrir e arrastar o programa para **Aplicativos**, substituindo o antigo. (A instalação automática no Mac exige uma assinatura paga da Apple — veja "Avisos de segurança".)
+- Nos dois: os dados **não são afetados**. Dá para verificar à mão em **Ajuda → Verificar atualizações**.
+
+## Trazer os seus dados da versão do navegador
 
 1. Na versão antiga (no navegador), clique em **Copiar backup**.
 2. No programa instalado, vá em **Ajustes → Backup e dados → Restaurar** e cole o texto.
@@ -71,32 +90,27 @@ Quem já tem o programa instalado: ele verifica sozinho ao abrir (e a cada 4 hor
 
 ## Onde ficam os dados e os backups
 
-- Os dados ficam na pasta de dados do programa, em `%APPDATA%\Minhas Finanças`. Atualizar o programa **não** apaga isso.
+- **Windows:** `%APPDATA%\Minhas Finanças` · **Mac:** `~/Library/Application Support/Minhas Finanças`. Atualizar o programa **não** apaga isso.
+- O formato dos dados é o mesmo desde a versão 1.0 (chave `fin_v1`). Se um dia mudar, ajuste também `src/lib/store.js` e `main.js`.
 - Cópias automáticas: **Arquivo → Abrir pasta dos backups automáticos**. O programa guarda o primeiro backup de cada dia (os últimos 30 dias) e um `financas-ultimo.json`.
 - Backup manual: **Arquivo → Exportar backup…**
 - **Desinstalar** não apaga os dados (configurado assim de propósito).
 
-## Como atualizar o conteúdo do app
+## Avisos de segurança ao instalar
 
-O app completo é um único arquivo HTML. Quando houver uma versão nova dele:
+O programa não tem assinatura digital paga, então os sistemas mostram um aviso na primeira vez:
 
-1. Copie o arquivo para a raiz do projeto com o nome `financas.html` (ele **não** vai para o GitHub, por causa do `.gitignore`).
-2. Rode `npm.cmd run preparar`. Isso gera de novo o `app/index.html` limpo.
-3. Siga o passo 5 (aumentar a versão e publicar).
+- **Windows** ("O Windows protegeu o computador"): clique em **Mais informações → Executar assim mesmo**.
+- **Mac** ("não pode ser aberto porque é de um desenvolvedor não identificado"): no Finder, clique no programa com o **botão direito → Abrir → Abrir**. Em versões novas do macOS, se não aparecer o botão, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 
-## Alternativa: hospedar as atualizações fora do GitHub (por exemplo, Cloudflare R2)
+Para tirar esses avisos seria preciso comprar um certificado: no Windows, um certificado de assinatura de código; no Mac, a conta Apple Developer (que também liberaria a atualização automática no Mac).
 
-Se você preferir manter o código privado, troque o bloco `publish` do `package.json` por:
+## Segurança da página
 
-```json
-"publish": [{ "provider": "generic", "url": "https://ENDERECO-PUBLICO-DOS-ARQUIVOS/" }]
-```
-
-Depois rode `npm.cmd run dist` e envie para esse endereço, a cada versão, os arquivos de `dist/`: o `.exe`, o `.exe.blockmap` e o `latest.yml`. O endereço precisa permitir download público dos arquivos.
+No programa instalado, a página do app só pode usar os próprios arquivos e **não consegue acessar a internet** (regra definida em `vite.config.mjs`). Por isso não use imagens, fontes ou scripts de sites externos no app: coloque os arquivos dentro de `src/assets/`.
 
 ## Problemas comuns
 
 - **`npm` bloqueado no PowerShell:** use `npm.cmd`.
-- **Não atualiza:** confira se a `version` aumentou, se a Release/arquivos estão públicos e se o `owner`/`repo` do `package.json` estão certos.
-- **Versões das ferramentas:** o `package.json` usa versões que eu conheço, mas não consegui instalar nem testar o build neste ambiente. Se o `npm.cmd install` ou o `dist` reclamar de versão, rode `npm.cmd outdated` e atualize `electron`, `electron-builder` e `electron-updater`.
-- **Fonte offline:** o visual usa a fonte Fredoka, baixada da internet. Sem conexão, o programa usa uma fonte parecida do Windows.
+- **Não atualiza:** confira se a `version` aumentou, se a tag (`v1.3.1`) bate com ela, se o build em **GitHub → Actions** terminou com sucesso e se a Release está publicada (não como rascunho).
+- **A tela do programa fica em branco:** rode `npm.cmd run build` e veja se aparece algum erro.

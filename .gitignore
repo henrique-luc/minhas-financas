@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .DS_Store
-# O arquivo completo do app contém dados pessoais: NUNCA suba para o GitHub.
+# Gerada pelo "npm run build" a partir de src/ (não editar à mão).
+/app/
+# Arquivos antigos com dados pessoais: NUNCA suba para o GitHub.
 /financas.html
 *.json.bak

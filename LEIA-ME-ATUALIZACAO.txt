@@ -1,47 +1,34 @@
-ATUALIZAÇÃO 1.1.0 — Minhas Finanças
-===================================
+COMO LANÇAR UMA ATUALIZAÇÃO — Minhas Finanças
+=============================================
 
-Esta atualização leva para o programa instalado tudo o que fizemos no app desde a
-versão 1.0.0, e TRANCA as páginas ainda não finalizadas (Ano, Metas, Dívidas e Compras).
-
-O QUE MUDA PARA QUEM USA
-- Páginas Ano, Metas, Dívidas e Compras ficam com cadeado e avisam "em breve".
-- Nova janela de assinatura (blocos, participantes em etiquetas, prévia, botão X).
-- Gastos divididos com várias pessoas, cada uma com um valor.
-- Assinaturas: rodízio com "a cada N meses", cobrança por mensagem, pausar/cancelar,
-  "Quem me deve", mudanças valendo a partir de um mês.
-- Página Mês: saldo realista, vencimentos, comparação com o mês anterior, seções recolhíveis.
-- Os dados de quem já usa o programa continuam como estão (testei abrindo dados da versão
-  1.0.0 na versão nova: os totais ficaram idênticos).
-
-COMO PUBLICAR (3 passos)
+(Resumo rápido. O passo a passo completo está no README.md.)
 
 0) Segurança: no programa instalado, vá em Arquivo > Exportar backup e guarde o arquivo.
 
-1) Copie os arquivos desta pasta para a pasta do seu projeto, substituindo os antigos:
-      app\index.html
-      scripts\preparar-html.mjs
-      README.md
-   NÃO substitua o package.json (ele tem o seu usuário do GitHub).
+1) Mexa no app (código em src\) e confira, no PowerShell, dentro da pasta do projeto:
+      npm.cmd run dev        (abre no navegador e atualiza a cada mudança)
+      npm.cmd start          (abre como programa)
 
-2) Abra o package.json e mude SÓ o número da versão:
-      "version": "1.0.0"   ->   "version": "1.1.0"
+2) Abra o package.json e aumente SÓ o número da versão, por exemplo:
+      "version": "1.3.0"   ->   "version": "1.3.1"
    Sem aumentar a versão, ninguém recebe a atualização.
 
-3) No PowerShell, dentro da pasta do projeto:
-      $env:GH_TOKEN="cole_seu_token_aqui"
-      npm.cmd run publicar
-
-   (opcional, para guardar o código no GitHub)
+3) Envie para o GitHub com uma tag igual à versão (com um "v" na frente):
       git add .
-      git commit -m "versão 1.1.0"
-      git push
+      git commit -m "versao 1.3.1"
+      git tag v1.3.1
+      git push origin main --tags
+
+   O GitHub gera sozinho os instaladores de Windows e Mac e publica a Release
+   (acompanhe em GitHub > Actions; leva poucos minutos).
+   NÃO rode também o "npm.cmd run publicar" — isso publicaria em duplicidade.
 
 COMO CONFERIR
-- Com o programa já instalado aberto, espere uns instantes ou use Ajuda > Verificar
+- Windows: com o programa aberto, espere uns instantes ou use Ajuda > Verificar
   atualizações. Ele baixa a versão nova e pergunta se quer reiniciar.
-- Depois de reiniciar, o menu deve mostrar as abas Ano, Metas, Dívidas e Compras com 🔒,
-  e os seus dados continuam lá.
+- Mac: o programa avisa que há versão nova e abre a página de download.
+- Depois de atualizar, os seus dados continuam lá.
 
-PARA LIBERAR UMA PÁGINA NO FUTURO
-Veja o começo do arquivo scripts\preparar-html.mjs (lista PAGINAS_BLOQUEADAS) e o README.
+PARA LIBERAR UMA PÁGINA TRANCADA
+Tire o nome dela da lista PAGINAS_BLOQUEADAS_NA_VERSAO em src\config.js
+e lance uma versão nova.

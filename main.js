@@ -253,11 +253,40 @@ function montarMenu() {
 //
 // Funciona só no programa instalado (não em "npm start"). O endereço de onde
 // vêm as atualizações está em package.json, em build.publish.
+//
+// No macOS a instalação automática exige que o programa seja assinado com um
+// certificado pago da Apple. Como o programa não é assinado, no Mac ele apenas
+// AVISA que há versão nova e abre a página de download.
 // ---------------------------------------------------------------------------
-autoUpdater.autoDownload = true; // baixa sozinho em segundo plano
-autoUpdater.autoInstallOnAppQuit = true; // instala ao fechar, se você escolher "Depois"
+const NO_MAC = process.platform === "darwin";
+const PAGINA_DOWNLOAD = "https://github.com/henrique-luc/minhas-financas/releases/latest";
+let versaoJaAvisada = null; // no Mac, avisa uma vez só por versão (a cada abertura)
+
+autoUpdater.autoDownload = !NO_MAC; // Windows: baixa sozinho em segundo plano
+autoUpdater.autoInstallOnAppQuit = !NO_MAC; // Windows: instala ao fechar, se você escolher "Depois"
+
+async function avisarVersaoNoMac(info) {
+  if (!verificacaoManual && versaoJaAvisada === info.version) return;
+  versaoJaAvisada = info.version;
+  verificacaoManual = false;
+  const r = await dialog.showMessageBox(janela, {
+    type: "info",
+    buttons: ["Baixar agora", "Depois"],
+    defaultId: 0,
+    cancelId: 1,
+    title: "Nova versão disponível",
+    message: `A versão ${info.version} do Minhas Finanças está disponível.`,
+    detail:
+      "Clique em \"Baixar agora\" para abrir a página de download. Baixe o arquivo .dmg, abra-o e arraste o programa para a pasta Aplicativos, substituindo o antigo. Seus dados não são afetados.",
+  });
+  if (r.response === 0) shell.openExternal(PAGINA_DOWNLOAD);
+}
 
 autoUpdater.on("update-available", (info) => {
+  if (NO_MAC) {
+    avisarVersaoNoMac(info).catch(console.error);
+    return;
+  }
   if (verificacaoManual) {
     dialog.showMessageBox(janela, {
       type: "info",
