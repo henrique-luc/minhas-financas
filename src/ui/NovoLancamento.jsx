@@ -81,6 +81,7 @@ export function NovoLancamento() {
       toast('A divisão passa do valor do gasto. Refaça em "Dividir com pessoas".');
       return;
     }
+    const grp = n > 1 ? uid() : undefined; // liga as parcelas da mesma compra
     for (let i = 0; i < n; i++) {
       S.tx.push({
         id: uid(), k, date: dt, m: addM(ym, i), d: f.d.trim(),
@@ -88,6 +89,7 @@ export function NovoLancamento() {
         pay: k === 'in' || k === 'inv' ? '' : f.pay,
         par: n > 1 ? i + 1 + '/' + n : '', v, paid: false,
         os: dvs.length ? dvs.map((q) => ({ w: q.w, v: q.v })) : undefined,
+        grp,
       });
     }
     commit();

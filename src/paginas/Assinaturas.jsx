@@ -2,9 +2,9 @@
 
 import { S, commit } from '../lib/store.js';
 import {
-  aPeople, asCalc, cfgFor, contrato, devidos, mensagemCobranca, mensagemCobrarTudo, nextCharge, pnome, porAssin, respDe,
+  aPeople, abatimentos, asCalc, cfgFor, chaveReceber, contrato, devidos, mensagemCobranca, mensagemCobrarTudo, nextCharge, pnome, porAssin, respDe,
 } from '../lib/calc.js';
-import { MN, R, addM, hoje, lbl, mesAtual, sum } from '../lib/util.js';
+import { MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
 import { Chip, Hero } from '../ui/comuns.jsx';
 import { FormAssinatura, EscolherResponsavel, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
@@ -12,7 +12,8 @@ import { FormAssinatura, EscolherResponsavel, PausarAssinatura, MensagemCobranca
 export default function Assinaturas() {
   const { ym, abrir } = useUI();
   const nomeMes = MN[+ym.split('-')[1] - 1].toLowerCase();
-  const A = (S.assin || []).filter((a) => a.ativo !== false);
+  const ordem = S.ordAssin === 'za' ? -1 : 1;
+  const A = (S.assin || []).filter((a) => a.ativo !== false).sort((x, y) => az(x.n || '', y.n || '') * ordem);
   const cur = mesAtual();
   let tot = 0;
   let sua = 0;
@@ -25,14 +26,16 @@ export default function Assinaturas() {
       tot += r.cfg.v;
       sua += r.sua;
       r.os.forEach((o) => {
-        if (S.rc[ym + '|' + o.w + '|' + a.id]) rec += o.v;
-        else pen += o.v;
+        const key = chaveReceber(ym, o.w, a.id);
+        const v = Math.max(0, o.v - sum(abatimentos(key)));
+        if (S.rc[key]) rec += v;
+        else pen += v;
       });
     }
     if (!(a.fim && cur >= a.fim)) {
       const nc = nextCharge(cfgFor(a, cur));
       if (nc && nc.dias <= 7) {
-        avisos.push(a.n + ' cobra ' + (nc.dias === 0 ? 'hoje' : nc.dias === 1 ? 'amanhã' : 'em ' + nc.dias + ' dias') + ' (dia ' + cfgFor(a, cur).dia + ')');
+        avisos.push(a.n + ' vence ' + (nc.dias === 0 ? 'hoje' : nc.dias === 1 ? 'amanhã' : 'em ' + nc.dias + ' dias') + ' (dia ' + cfgFor(a, cur).dia + ')');
       }
     }
   });
@@ -69,7 +72,19 @@ export default function Assinaturas() {
       )}
       <div className="top">
         <h2 style={{ margin: 0 }}>Minhas assinaturas</h2>
-        <button className="btn pri" onClick={() => abrir(<FormAssinatura />)}>Nova assinatura</button>
+        <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button
+            className="btn sm"
+            title="Mudar a ordem das assinaturas"
+            onClick={() => {
+              S.ordAssin = S.ordAssin === 'za' ? 'az' : 'za';
+              commit();
+            }}
+          >
+            {S.ordAssin === 'za' ? 'Z → A' : 'A → Z'}
+          </button>
+          <button className="btn pri" onClick={() => abrir(<FormAssinatura />)}>Nova assinatura</button>
+        </span>
       </div>
       {A.length ? (
         A.map((a) => <CartaoAssinatura key={a.id} A={a} />)
@@ -115,6 +130,7 @@ function LinhaRepasse({ nome, texto, valor, aid }) {
         checked={rc}
         onChange={() => {
           S.rc[chave] = S.rc[chave] ? false : hoje();
+          if (S.rcMes) delete S.rcMes[chave];
           commit();
         }}
       />

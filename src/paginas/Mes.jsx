@@ -1,11 +1,13 @@
 // Página "Mês": saldo, faturas, novo lançamento e as listas do mês.
 
 import { S, commit } from '../lib/store.js';
-import { calc, ofs, ovs, pc } from '../lib/calc.js';
-import { MN, R, addM, br, hoje, mesAtual, sum } from '../lib/util.js';
+import { calc, ovs } from '../lib/calc.js';
+import { MN, R, addM, br, lbl, mesAtual, sum } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
+import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { Recolhivel } from '../ui/comuns.jsx';
-import { ListaLancamentos, CabecalhoLista } from '../ui/ListaLancamentos.jsx';
+import { ListaLancamentos, CabecalhoLista, Linha, ordenar } from '../ui/ListaLancamentos.jsx';
+import { Divididos } from '../ui/Divididos.jsx';
 import { NovoLancamento } from '../ui/NovoLancamento.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
 
@@ -197,42 +199,49 @@ function Faturas({ c }) {
 }
 
 function Entradas({ c, doTipo }) {
-  const entradas = doTipo('in');
-  const recebidos = c.recLst.slice().sort((a, b) => ((a.date || '') < (b.date || '') ? -1 : (a.date || '') > (b.date || '') ? 1 : 0));
+  const { sort } = useUI();
+  // Entradas lançadas e valores recebidos de outras pessoas, todos na mesma lista (e na mesma ordenação).
+  const itens = doTipo('in')
+    .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
+    .concat(c.recLst.map((g) => ({ id: g.key, g, d: nomeRecebido(g), date: g.date || '', v: g.v })));
   return (
     <div className="sec" id="sec-in">
       <h2>Entradas</h2>
-      {entradas.length ? <ListaLancamentos arr={entradas} pb={1} /> : recebidos.length ? <CabecalhoLista pb={1} /> : <div className="empty">Nenhuma entrada neste mês.</div>}
-      {recebidos.map((g) => (
-        <LinhaRecebido
-          key={g.key}
-          nome={g.as ? 'Assinaturas' : 'Recebido de ' + g.w}
-          sub={g.as ? g.nomes.join(', ') + ' (' + g.w + ')' : 'divisão de gastos'}
-          v={g.v}
-          data={g.date}
-          chave={g.key}
-        />
-      ))}
+      {itens.length ? (
+        <>
+          <CabecalhoLista pb={1} />
+          {ordenar(itens, sort).map((x) => (x.t ? <Linha key={x.id} t={x.t} s={1} /> : <LinhaRecebido key={x.id} g={x.g} />))}
+        </>
+      ) : (
+        <div className="empty">Nenhuma entrada neste mês.</div>
+      )}
     </div>
   );
 }
 
-function LinhaRecebido({ nome, sub, v, data, chave }) {
+function nomeRecebido(g) {
+  return g.as ? 'Assinaturas' : 'Recebido de ' + g.w;
+}
+
+function LinhaRecebido({ g }) {
   const { abrir, ask } = useUI();
+  const sub = (g.as ? g.nomes.join(', ') + ' (' + g.w + ')' : 'divisão de gastos') + (g.atrasoDe ? ' · atrasado de ' + lbl(g.atrasoDe) : '');
   return (
     <div className="row t2">
-      <span className="n"><b>{nome}</b><small>{sub}</small></span>
-      <div className="mt"><span className="dt">{data ? br(data) : '—'}</span></div>
-      <span className="v">{R(v)}</span>
+      <span className="n"><b>{nomeRecebido(g)}</b><small>{sub}</small></span>
+      <div className="mt"><span className="dt">{g.date ? br(g.date) : '—'}</span></div>
+      <span className="v">{R(g.v)}</span>
       <span className="ac">
-        <button className="x ed" aria-label="Editar data" title="Editar data" onClick={() => abrir(<EditarDataRecebimento chave={chave} />)}>✎</button>
+        <button className="x ed" aria-label="Editar data" title="Editar data" onClick={() => abrir(<EditarDataRecebimento chave={g.key} />)}>✎</button>
+        <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
         <button
           className="x"
           aria-label="Desfazer recebimento"
           title="Desfazer recebimento"
           onClick={() =>
             ask('Desfazer este recebimento? O valor volta para "a receber" e sai das Entradas.', () => {
-              S.rc[chave] = false;
+              S.rc[g.key] = false;
+              if (S.rcMes) delete S.rcMes[g.key];
               commit();
             })
           }
@@ -245,20 +254,42 @@ function LinhaRecebido({ nome, sub, v, data, chave }) {
 }
 
 function PagamentosDividas({ c }) {
+  const { sort } = useUI();
   if (!c.dpx.length && !c.dvPag.length) {
     return <div className="sec" style={{ padding: '8px 14px' }}><span className="mu">Pagamentos de dívidas: nenhum neste mês</span></div>;
   }
+  // Lançamentos do tipo "pagamento de dívida" e pagamentos registrados na página Dívidas, na mesma lista.
+  const itens = c.dpx
+    .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
+    .concat(c.dvPag.map((x) => ({ id: 'dv' + x.id, x, d: 'Pagamento para ' + x.pessoa, date: x.dt || '', v: x.v })));
   return (
     <div className="sec">
       <h2>Pagamentos de dívidas <span className="mu">{R(c.dvOut)} neste mês</span></h2>
       <p className="mu hd">Quanto você devolveu neste mês a quem te emprestou dinheiro.</p>
-      {c.dpx.length > 0 && <ListaLancamentos arr={c.dpx} pb={1} />}
-      {c.dvPag.map((x) => (
-        <div key={x.id} className="row">
-          <div className="d"><b>Pagamento para {x.pessoa}</b><div className="m"><span>{br(x.dt)}</span></div></div>
-          <span className="v">{R(x.v)}</span>
-        </div>
-      ))}
+      <CabecalhoLista pb={1} />
+      {ordenar(itens, sort).map((i) => (i.t ? <Linha key={i.id} t={i.t} s={1} /> : <LinhaPagamentoDivida key={i.id} x={i.x} />))}
+    </div>
+  );
+}
+
+function LinhaPagamentoDivida({ x }) {
+  const { setTab } = useUI();
+  const podeAbrir = !PAGINAS_BLOQUEADAS.includes('mae');
+  const vazio = (txt, cls = 'x ed vz') => <button className={cls} aria-hidden="true" tabIndex={-1} disabled>{txt}</button>;
+  return (
+    <div className="row t2">
+      <span className="n"><b>Pagamento para {x.pessoa}</b><small>registrado em Dívidas</small></span>
+      <div className="mt"><span className="dt">{x.dt ? br(x.dt) : '—'}</span></div>
+      <span className="v">{R(x.v)}</span>
+      <span className="ac">
+        {podeAbrir ? (
+          <button className="x ed" aria-label="Gerenciar em Dívidas" title="Gerenciar em Dívidas" onClick={() => setTab('mae')}>↗</button>
+        ) : (
+          vazio('✎')
+        )}
+        {vazio('+')}
+        {vazio('×', 'x vz')}
+      </span>
     </div>
   );
 }
@@ -328,87 +359,5 @@ function PorCategoria({ c }) {
         <div className="empty">Sem gastos neste mês.</div>
       )}
     </Recolhivel>
-  );
-}
-
-function Divididos({ c }) {
-  const pessoas = Object.keys(c.oth);
-  if (!pessoas.length) {
-    return <div className="sec" id="sec-rec" style={{ padding: '8px 14px' }}><span className="mu">Divididos com outras pessoas: nada neste mês</span></div>;
-  }
-  const partes = [];
-  c.sp.forEach((x) => ofs(x).forEach((o) => partes.push({ x, o })));
-  return (
-    <div className="sec" id="sec-rec">
-      <h2>Divididos com outras pessoas <span className="mu">{R(c.rec + c.pen)} no mês</span></h2>
-      {pessoas.map((w) => <DivididoPessoa key={w} c={c} partes={partes} w={w} />)}
-    </div>
-  );
-}
-
-function ItemDividido({ q }) {
-  const cor = q.x.pay ? pc(q.x.pay) : '#94a3b8';
-  return <span className="dvi" style={{ '--c': cor }}>{q.x.d}: {R(q.o.v)}</span>;
-}
-
-function DivididoPessoa({ c, partes, w }) {
-  const { ym } = useUI();
-  const it = partes.filter((q) => q.o.w === w);
-  const manuais = it.filter((q) => !q.x.as);
-  const deAssinaturas = it.filter((q) => q.x.as);
-  const marcarManual = () => {
-    const k = ym + '|' + w;
-    S.rc[k] = S.rc[k] ? false : hoje();
-    commit();
-  };
-  const marcarAssinatura = (aid) => {
-    const k = ym + '|' + w + '|' + aid;
-    S.rc[k] = S.rc[k] ? false : hoje();
-    commit();
-  };
-  const recebidoTxt = (rc, verbo) => (rc ? verbo + ' (já entra nas Entradas)' : 'a receber');
-
-  if (!deAssinaturas.length) {
-    const rc = !!S.rc[ym + '|' + w];
-    return (
-      <div className="row">
-        <input className="chk" type="checkbox" aria-label="Recebido" checked={rc} onChange={marcarManual} />
-        <div className="d">
-          <div className="nm"><b>{w}</b><span className="st">{recebidoTxt(rc, 'recebido')}</span></div>
-          <div className="m">{manuais.map((q, i) => <ItemDividido key={i} q={q} />)}</div>
-        </div>
-        <span className="v">{R(c.oth[w])}</span>
-      </div>
-    );
-  }
-
-  const rcMan = !!S.rc[ym + '|' + w];
-  return (
-    <>
-      <div className="row"><div className="d"><b>{w}</b></div><span className="v">{R(c.oth[w])}</span></div>
-      {manuais.length > 0 && (
-        <div className="row" style={{ paddingLeft: 14 }}>
-          <input className="chk" type="checkbox" aria-label="Recebido" checked={rcMan} onChange={marcarManual} />
-          <div className="d">
-            <div className="m">{manuais.map((q, i) => <ItemDividido key={i} q={q} />)}</div>
-            <div className="m"><span>{recebidoTxt(rcMan, 'recebido')}</span></div>
-          </div>
-          <span className="v">{R(sum(manuais.map((q) => ({ v: q.o.v }))))}</span>
-        </div>
-      )}
-      {deAssinaturas.map((q) => {
-        const rc = !!S.rc[ym + '|' + w + '|' + q.x.as];
-        return (
-          <div key={q.x.as} className="row" style={{ paddingLeft: 14 }}>
-            <input className="chk" type="checkbox" aria-label="Repassou" checked={rc} onChange={() => marcarAssinatura(q.x.as)} />
-            <div className="d">
-              <div className="m"><span className="dvi" style={{ '--c': q.x.pay ? pc(q.x.pay) : '#94a3b8' }}>{q.x.d}</span></div>
-              <div className="m"><span>{recebidoTxt(rc, 'repassou')}</span></div>
-            </div>
-            <span className="v">{R(q.o.v)}</span>
-          </div>
-        );
-      })}
-    </>
   );
 }

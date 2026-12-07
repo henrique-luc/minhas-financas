@@ -3,8 +3,8 @@
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { ofs, ovs, formasPagamento } from '../lib/calc.js';
-import { R, ev, hoje, sum, valorCampo } from '../lib/util.js';
+import { ofs, ovs, formasPagamento, proximasParcelas } from '../lib/calc.js';
+import { R, ev, hoje, lbl, sum, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
 
@@ -24,11 +24,12 @@ export function EditarLancamento({ id }) {
   if (t && t.pay && pays.indexOf(t.pay) < 0) pays.push(t.pay);
   const [pay, setPay] = useState(t ? (pays.includes(t.pay) ? t.pay : pays[0]) : '');
   if (!t) return null;
+  const prox = t.par ? proximasParcelas(t) : [];
 
   const gasto = t.k === 'fixo' || t.k === 'var';
   const invOuDivida = t.k === 'inv' || t.k === 'divpag';
 
-  const salvar = () => {
+  const salvar = (aplicar) => {
     const valor = ev(v) || 0;
     if (!d.trim() || !(valor > 0)) {
       toast('Preencha a descrição e um valor maior que zero.');
@@ -47,12 +48,19 @@ export function EditarLancamento({ id }) {
       t.c = c;
       t.pay = pay;
     }
+    aplicar = aplicar === true && prox.length > 0;
+    if (aplicar) copiarParaProximas(t, prox, { dados: true, divisao: true });
     commit();
     fechar();
+    if (aplicar) avisoParcelas(toast, prox.length);
   };
 
   return (
-    <Dialogo titulo="Editar lançamento" botoes={[['Salvar', salvar]]}>
+    <Dialogo
+      titulo="Editar lançamento"
+      botoes={[['Salvar', () => salvar(false)]]}
+      extra={prox.length ? ['Aplicar às próximas', () => salvar(true)] : null}
+    >
       <Campo rotulo="Descrição" value={d} onChange={(e) => setD(e.target.value)} />
       <Campo rotulo="Data" type="date" value={dt} onChange={(e) => setDt(e.target.value)} />
       <Campo rotulo="Valor (R$, aceita somas como 16+16)" inputMode="text" value={v} onChange={(e) => setV(e.target.value)} />
@@ -84,7 +92,7 @@ export function EditarLancamento({ id }) {
               {pays.map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
-          {t.par && <p className="mu">Parcela {t.par}: a edição vale só para este mês.</p>}
+          {prox.length > 0 && <NotaParcelas t={t} prox={prox} oQue="descrição, valor, tipo, categoria, pagamento e divisão" />}
         </>
       )}
     </Dialogo>
@@ -138,18 +146,31 @@ export function EditarDataRecebimento({ chave }) {
 
 /** Dividir um gasto já lançado (botão ÷ da lista) */
 export function DividirGasto({ id }) {
+  const { toast } = useUI();
   const t = acharLancamento(id);
   if (!t) return null;
   const atuais = ofs(t);
+  const prox = t.par ? proximasParcelas(t) : [];
+  const levar = (aplicar) => {
+    if (!aplicar || !prox.length) return;
+    const pequena = prox.find((x) => x.v + 0.004 < ovs(t));
+    if (pequena) {
+      toast('A divisão passa do valor da parcela ' + pequena.par + '. Só esta parcela foi alterada.');
+      return;
+    }
+    copiarParaProximas(t, prox, { divisao: true });
+    avisoParcelas(toast, prox.length);
+  };
   return (
     <DividirComPessoas
       titulo="Dividir gasto"
       total={t.v}
       lista={atuais}
-      aoSalvar={(l) => {
+      aoSalvar={(l, aplicar) => {
         delete t.o;
         if (l.length) t.os = l;
         else delete t.os;
+        levar(aplicar);
         commit();
       }}
       aoRemover={
@@ -161,7 +182,10 @@ export function DividirGasto({ id }) {
             }
           : null
       }
-    />
+      aoAplicarNasProximas={prox.length > 0}
+    >
+      {prox.length > 0 && <NotaParcelas t={t} prox={prox} oQue="a divisão" />}
+    </DividirComPessoas>
   );
 }
 
@@ -169,7 +193,7 @@ export function DividirGasto({ id }) {
  * Janela "Dividir com pessoas": cada linha é uma pessoa e quanto ela paga.
  * aoSalvar recebe [{w: nome, v: valor}].
  */
-export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover }) {
+export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover, aoAplicarNasProximas, children }) {
   const { fechar, toast } = useUI();
   const [linhas, setLinhas] = useState(() => {
     const l = (lista || []).map((q) => ({ w: q.w, t: valorCampo(q.v) }));
@@ -208,7 +232,7 @@ export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover })
     setLinhas(ns.map((r) => ({ ...r, t: parte })).concat(linhas.filter((r) => !r.w.trim())));
   };
 
-  const salvar = () => {
+  const salvar = (aplicar) => {
     const l = [];
     const visto = {};
     for (const r of linhas) {
@@ -235,15 +259,14 @@ export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover })
       toast('A soma das partes passa do valor do gasto (' + R(total) + ').');
       return;
     }
-    aoSalvar(l);
+    aoSalvar(l, aplicar === true);
     fechar();
   };
 
-  const botoes = [['Salvar', salvar]];
-  if (aoRemover) botoes.push(['Tirar divisão', () => { aoRemover(); fechar(); }]);
+  const botoes = [['Salvar', () => salvar(false)]];
 
   return (
-    <Dialogo titulo={titulo} botoes={botoes}>
+    <Dialogo titulo={titulo} botoes={botoes} extra={aoAplicarNasProximas ? ['Aplicar às próximas', () => salvar(true)] : null}>
       <p className="mu">
         Valor do gasto: {R(total)}. Informe cada pessoa e quanto ela paga. Para a pessoa pagar o valor todo, use o botão Total (ou deixe o valor vazio, se for só uma pessoa).
       </p>
@@ -258,11 +281,51 @@ export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover })
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
         <button className="btn sm" onClick={() => setLinhas((ls) => ls.concat({ w: '', t: '' }))}>+ Pessoa</button>
         <button className="btn sm" onClick={dividirIgual}>Dividir igual</button>
+        {aoRemover && <button className="btn sm" onClick={() => { aoRemover(); fechar(); }}>Tirar divisão</button>}
       </div>
       <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="checkbox" style={{ width: 'auto' }} checked={incluirVoce} onChange={(e) => setIncluirVoce(e.target.checked)} /> Contar você na divisão igual
       </label>
       <b style={{ color: sua < -0.004 ? 'var(--rd)' : 'var(--tx)' }}>{sua < -0.004 ? 'Passou do valor em ' + R(-sua) : 'Sua parte: ' + R(sua)}</b>
+      {children}
     </Dialogo>
   );
+}
+
+const mesDe = (x) => x.m || x.date.slice(0, 7);
+
+/** Liga a parcela às seguintes (grp) e copia para elas os campos pedidos. */
+function copiarParaProximas(t, prox, { dados, divisao }) {
+  const grp = t.grp || uid();
+  t.grp = grp;
+  const partes = ofs(t);
+  prox.forEach((x) => {
+    x.grp = grp;
+    if (dados) {
+      x.d = t.d;
+      x.v = t.v;
+      x.c = t.c;
+      x.pay = t.pay;
+      x.k = t.k;
+    }
+    if (divisao) {
+      delete x.o;
+      if (partes.length) x.os = partes.map((q) => ({ w: q.w, v: q.v }));
+      else delete x.os;
+    }
+  });
+}
+
+/** Explica a diferença entre Salvar e "Aplicar às próximas parcelas" */
+function NotaParcelas({ t, prox, oQue }) {
+  const quais = prox.map((x) => x.par + ' em ' + lbl(mesDe(x))).join(', ');
+  return (
+    <p className="mu">
+      Parcela {t.par}. <b>Salvar</b> muda só esta parcela. <b>Aplicar às próximas</b> salva e copia também {oQue} para {prox.length === 1 ? 'a parcela seguinte' : 'as ' + prox.length + ' seguintes'} ({quais}). As datas continuam as mesmas.
+    </p>
+  );
+}
+
+function avisoParcelas(toast, n) {
+  toast(n === 1 ? 'Parcela seguinte atualizada também.' : n + ' parcelas seguintes atualizadas também.');
 }

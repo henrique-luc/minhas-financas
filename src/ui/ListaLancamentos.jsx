@@ -12,7 +12,7 @@ import { useUI } from './contexto.jsx';
 import { Chip } from './comuns.jsx';
 import { EditarLancamento, DividirGasto, SomarValor } from '../dialogos/Lancamentos.jsx';
 
-function ordenar(arr, sort) {
+export function ordenar(arr, sort) {
   const valor = (t) => {
     const k = sort.k;
     return k === 'v' ? t.v : k === 'c' ? t.c || '' : k === 'pay' ? t.pay || '' : k === 'd' ? t.d : t.date;
@@ -71,7 +71,7 @@ export function ListaLancamentos({ arr, pb, vazio = '' }) {
   );
 }
 
-function Linha({ t, s }) {
+export function Linha({ t, s }) {
   const { setTab, abrir } = useUI();
   const cor = t.pay ? pc(t.pay) : '';
   const outros = ofs(t);
@@ -109,8 +109,10 @@ function Linha({ t, s }) {
           <>
             <button className="x ed" aria-label="Editar" title="Editar" onClick={() => abrir(<EditarLancamento id={t.id} />)}>✎</button>
             {s === 1 ? (
-              t.k === 'in' && (
+              t.k === 'in' ? (
                 <button className="x ed" aria-label="Somar valor" title="Somar valor recebido" onClick={() => abrir(<SomarValor id={t.id} />)}>+</button>
+              ) : (
+                <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
               )
             ) : (
               <button className="x" aria-label="Dividir" title="Dividir com alguém" onClick={() => abrir(<DividirGasto id={t.id} />)}>÷</button>

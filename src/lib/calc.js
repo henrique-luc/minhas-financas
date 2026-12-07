@@ -2,7 +2,7 @@
 // Tudo aqui só LÊ os dados (S); nada é alterado.
 
 import { S } from './store.js';
-import { CASH, CORES_PAGAMENTO, MN, R, az, sum, lbl, mIdx, mkm, norm, mesAtual } from './util.js';
+import { CASH, CORES_PAGAMENTO, MN, R, addM, az, sum, lbl, mIdx, mkm, norm, mesAtual } from './util.js';
 
 // ---------------------------------------------------------------------------
 // Lançamentos
@@ -34,6 +34,30 @@ export function formasPagamento() {
   return CASH.concat(S.cards.map((c) => c.n)).sort(az);
 }
 
+/**
+ * Parcelas seguintes de uma compra parcelada (ex.: para a 2/5, as 3/5, 4/5 e 5/5).
+ * Compras novas têm um id de grupo (t.grp). As antigas são achadas pela data da
+ * compra, pelo número de parcelas e pelo mês de cada uma.
+ */
+export function proximasParcelas(t) {
+  if (!t.par) return [];
+  const [i, n] = t.par.split('/').map(Number);
+  if (!(i < n)) return [];
+  const indice = (x) => +x.par.split('/')[0];
+  if (t.grp) return S.tx.filter((x) => x.grp === t.grp && x.par && indice(x) > i).sort((a, b) => indice(a) - indice(b));
+  const out = [];
+  const mes = t.m || t.date.slice(0, 7);
+  for (let j = i + 1; j <= n; j++) {
+    let c = S.tx.filter(
+      (x) => !x.grp && x.id !== t.id && x.par === j + '/' + n && x.date === t.date && (x.m || x.date.slice(0, 7)) === addM(mes, j - i)
+    );
+    if (c.length > 1) c = c.filter((x) => x.d === t.d);
+    if (c.length > 1) c = c.filter((x) => x.pay === t.pay);
+    if (c.length === 1) out.push(c[0]);
+  }
+  return out;
+}
+
 /** Todos os números do mês */
 export function calc(m) {
   const t = inM(m).concat(asTx(m));
@@ -49,30 +73,36 @@ export function calc(m) {
     if (S.cp[m + '|' + c.n]) out += ct[c.n];
   });
 
-  const oth = {};
+  // O que outras pessoas devem: grupos deste mês e atrasados de meses anteriores.
+  const grupos = gruposAReceber(m, sp);
+  const atrasados = [];
   let rec = 0;
   let pen = 0;
-  let recAs = 0;
-  const recMx = {};
-  const RL = {};
-  sp.forEach((x) => {
-    ofs(x).forEach((o) => {
-      oth[o.w] = (oth[o.w] || 0) + o.v;
-      const ok = x.as ? S.rc[m + '|' + o.w + '|' + x.as] : S.rc[m + '|' + o.w];
-      if (ok) {
-        rec += o.v;
-        if (x.as) recAs += o.v;
-        else recMx[o.w] = (recMx[o.w] || 0) + o.v;
-        const kk = x.as ? m + '|' + o.w + '|' + x.as : m + '|' + o.w;
-        const g = RL[kk] || (RL[kk] = { key: kk, w: o.w, v: 0, as: x.as || '', nomes: [], date: typeof ok === 'string' ? ok : '' });
-        g.v += o.v;
-        if (x.as && g.nomes.indexOf(x.d) < 0) g.nomes.push(x.d);
-      } else pen += o.v;
-    });
+  const recLst = [];
+  const contarRecebido = (g) => {
+    rec += g.v;
+    recLst.push({ key: g.key, w: g.w, v: g.v, as: g.as, nomes: g.nomes, date: typeof S.rc[g.key] === 'string' ? S.rc[g.key] : '', atrasoDe: g.m === m ? '' : g.m });
+  };
+  grupos.forEach((g) => {
+    if (g.recebido) {
+      if (g.recebidoEm === m) contarRecebido(g);
+    } else pen += g.v;
   });
-  const recMan = Object.keys(recMx)
-    .map((w) => ({ w, v: Math.round(recMx[w] * 100) / 100 }))
-    .filter((q) => q.v > 0.004);
+  for (let i = 1; i <= MESES_ATRASO; i++) {
+    const mm = addM(m, -i);
+    gruposAReceber(mm).forEach((g) => {
+      if (g.recebido) {
+        if (g.recebidoEm === m) {
+          contarRecebido(g);
+          atrasados.push(g);
+        }
+      } else if (g.v > 0.004 && m <= mesAtual()) atrasados.push(g);
+    });
+  }
+  const oth = {};
+  grupos.forEach((g) => {
+    oth[g.w] = (oth[g.w] || 0) + g.bruto;
+  });
 
   const dvPag = [];
   (S.dividas || []).forEach((dv) => {
@@ -90,9 +120,70 @@ export function calc(m) {
   });
 
   return {
-    ent: ent + rec, inv, out, saldo: ent + rec - out - inv, ct, sp, t, oth, rec, pen, dvPag, dpx, dvOut, emAberto, recAs, recMan,
-    recLst: Object.keys(RL).map((k) => RL[k]),
+    ent: ent + rec, inv, out, saldo: ent + rec - out - inv, ct, sp, t, oth, rec, pen, dvPag, dpx, dvOut, emAberto,
+    recLst, grupos, atrasados,
   };
+}
+
+// ---------------------------------------------------------------------------
+// O que outras pessoas devem (gastos divididos e repasses de assinaturas)
+//
+// Cada "grupo" é o que uma pessoa deve num mês: os gastos divididos manuais
+// (chave "AAAA-MM|Nome") ou uma assinatura (chave "AAAA-MM|Nome|idAssinatura").
+//   S.rc[chave]    -> data em que foi recebido (ou false)
+//   S.rcMes[chave] -> mês em que entrou nas Entradas, quando recebido depois (atrasado)
+//   S.ab[chave]    -> abatimentos: [{id, v, d, dt}] (valores que você devia à pessoa)
+// ---------------------------------------------------------------------------
+
+// Quantos meses para trás o app procura divididos atrasados.
+export const MESES_ATRASO = 12;
+
+const r2 = (v) => Math.round(v * 100) / 100;
+
+export function chaveReceber(m, w, as) {
+  return as ? m + '|' + w + '|' + as : m + '|' + w;
+}
+
+/** Abatimentos de um grupo */
+export function abatimentos(chave) {
+  return (S.ab && S.ab[chave]) || [];
+}
+
+/** Mês em que um grupo recebido entrou nas Entradas */
+export function recebidoEm(chave) {
+  return (S.rcMes && S.rcMes[chave]) || chave.slice(0, 7);
+}
+
+/**
+ * Grupos a receber do mês m.
+ * Cada grupo: {key, m, w, as, nomes, itens: [{x, o}], bruto, abat, v (bruto - abatido), recebido, recebidoEm}
+ */
+export function gruposAReceber(m, sp) {
+  if (!sp) sp = inM(m).concat(asTx(m)).filter((x) => x.k === 'fixo' || x.k === 'var');
+  const G = {};
+  const ordem = [];
+  sp.forEach((x) => {
+    ofs(x).forEach((o) => {
+      const key = chaveReceber(m, o.w, x.as);
+      let g = G[key];
+      if (!g) {
+        g = G[key] = { key, m, w: o.w, as: x.as || '', nomes: [], itens: [], bruto: 0 };
+        ordem.push(key);
+      }
+      g.itens.push({ x, o });
+      g.bruto += o.v;
+      if (x.as && g.nomes.indexOf(x.d) < 0) g.nomes.push(x.d);
+    });
+  });
+  return ordem.map((key) => {
+    const g = G[key];
+    g.bruto = r2(g.bruto);
+    g.abat = r2(sum(abatimentos(key)));
+    g.v = r2(Math.max(0, g.bruto - g.abat));
+    g.recebido = !!S.rc[key];
+    g.recebidoEm = recebidoEm(key);
+    return g;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -231,7 +322,7 @@ export function mesesTxt(ms) {
   return multi ? t : t + '/' + ms[0].slice(0, 4);
 }
 
-/** Repasses de assinaturas ainda não recebidos, por pessoa, até o mês atual */
+/** Repasses de assinaturas ainda não recebidos, por pessoa, até o mês atual (já sem os abatimentos) */
 export function devidos() {
   const cur = mesAtual();
   const r = {};
@@ -241,25 +332,42 @@ export function devidos() {
     for (let i = s, e = mIdx(cur); i <= e && i - s < 120; i++) {
       const m = mkm(i);
       if (!asAtiva(a, m)) continue;
-      asCalc(a, m).os.forEach((o) => {
-        if (S.rc[m + '|' + o.w + '|' + a.id]) return;
+      const calc = asCalc(a, m);
+      calc.os.forEach((o) => {
+        const key = chaveReceber(m, o.w, a.id);
+        if (S.rc[key]) return;
+        const v = r2(o.v - sum(abatimentos(key)));
+        if (v <= 0.004) return;
         const x = (r[o.w] = r[o.w] || { tot: 0, it: [] });
-        x.tot = Math.round((x.tot + o.v) * 100) / 100;
-        x.it.push({ a: a.n, m, v: o.v });
+        x.tot = r2(x.tot + v);
+        x.it.push({ a: a.n, m, v, dia: calc.cfg.dia || null });
       });
     }
   });
   return r;
 }
 
+/** Agrupa por assinatura: [{nome, meses: ["2026-11", ...], dia}] */
+function porAssinatura(x) {
+  const by = {};
+  const ordem = [];
+  x.it.forEach((i) => {
+    if (!by[i.a]) {
+      by[i.a] = { nome: i.a, meses: [], dia: null };
+      ordem.push(i.a);
+    }
+    by[i.a].meses.push(i.m);
+    by[i.a].dia = i.dia; // dia de vencimento do mês mais recente
+  });
+  return ordem.map((k) => by[k]);
+}
+
 /** ["Netflix (jan e fev/2026)", ...] */
 export function porAssin(x) {
-  const by = {};
-  x.it.forEach((i) => {
-    (by[i.a] = by[i.a] || []).push(i.m);
-  });
-  return Object.keys(by).map((k) => k + ' (' + mesesTxt(by[k]) + ')');
+  return porAssinatura(x).map((g) => g.nome + ' (' + mesesTxt(g.meses) + ')');
 }
+
+const venceDia = (dia) => (dia ? ' que vence dia ' + dia : '');
 
 export function msgPix() {
   return S.me && S.me.pix ? ' Pix: ' + S.me.pix : '';
@@ -270,19 +378,22 @@ export function mensagemCobranca(a, w, ym) {
   const r = asCalc(a, ym);
   const o = r.os.find((q) => q.w === w);
   if (!o) return null;
-  const mes = MN[+ym.split('-')[1] - 1].toLowerCase();
+  const v = r2(o.v - sum(abatimentos(chaveReceber(ym, w, a.id))));
   return (
-    'Oi, ' + pnome(w) + '! ' +
-    (r.cfg.modo === 'rodizio'
-      ? 'Este mês (' + mes + ') é a sua vez de pagar o ' + a.n + ': ' + R(o.v) + '.'
-      : 'A sua parte do ' + a.n + ' em ' + mes + ' é ' + R(o.v) + '.') +
+    'Oi, ' + pnome(w) + '! Passando pra lembrar do pagamento do ' + a.n + ' (' + lbl(ym) + ')' + venceDia(r.cfg.dia) + '. ' +
+    (r.cfg.modo === 'rodizio' ? 'Este mês é a sua vez: ' : 'A sua parte: ') + R(v) + '.' +
     msgPix()
   );
 }
 
-/** Mensagem cobrando tudo o que a pessoa deve */
+/** Mensagem cobrando tudo o que a pessoa deve de assinaturas */
 export function mensagemCobrarTudo(w) {
   const x = devidos()[w];
   if (!x) return null;
-  return 'Oi, ' + pnome(w) + '! Passando pra lembrar dos repasses das assinaturas que ainda estão pendentes: ' + porAssin(x).join(', ') + '. Total: ' + R(x.tot) + '.' + msgPix();
+  const grupos = porAssinatura(x);
+  const itens = grupos.map((g) => g.nome + ' (' + mesesTxt(g.meses) + ')' + venceDia(g.dia));
+  return (
+    'Oi, ' + pnome(w) + '! Passando pra lembrar do pagamento ' + (itens.length === 1 ? 'do ' + itens[0] : 'das assinaturas pendentes: ' + itens.join('; ')) +
+    '. Total: ' + R(x.tot) + '.' + msgPix()
+  );
 }
