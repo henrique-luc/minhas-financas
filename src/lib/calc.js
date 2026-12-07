@@ -3,6 +3,7 @@
 
 import { S } from './store.js';
 import { CASH, CORES_PAGAMENTO, MN, R, addM, az, sum, lbl, mIdx, mkm, norm, mesAtual } from './util.js';
+import { previstas } from './entradasFixas.js';
 
 // ---------------------------------------------------------------------------
 // Lançamentos
@@ -114,6 +115,19 @@ export function calc(m) {
   const dvOut = sum(dvPag) + sum(dpx);
   out += dvOut;
 
+  // Abatimentos marcados como "gasto meu": entram nos gastos do mês em que foram feitos,
+  // mas não no saldo (o dinheiro que deixou de entrar já está fora do saldo).
+  const abg = [];
+  Object.keys(S.ab || {}).forEach((key) => {
+    abatimentos(key).forEach((a) => {
+      if (a.g && (a.dt || '').slice(0, 7) === m) abg.push({ id: a.id, key, w: key.split('|')[1], v: a.v, c: a.c || '', d: a.d || '', dt: a.dt });
+    });
+  });
+
+  // Entradas fixas ainda não confirmadas neste mês (não entram no saldo)
+  const prevLst = previstas(m, t);
+  const prev = sum(prevLst);
+
   let emAberto = 0;
   S.cards.forEach((c) => {
     if (!S.cp[m + '|' + c.n]) emAberto += ct[c.n];
@@ -121,7 +135,7 @@ export function calc(m) {
 
   return {
     ent: ent + rec, inv, out, saldo: ent + rec - out - inv, ct, sp, t, oth, rec, pen, dvPag, dpx, dvOut, emAberto,
-    recLst, grupos, atrasados,
+    recLst, grupos, atrasados, abg, prevLst, prev,
   };
 }
 

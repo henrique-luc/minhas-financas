@@ -15,6 +15,7 @@ export function ProvedorUI({ children }) {
   const [tab, setTabBruto] = useState('mes');
   const [ym, setYm] = useState(mesAtual);
   const [sort, setSortBruto] = useState({ k: 'date', d: 1 });
+  const [busca, setBusca] = useState('');
   const [dialogo, setDialogo] = useState(null);
   const [aviso, setAviso] = useState('');
   const timer = useRef(null);
@@ -29,7 +30,7 @@ export function ProvedorUI({ children }) {
   const setTab = useCallback(
     (t) => {
       if (PAGINAS_BLOQUEADAS.includes(t)) {
-        toast('Esta página ainda está em desenvolvimento e será liberada em breve.');
+        toast('Esta página ainda está sendo preparada e chega numa próxima versão.');
         return;
       }
       setTabBruto(t);
@@ -44,6 +45,8 @@ export function ProvedorUI({ children }) {
       setTab,
       ym,
       mv: (d) => setYm((m) => addM(m, d)),
+      busca,
+      setBusca,
       sort,
       setSort: (k) => setSortBruto((s) => (s.k === k ? { k, d: -s.d } : { k, d: 1 })),
       dialogo,
@@ -54,7 +57,7 @@ export function ProvedorUI({ children }) {
       /** Pergunta "Sim/Cancelar" e roda f() se a pessoa confirmar */
       ask: (mensagem, f) => setDialogo(<Confirmar mensagem={mensagem} aoConfirmar={f} />),
     };
-  }, [tab, setTab, ym, sort, dialogo, toast, aviso]);
+  }, [tab, setTab, ym, busca, sort, dialogo, toast, aviso]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

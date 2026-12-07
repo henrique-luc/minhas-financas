@@ -1,15 +1,15 @@
 // Seção "Divididos com outras pessoas" da página Mês.
 //
-// Cada pessoa aparece do mesmo jeito: uma linha com o nome e o resumo, e embaixo
-// uma linha para cada grupo que ela deve (gastos divididos do mês, cada assinatura
-// e os atrasados de meses anteriores), com a caixinha de "recebido".
+// Cada pessoa aparece do mesmo jeito: uma linha com o nome e o resumo (clique para
+// abrir) e, aberta, uma linha para cada grupo que ela deve (gastos divididos do mês,
+// cada assinatura e os atrasados de meses anteriores), com a caixinha de "recebido".
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { abatimentos, pc } from '../lib/calc.js';
 import { R, ev, hoje, lbl, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from './contexto.jsx';
-import { Campo } from './comuns.jsx';
+import { Campo, SelectCategoria, Seta } from './comuns.jsx';
 
 const soma = (gs) => sum(gs.map((g) => ({ v: g.v })));
 
@@ -41,30 +41,58 @@ export function Divididos({ c }) {
 const pendente = (g) => !g.recebido && g.v > 0.004;
 
 function Pessoa({ p, ym }) {
-  const { abrir } = useUI();
-  const aReceber = soma(p.grupos.filter(pendente));
+  const { abrir, ask } = useUI();
+  const chave = 'dv|' + p.w;
+  const aberto = !!(S.cl && S.cl[chave]);
+  const alternar = () => {
+    S.cl = S.cl || {};
+    if (S.cl[chave]) delete S.cl[chave];
+    else S.cl[chave] = 1;
+    commit();
+  };
+  const pendentes = p.grupos.filter(pendente);
+  const aReceber = soma(pendentes);
+  const emAtraso = soma(pendentes.filter((g) => g.m !== ym));
   const recebido = soma(p.grupos.filter((g) => g.recebido && g.recebidoEm === ym));
   const abatido = sum(p.grupos.map((g) => ({ v: g.abat })));
   const resumo = [];
   if (aReceber > 0.004) resumo.push(R(aReceber) + ' a receber');
+  if (emAtraso > 0.004) resumo.push(R(emAtraso) + ' em atraso');
   if (recebido > 0.004) resumo.push(R(recebido) + ' recebido');
   if (abatido > 0.004) resumo.push(R(abatido) + ' abatido');
-  const podeAbater = p.grupos.some(pendente);
+  const receberTudo = () =>
+    ask(
+      'Marcar como recebido tudo o que ' + p.w + ' deve (' + R(aReceber) + ', ' + (pendentes.length === 1 ? '1 item' : pendentes.length + ' itens') + ')? Entra nas Entradas deste mês.',
+      () => {
+        S.rcMes = S.rcMes || {};
+        pendentes.forEach((g) => {
+          S.rc[g.key] = hoje();
+          if (g.m !== ym) S.rcMes[g.key] = ym;
+          else delete S.rcMes[g.key];
+        });
+        commit();
+      }
+    );
+  const parar = (e) => e.stopPropagation();
   return (
     <>
-      <div className="row">
+      <div className="row dvp" role="button" tabIndex={0} aria-expanded={aberto} onClick={alternar} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), alternar())} style={{ cursor: 'pointer' }}>
         <div className="d">
-          <b>{p.w}</b>
-          <div className="m"><span>{resumo.join(' · ') || 'nada a receber'}</span></div>
+          <b><Seta fechado={!aberto} /> {p.w}</b>
+          <div className="m">
+            <span style={emAtraso > 0.004 ? { color: 'var(--rd)' } : undefined}>{resumo.join(' · ') || 'nada a receber'}</span>
+            <span>{p.grupos.length === 1 ? '1 item' : p.grupos.length + ' itens'}</span>
+          </div>
         </div>
-        <span className="v">{R(soma(p.grupos))}</span>
-        {podeAbater && (
-          <button className="btn sm" title="Descontar um valor que você deve a esta pessoa" onClick={() => abrir(<Abater w={p.w} grupos={p.grupos.filter(pendente)} />)}>
-            Abater
-          </button>
+        <span className="v">{aReceber > 0.004 ? R(aReceber) : <span className="mu" style={{ fontSize: 14 }}>em dia</span>}</span>
+        {pendentes.length > 0 && (
+          <span style={{ display: 'flex', gap: 6 }} onClick={parar}>
+            <button className="btn sm" title="Marcar tudo o que esta pessoa deve como recebido" onClick={receberTudo}>Receber tudo</button>
+            <button className="btn sm" title="Descontar um valor que você deve a esta pessoa" onClick={() => abrir(<Abater w={p.w} grupos={pendentes} />)}>Abater</button>
+          </span>
         )}
       </div>
-      {p.grupos.map((g) => <LinhaGrupo key={g.key} g={g} ym={ym} />)}
+      {aberto && p.grupos.map((g) => <LinhaGrupo key={g.key} g={g} ym={ym} />)}
     </>
   );
 }
@@ -125,7 +153,7 @@ function LinhaGrupo({ g, ym }) {
           <span>{situacao(g, ym)}</span>
           {abatimentos(g.key).map((a) => (
             <span key={a.id}>
-              abatido {R(a.v)}{a.d ? ' (' + a.d + ')' : ''}
+              abatido {R(a.v)}{a.d ? ' (' + a.d + ')' : ''}{a.g ? ' · gasto em ' + (a.c || 'Sem categoria') : ''}
               <button className="x" style={{ fontSize: 14, padding: '0 4px' }} aria-label="Desfazer abatimento" title="Desfazer abatimento" onClick={() => desfazerAbatimento(a.id)}>×</button>
             </span>
           ))}
@@ -153,6 +181,8 @@ function Abater({ w, grupos }) {
   const [chave, setChave] = useState(grupos[0].key);
   const [valor, setValor] = useState('');
   const [desc, setDesc] = useState('');
+  const [comoGasto, setComoGasto] = useState(true);
+  const [cat, setCat] = useState('');
   const g = grupos.find((x) => x.key === chave) || grupos[0];
   const salvar = () => {
     const v = ev(valor);
@@ -165,7 +195,7 @@ function Abater({ w, grupos }) {
       return;
     }
     S.ab = S.ab || {};
-    S.ab[g.key] = abatimentos(g.key).concat({ id: uid(), v, d: desc.trim(), dt: hoje() });
+    S.ab[g.key] = abatimentos(g.key).concat({ id: uid(), v, d: desc.trim(), dt: hoje(), ...(comoGasto ? { g: 1, c: cat } : {}) });
     commit();
     fechar();
   };
@@ -185,6 +215,18 @@ function Abater({ w, grupos }) {
       <Campo rotulo={'Valor a abater (R$, até ' + R(g.v) + ')'} inputMode="text" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
       <Campo rotulo="O que você devia (opcional)" placeholder="Ex.: almoço de sábado" value={desc} onChange={(e) => setDesc(e.target.value)} />
       <button type="button" className="btn sm" onClick={() => setValor(String(g.v).replace('.', ','))}>Abater tudo ({R(g.v)})</button>
+      <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={comoGasto} onChange={(e) => setComoGasto(e.target.checked)} /> Contar como gasto meu
+      </label>
+      {comoGasto && (
+        <>
+          <label className="fl">
+            Categoria / local
+            <SelectCategoria value={cat} onChange={setCat} />
+          </label>
+          <p className="mu">Entra em &quot;Gastos do mês&quot; e em &quot;Gastos por categoria&quot; deste mês. O saldo não muda de novo: o valor que deixou de entrar já está fora dele.</p>
+        </>
+      )}
     </Dialogo>
   );
 }

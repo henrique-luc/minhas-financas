@@ -7,6 +7,7 @@ import { ofs, ovs, formasPagamento, proximasParcelas } from '../lib/calc.js';
 import { R, ev, hoje, lbl, sum, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
+import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
 
 function acharLancamento(id) {
   return S.tx.find((x) => x.id === id);
@@ -23,6 +24,7 @@ export function EditarLancamento({ id }) {
   const pays = formasPagamento();
   if (t && t.pay && pays.indexOf(t.pay) < 0) pays.push(t.pay);
   const [pay, setPay] = useState(t ? (pays.includes(t.pay) ? t.pay : pays[0]) : '');
+  const [repetir, setRepetir] = useState(t ? repeteTodoMes(t) : false);
   if (!t) return null;
   const prox = t.par ? proximasParcelas(t) : [];
 
@@ -48,6 +50,7 @@ export function EditarLancamento({ id }) {
       t.c = c;
       t.pay = pay;
     }
+    if (t.k === 'in' && (repetir || t.ef)) definirRepeticao(t, repetir);
     aplicar = aplicar === true && prox.length > 0;
     if (aplicar) copiarParaProximas(t, prox, { dados: true, divisao: true });
     commit();
@@ -64,6 +67,18 @@ export function EditarLancamento({ id }) {
       <Campo rotulo="Descrição" value={d} onChange={(e) => setD(e.target.value)} />
       <Campo rotulo="Data" type="date" value={dt} onChange={(e) => setDt(e.target.value)} />
       <Campo rotulo="Valor (R$, aceita somas como 16+16)" inputMode="text" value={v} onChange={(e) => setV(e.target.value)} />
+      {t.k === 'in' && (
+        <>
+          <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="checkbox" style={{ width: 'auto' }} checked={repetir} onChange={(e) => setRepetir(e.target.checked)} /> Entrada fixa (repete todo mês)
+          </label>
+          <p className="mu">
+            {repetir
+              ? 'Nos próximos meses ela aparece nas Entradas como "prevista" até você confirmar que recebeu. Valor e dia seguem o que estiver aqui.'
+              : 'Marque para entradas que se repetem, como o salário.'}
+          </p>
+        </>
+      )}
       {invOuDivida && (
         <label className="fl">
           Tipo

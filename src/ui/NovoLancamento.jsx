@@ -7,6 +7,7 @@ import { R, addM, ev, hoje, lbl, resolverConta, sum, uid } from '../lib/util.js'
 import { useUI } from './contexto.jsx';
 import { SelectCategoria } from './comuns.jsx';
 import { DividirComPessoas } from '../dialogos/Lancamentos.jsx';
+import { definirRepeticao } from '../lib/entradasFixas.js';
 
 function formInicial(ym) {
   const pays = formasPagamento();
@@ -20,6 +21,7 @@ function formInicial(ym) {
     pay: pays.includes(S.defCard) ? S.defCard : pays[0] || '',
     parcelas: '',
     divisao: [],
+    fixa: false,
   };
 }
 
@@ -82,6 +84,15 @@ export function NovoLancamento() {
       return;
     }
     const grp = n > 1 ? uid() : undefined; // liga as parcelas da mesma compra
+    if (k === 'in') {
+      const t = { id: uid(), k, date: dt, m: ym, d: f.d.trim(), c: '', pay: '', par: '', v, paid: false };
+      if (f.fixa) definirRepeticao(t, true);
+      S.tx.push(t);
+      commit();
+      setF(formInicial(ym));
+      if (f.fixa) toast('Pronto! ' + t.d + ' vai aparecer como prevista nos próximos meses.');
+      return;
+    }
     for (let i = 0; i < n; i++) {
       S.tx.push({
         id: uid(), k, date: dt, m: addM(ym, i), d: f.d.trim(),
@@ -102,7 +113,7 @@ export function NovoLancamento() {
   return (
     <div className="sec">
       <div className="top" style={{ marginBottom: 10 }}>
-        <h2 style={{ margin: 0 }}>Novo lançamento</h2>
+        <h2 style={{ margin: 0 }}>Novo lançamento <span className="mu">anote um gasto ou uma entrada</span></h2>
         <button className="btn sm" onClick={() => setTab('cfg')}>Gerenciar cartões e categorias</button>
       </div>
       <div className="form">
@@ -139,6 +150,11 @@ export function NovoLancamento() {
               Parcelado: informe o valor de cada parcela e quantas são; as próximas entram sozinhas nos meses seguintes. Para dividir um gasto com uma ou mais pessoas, use &quot;Dividir com pessoas&quot; (ou o botão ÷ na lista).
             </p>
           </div>
+        )}
+        {f.k === 'in' && (
+          <label className="w6" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Entrada fixa (repete todo mês, aparece como prevista até você confirmar)
+          </label>
         )}
         <button className="btn pri w6" onClick={adicionar}>Adicionar</button>
       </div>

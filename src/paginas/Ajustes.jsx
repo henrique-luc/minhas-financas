@@ -177,7 +177,7 @@ function Backup() {
     <div className="sec">
       <h2>Backup e dados</h2>
       <p className="mu hd">
-        Tudo o que você faz fica salvo automaticamente neste computador, e o programa guarda uma cópia de segurança por dia. Use os botões abaixo só se precisar trazer seus dados de outro lugar (por exemplo, da versão no navegador) ou guardar uma cópia por conta própria.
+        Seus dados são seus e ficam só neste computador. Tudo é salvo sozinho, e o programa guarda uma cópia de segurança por dia. Use os botões abaixo para guardar uma cópia quando quiser ou para trazer dados de outro lugar.
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button className="btn sm" onClick={() => abrir(<CopiarBackup />)}>Copiar backup</button>
@@ -201,20 +201,32 @@ function CopiarBackup() {
 function RestaurarBackup() {
   const { fechar, toast } = useUI();
   const [texto, setTexto] = useState('');
+  const naoLeu = 'Não foi possível ler esse backup. Confira se o texto foi colado inteiro, do começo ao fim.';
   const restaurar = () => {
+    if (!texto.trim()) {
+      toast('Cole o texto do backup no campo antes de restaurar.');
+      return;
+    }
     try {
       const o = JSON.parse(texto);
       if (o && Array.isArray(o.tx)) {
         substituirDados(o);
         fechar();
-      } else toast('Backup inválido.');
+        toast('Backup restaurado. Os dados da tela agora são os do backup.');
+      } else toast(naoLeu);
     } catch {
-      toast('Backup inválido.');
+      toast(naoLeu);
     }
   };
   return (
     <Dialogo titulo="Restaurar backup" botoes={[['Restaurar', restaurar]]}>
-      <textarea rows={6} aria-label="Backup" placeholder="Cole aqui o backup" value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <p className="mu">
+        Restaurar <b>substitui todos os dados atuais</b> pelos do backup. No programa instalado, as cópias automáticas continuam em Arquivo → Abrir pasta dos backups automáticos, se precisar voltar atrás.
+      </p>
+      <label className="fl">
+        Texto do backup
+        <textarea rows={6} aria-label="Backup" placeholder="Cole aqui o texto copiado em Copiar backup" value={texto} onChange={(e) => setTexto(e.target.value)} />
+      </label>
     </Dialogo>
   );
 }

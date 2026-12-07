@@ -2,14 +2,15 @@
 
 import { S, commit } from '../lib/store.js';
 import { calc, ovs } from '../lib/calc.js';
-import { MN, R, addM, br, lbl, mesAtual, sum } from '../lib/util.js';
-import { useUI } from '../ui/contexto.jsx';
+import { MN, R, addM, br, lbl, mesAtual, norm, sum, uid } from '../lib/util.js';
+import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { Recolhivel } from '../ui/comuns.jsx';
 import { ListaLancamentos, CabecalhoLista, Linha, ordenar } from '../ui/ListaLancamentos.jsx';
 import { Divididos } from '../ui/Divididos.jsx';
 import { NovoLancamento } from '../ui/NovoLancamento.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
+import { entradaFixa } from '../lib/entradasFixas.js';
 
 function irPara(id) {
   const e = document.getElementById(id);
@@ -17,9 +18,25 @@ function irPara(id) {
 }
 
 export default function Mes() {
-  const { ym } = useUI();
+  const { ym, busca } = useUI();
   const c = calc(ym);
-  const doTipo = (k) => c.t.filter((x) => x.k === k && !x.par);
+  // Busca: as listas mostram só o que combina com o texto (descrição, categoria ou pagamento).
+  // Resumo, faturas, categorias e divididos continuam com o mês inteiro.
+  const b = norm(busca);
+  const buscando = !!b;
+  const acha = (...txt) => !buscando || norm(txt.join(' ')).includes(b);
+  const cf = {
+    ...c,
+    t: c.t.filter((x) => acha(x.d, x.c, x.pay)),
+    recLst: c.recLst.filter((g) => acha(nomeRecebido(g), g.w, (g.nomes || []).join(' '))),
+    dpx: c.dpx.filter((x) => acha(x.d)),
+    dvPag: c.dvPag.filter((x) => acha('Pagamento para ' + x.pessoa)),
+    prevLst: (c.prevLst || []).filter((p) => acha(p.d)),
+  };
+  const doTipo = (k) => cf.t.filter((x) => x.k === k && !x.par);
+  const temParcelas = cf.t.some((x) => x.par && (x.k === 'fixo' || x.k === 'var'));
+  const achados = cf.t.length + cf.recLst.length + cf.dvPag.length + cf.prevLst.length;
+  const mostrar = (n) => !buscando || n > 0;
 
   return (
     <>
@@ -27,25 +44,53 @@ export default function Mes() {
       <Vencimentos c={c} />
       <Faturas c={c} />
       <NovoLancamento key={ym} />
-      <Entradas c={c} doTipo={doTipo} />
-      {doTipo('inv').length ? (
+      <Busca achados={achados} />
+      {mostrar(doTipo('in').length + cf.recLst.length + cf.prevLst.length) && <Entradas c={cf} doTipo={doTipo} />}
+      {buscando ? (
+        doTipo('inv').length > 0 && <div className="sec" id="sec-inv"><h2>Guardar e investir</h2><ListaLancamentos arr={doTipo('inv')} pb={1} /></div>
+      ) : doTipo('inv').length ? (
         <div className="sec" id="sec-inv"><h2>Guardar e investir</h2><ListaLancamentos arr={doTipo('inv')} pb={1} /></div>
       ) : (
         <div className="sec" id="sec-inv" style={{ padding: '8px 14px' }}><span className="mu">Guardar e investir: nada neste mês</span></div>
       )}
-      <PagamentosDividas c={c} />
-      <Recolhivel chave="fixo" titulo={<>Gastos fixos <span className="mu">{R(sum(doTipo('fixo')))}</span></>}>
+      {mostrar(cf.dpx.length + cf.dvPag.length) && <PagamentosDividas c={cf} />}
+      {mostrar(doTipo('fixo').length) && <Recolhivel chave="fixo" aberta={buscando} titulo={<>Gastos fixos <span className="mu">{R(sum(doTipo('fixo')))}</span></>}>
         <p className="mu hd">Contas que se repetem todo mês, como aluguel, luz, seguro e plano de saúde.</p>
-        <ListaLancamentos arr={doTipo('fixo')} pb={2} vazio="Nenhum gasto fixo neste mês." />
-      </Recolhivel>
-      <Recolhivel chave="var" titulo={<>Gastos do dia a dia <span className="mu">{R(sum(doTipo('var')))}</span></>}>
+        <ListaLancamentos arr={doTipo('fixo')} pb={2} vazio="Nenhum gasto fixo neste mês ainda. Aluguel, luz e plano de saúde entram aqui quando lançados como Gasto fixo." />
+      </Recolhivel>}
+      {mostrar(doTipo('var').length) && <Recolhivel chave="var" aberta={buscando} titulo={<>Gastos do dia a dia <span className="mu">{R(sum(doTipo('var')))}</span></>}>
         <p className="mu hd">Gastos variáveis do mês, como mercado, combustível e restaurantes. Lance aqui sempre que gastar.</p>
-        <ListaLancamentos arr={doTipo('var')} pb={2} vazio="Nenhum gasto lançado neste mês." />
-      </Recolhivel>
-      <Parcelados c={c} />
-      <PorCategoria c={c} />
-      <Divididos c={c} />
+        <ListaLancamentos arr={doTipo('var')} pb={2} vazio="Por enquanto, está tranquilo por aqui. Lance um gasto em Novo lançamento para começar." />
+      </Recolhivel>}
+      {mostrar(temParcelas ? 1 : 0) && <Parcelados c={cf} aberta={buscando} />}
+      {!buscando && <PorCategoria c={c} />}
+      {!buscando && <Divididos c={c} />}
     </>
+  );
+}
+
+function Busca({ achados }) {
+  const { busca, setBusca } = useUI();
+  return (
+    <div className="sec" style={{ padding: '10px 14px' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input
+          type="search"
+          aria-label="Buscar lançamento no mês"
+          placeholder="🔎 Buscar no mês (descrição, categoria ou cartão)"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setBusca('')}
+          style={{ flex: 1 }}
+        />
+        {busca && <button className="btn sm" onClick={() => setBusca('')}>Limpar</button>}
+      </div>
+      {norm(busca) && (
+        <p className="mu" style={{ margin: '6px 0 0' }}>
+          {achados ? (achados === 1 ? '1 item encontrado' : achados + ' itens encontrados') + '. "Gastos por categoria" e "Divididos" ficam escondidos durante a busca.' : 'Nada encontrado neste mês. Confira a escrita ou tente outra palavra.'}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -53,8 +98,8 @@ function Resumo({ c }) {
   const { ym } = useUI();
   const proj = c.saldo - c.emAberto;
   const mesAnt = addM(ym, -1);
-  const gAtual = sum(c.sp);
-  const gAnt = sum(calc(mesAnt).sp);
+  const gAtual = gastosDoMes(c);
+  const gAnt = gastosDoMes(calc(mesAnt));
   const atual = mesAtual();
 
   let comparacao = null;
@@ -99,8 +144,14 @@ function Resumo({ c }) {
         <div style={{ cursor: 'pointer' }} onClick={() => irPara('sec-inv')}><b>{R(c.inv)}</b><span>Investido</span></div>
         <div style={{ cursor: 'pointer' }} onClick={() => irPara('sec-rec')}><b>{R(c.rec)}</b><span>Recebidos</span></div>
       </div>
+      {c.prev > 0.004 && (
+        <p style={{ margin: '10px 0 0', cursor: 'pointer' }} onClick={() => irPara('sec-in')}>
+          Entradas previstas ainda não confirmadas: <b>{R(c.prev)}</b> ({c.prevLst.map((p) => p.d).join(', ')}). Contando com elas, o mês fecha com <b>{R(proj + c.prev)}</b>
+          {c.emAberto > 0.004 ? ' depois de pagar as faturas' : ''}.
+        </p>
+      )}
       {proj < 0 && c.emAberto > 0.004 && (
-        <p style={{ margin: '10px 0 0' }}><b>Cuidado:</b> contando as faturas em aberto você ficaria no vermelho.</p>
+        <p style={{ margin: '10px 0 0' }}><b>Atenção:</b> contando as faturas em aberto, o saldo fica negativo{c.prev > 0.004 ? ' até as entradas previstas chegarem' : ''}.</p>
       )}
       {comparacao}
     </div>
@@ -203,19 +254,68 @@ function Entradas({ c, doTipo }) {
   // Entradas lançadas e valores recebidos de outras pessoas, todos na mesma lista (e na mesma ordenação).
   const itens = doTipo('in')
     .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
-    .concat(c.recLst.map((g) => ({ id: g.key, g, d: nomeRecebido(g), date: g.date || '', v: g.v })));
+    .concat(c.recLst.map((g) => ({ id: g.key, g, d: nomeRecebido(g), date: g.date || '', v: g.v })))
+    .concat((c.prevLst || []).map((p) => ({ id: 'prev' + p.id, p, d: p.d, date: p.date, v: p.v })));
   return (
     <div className="sec" id="sec-in">
       <h2>Entradas</h2>
       {itens.length ? (
         <>
           <CabecalhoLista pb={1} />
-          {ordenar(itens, sort).map((x) => (x.t ? <Linha key={x.id} t={x.t} s={1} /> : <LinhaRecebido key={x.id} g={x.g} />))}
+          {ordenar(itens, sort).map((x) => (x.t ? <Linha key={x.id} t={x.t} s={1} /> : x.p ? <LinhaPrevista key={x.id} p={x.p} /> : <LinhaRecebido key={x.id} g={x.g} />))}
         </>
       ) : (
-        <div className="empty">Nenhuma entrada neste mês.</div>
+        <div className="empty">Nenhuma entrada neste mês ainda. Lance o salário ou outro valor recebido em Novo lançamento.</div>
       )}
     </div>
+  );
+}
+
+/** Entrada fixa ainda não confirmada neste mês */
+function LinhaPrevista({ p }) {
+  const { abrir, toast } = useUI();
+  const confirmar = () => {
+    S.tx.push({ id: uid(), k: 'in', date: p.date, m: p.date.slice(0, 7), d: p.d, c: '', pay: '', par: '', v: p.v, paid: false, ef: p.id });
+    commit();
+    toast(p.d + ' confirmado nas Entradas. Se o valor veio diferente, ajuste no ✎.');
+  };
+  return (
+    <div className="row t2 prev">
+      <span className="n"><b>{p.d}</b><small>previsto · todo dia {p.dia} · ainda não confirmado</small></span>
+      <div className="mt"><span className="dt">{br(p.date)}</span></div>
+      <span className="v mu">{R(p.v)}</span>
+      <span className="ac">
+        <button className="x ed" aria-label="Confirmar recebimento" title="Confirmar que recebeu" onClick={confirmar}>✓</button>
+        <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
+        <button className="x" aria-label="Pular ou parar de repetir" title="Não recebi / parar de repetir" onClick={() => abrir(<PularPrevista p={p} />)}>×</button>
+      </span>
+    </div>
+  );
+}
+
+function PularPrevista({ p }) {
+  const { fechar } = useUI();
+  const mes = p.date.slice(0, 7);
+  const pular = () => {
+    S.entPulo = S.entPulo || {};
+    S.entPulo[mes + '|' + p.id] = 1;
+    commit();
+    fechar();
+  };
+  const parar = () => {
+    const e = entradaFixa(p.id);
+    if (e) e.fim = addM(mes, -1);
+    commit();
+    fechar();
+  };
+  return (
+    <Dialogo titulo={p.d} botoes={[['Pular só este mês', pular], ['Parar de repetir', parar]]}>
+      <p className="mu">
+        <b>Pular só este mês</b>: {p.d} some de {lbl(mes)} e volta a aparecer prevista no mês seguinte.
+        <br />
+        <b>Parar de repetir</b>: {p.d} deixa de aparecer prevista a partir de {lbl(mes)}. Os meses já confirmados não mudam.
+      </p>
+    </Dialogo>
   );
 }
 
@@ -294,7 +394,7 @@ function LinhaPagamentoDivida({ x }) {
   );
 }
 
-function Parcelados({ c }) {
+function Parcelados({ c, aberta }) {
   const pa = c.t.filter((x) => x.par && (x.k === 'fixo' || x.k === 'var'));
   let falta = 0;
   pa.forEach((x) => {
@@ -302,15 +402,21 @@ function Parcelados({ c }) {
     falta += (q[1] - q[0]) * x.v;
   });
   return (
-    <Recolhivel chave="parc" titulo={<>Gastos parcelados <span className="mu">{R(sum(pa))} neste mês</span></>}>
+    <Recolhivel chave="parc" aberta={aberta} titulo={<>Gastos parcelados <span className="mu">{R(sum(pa))} neste mês</span></>}>
       <p className="mu hd">Compras divididas em parcelas no cartão. A parcela do mês aparece aqui e as próximas entram nos meses seguintes.</p>
-      <ListaLancamentos arr={pa} pb={0} vazio="Nenhuma parcela neste mês." />
+      <ListaLancamentos arr={pa} pb={0} vazio="Nenhuma parcela neste mês. Para parcelar uma compra, use Mais opções no Novo lançamento." />
       {pa.length > 0 && <p className="mu" style={{ margin: '8px 0 0' }}>Ainda faltam {R(falta)} em parcelas depois deste mês.</p>}
     </Recolhivel>
   );
 }
 
-function PorCategoria({ c }) {
+/** Gastos lançados + abatimentos que você marcou como gasto seu */
+function gastosDoMes(c) {
+  return sum(c.sp) + sum(c.abg);
+}
+
+/** Total por categoria (cat) e só a sua parte (catm) */
+function totaisPorCategoria(c) {
   const cat = {};
   const catm = {};
   c.sp.forEach((x) => {
@@ -318,6 +424,33 @@ function PorCategoria({ c }) {
     cat[k] = (cat[k] || 0) + x.v;
     catm[k] = (catm[k] || 0) + x.v - ovs(x);
   });
+  c.abg.forEach((x) => {
+    const k = x.c || 'Sem categoria';
+    cat[k] = (cat[k] || 0) + x.v;
+    catm[k] = (catm[k] || 0) + x.v;
+  });
+  return { cat, catm };
+}
+
+/** "▲ R$ 80,00 a mais que em nov" comparando com o mês anterior */
+function Variacao({ agora, antes, nomeAnt }) {
+  const dif = agora - (antes || 0);
+  if (!antes) return <span>não teve em {nomeAnt}</span>;
+  if (Math.abs(dif) < 0.5) return <span>igual a {nomeAnt}</span>;
+  return (
+    <span style={{ color: dif > 0 ? 'var(--rd)' : 'var(--ok)', fontWeight: 600 }}>
+      {dif > 0 ? '▲ ' + R(dif) + ' a mais' : '▼ ' + R(-dif) + ' a menos'} que em {nomeAnt}
+    </span>
+  );
+}
+
+function PorCategoria({ c }) {
+  const { ym } = useUI();
+  const { cat, catm } = totaisPorCategoria(c);
+  const mesAnt = addM(ym, -1);
+  const cAnt = calc(mesAnt);
+  const ant = gastosDoMes(cAnt) > 0.004 ? totaisPorCategoria(cAnt).cat : null;
+  const nomeAnt = MN[+mesAnt.split('-')[1] - 1].slice(0, 3).toLowerCase();
   const ck = Object.keys(cat).sort((a, b) => cat[b] - cat[a]);
   const renda = c.ent > 0 ? c.ent : 1;
   const todas = !!(S.cl && S.cl.catall);
@@ -325,7 +458,12 @@ function PorCategoria({ c }) {
     <div key={k} className="row cat">
       <div className="d">
         <b>{k}</b>
-        {cat[k] - catm[k] > 0.004 && <div className="m"><span>sua parte {R(catm[k])}</span></div>}
+        {(cat[k] - catm[k] > 0.004 || ant) && (
+          <div className="m">
+            {cat[k] - catm[k] > 0.004 && <span>sua parte {R(catm[k])}</span>}
+            {ant && <Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} />}
+          </div>
+        )}
       </div>
       <div className="bar cb"><i style={{ width: Math.min(100, (cat[k] / renda) * 100) + '%' }} /></div>
       <span className="pcn">{Math.round((cat[k] / renda) * 100)}%</span>
@@ -333,7 +471,7 @@ function PorCategoria({ c }) {
     </div>
   );
   return (
-    <Recolhivel chave="cat" titulo={<>Gastos por categoria / local <span className="mu">{R(sum(c.sp))}</span></>}>
+    <Recolhivel chave="cat" titulo={<>Gastos por categoria / local <span className="mu">{R(gastosDoMes(c))}</span></>}>
       <p className="mu hd">A barra mostra quanto da sua renda do mês foi parar em cada categoria.</p>
       {ck.length ? (
         <>
@@ -356,7 +494,7 @@ function PorCategoria({ c }) {
           )}
         </>
       ) : (
-        <div className="empty">Sem gastos neste mês.</div>
+        <div className="empty">Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</div>
       )}
     </Recolhivel>
   );

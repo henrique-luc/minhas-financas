@@ -52,9 +52,9 @@ export function Seta({ fechado }) {
   return <span className="ar">{fechado ? '▶' : '▼'}</span>;
 }
 
-/** Seção que abre e fecha ao clicar no título. Lembra o estado em S.cl[chave]. */
-export function Recolhivel({ chave, titulo, children }) {
-  const fechado = !!(S.cl && S.cl[chave]);
+/** Seção que abre e fecha ao clicar no título. Lembra o estado em S.cl[chave]. aberta=true força aberta (ex.: durante uma busca). */
+export function Recolhivel({ chave, titulo, aberta, children }) {
+  const fechado = !aberta && !!(S.cl && S.cl[chave]);
   const alternar = () => {
     S.cl = S.cl || {};
     S.cl[chave] = !S.cl[chave];

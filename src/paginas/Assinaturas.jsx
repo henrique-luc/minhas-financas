@@ -71,7 +71,7 @@ export default function Assinaturas() {
         </div>
       )}
       <div className="top">
-        <h2 style={{ margin: 0 }}>Minhas assinaturas</h2>
+        <h2 style={{ margin: 0 }}>Minhas assinaturas <span className="mu">tudo o que se repete, em um só lugar</span></h2>
         <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <button
             className="btn sm"

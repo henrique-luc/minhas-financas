@@ -22,7 +22,7 @@ export default function Ano() {
     tS += c.out;
     tI += c.inv;
     mx = Math.max(mx, c.ent, c.out);
-    c.sp.forEach((t) => {
+    c.sp.concat(c.abg).forEach((t) => {
       const k = t.c || 'Sem categoria';
       cat[k] = (cat[k] || 0) + t.v;
     });
