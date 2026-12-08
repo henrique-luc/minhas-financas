@@ -6,7 +6,7 @@ import {
 } from '../lib/calc.js';
 import { MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
-import { Chip, Hero } from '../ui/comuns.jsx';
+import { Chip, Hero, Vazio } from '../ui/comuns.jsx';
 import { FormAssinatura, EscolherResponsavel, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
 import Icone from '../ui/Icone.jsx';
 
@@ -90,7 +90,7 @@ export default function Assinaturas() {
       {A.length ? (
         A.map((a) => <CartaoAssinatura key={a.id} A={a} />)
       ) : (
-        <div className="sec empty">Cadastre Netflix, Spotify, Prime Video e as outras para acompanhar quem paga.</div>
+        <Vazio cartao titulo="Nada por aqui. Bora passar um café?">Cadastre Netflix, Spotify, Prime Video e as outras para acompanhar quem paga.</Vazio>
       )}
     </>
   );
@@ -196,7 +196,7 @@ function CartaoAssinatura({ A }) {
         <span style={{ whiteSpace: 'nowrap' }}>
           <button className="x ed" aria-label="Editar" title="Editar" onClick={parar(() => abrir(<FormAssinatura id={A.id} />))}><Icone n="editar" /></button>
           <button className="x ed" aria-label="Pausar ou cancelar" title="Pausar ou cancelar" onClick={parar(() => abrir(<PausarAssinatura id={A.id} />))}>⏸</button>
-          <button className="x" aria-label="Excluir" title="Excluir" onClick={parar(excluir)}>×</button>
+          <button className="x" aria-label="Excluir" title="Excluir" onClick={parar(excluir)}><Icone n="excluir" /></button>
         </span>
       </div>
       {aberto && (

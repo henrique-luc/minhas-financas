@@ -9,7 +9,7 @@ import { S, commit } from '../lib/store.js';
 import { ofs, ovs, pc } from '../lib/calc.js';
 import { R, br } from '../lib/util.js';
 import { useUI } from './contexto.jsx';
-import { Chip } from './comuns.jsx';
+import { Chip, Vazio } from './comuns.jsx';
 import { EditarLancamento, DividirGasto, SomarValor } from '../dialogos/Lancamentos.jsx';
 import Icone from './Icone.jsx';
 
@@ -63,7 +63,7 @@ export function CabecalhoLista({ pb }) {
 
 export function ListaLancamentos({ arr, pb, vazio = '' }) {
   const { sort } = useUI();
-  if (!arr.length) return <div className="empty">{vazio}</div>;
+  if (!arr.length) return <Vazio>{vazio}</Vazio>;
   return (
     <>
       <CabecalhoLista pb={pb} />
@@ -118,7 +118,7 @@ export function Linha({ t, s }) {
             ) : (
               <button className="x" aria-label="Dividir" title="Dividir com alguém" onClick={() => abrir(<DividirGasto id={t.id} />)}>÷</button>
             )}
-            <button className="x" aria-label="Excluir" title="Excluir" onClick={excluir}>×</button>
+            <button className="x" aria-label="Excluir" title="Excluir" onClick={excluir}><Icone n="excluir" /></button>
           </>
         )}
       </span>

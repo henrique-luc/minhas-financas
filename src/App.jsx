@@ -8,6 +8,7 @@ import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
 import Icone, { GraoCofre } from './ui/Icone.jsx';
 import Abertura from './ui/Abertura.jsx';
+import Atualizacao from './ui/Atualizacao.jsx';
 import Mes from './paginas/Mes.jsx';
 import Ano from './paginas/Ano.jsx';
 import Metas from './paginas/Metas.jsx';
@@ -57,6 +58,7 @@ function Tela() {
       <div id="dlg">{dialogo}</div>
       <div id="toast" hidden={!aviso} role="status">{aviso}</div>
       <ListaPessoas />
+      <Atualizacao />
       <Abertura />
     </div>
   );
@@ -96,7 +98,7 @@ function Lateral() {
       })}
       <div className="pe">
         <button className="pe-btn" onClick={trocarTema} title={temas[tema]} aria-label={temas[tema]}>
-          <Icone n="tema" /><span>{temas[tema]}</span>
+          <Icone n={tema === 'escuro' ? 'lua' : 'sol'} /><span>{temas[tema]}</span>
         </button>
         <button
           className="pe-btn recolher"

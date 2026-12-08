@@ -5,6 +5,7 @@ import { S, commit, save, substituirDados } from '../lib/store.js';
 import { az } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { copiarTexto } from '../ui/comuns.jsx';
+import Icone from '../ui/Icone.jsx';
 
 export default function Ajustes() {
   return (
@@ -109,7 +110,7 @@ function Cartoes() {
                 })
               }
             >
-              ×
+              <Icone n="excluir" />
             </button>
           </div>
         );
@@ -151,7 +152,7 @@ function Categorias() {
                 commit();
               }}
             >
-              ×
+              <Icone n="fechar" tam={14} />
             </button>
           </span>
         ))}

@@ -7,7 +7,7 @@
 //  - faz uma cópia de segurança automática por dia;
 //  - verifica e instala atualizações sozinho (electron-updater).
 
-const { app, BrowserWindow, Menu, dialog, shell, session } = require("electron");
+const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
@@ -70,6 +70,7 @@ function criarJanela() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      preload: path.join(__dirname, "preload.js"),
     },
   });
 
@@ -279,6 +280,25 @@ let versaoJaAvisada = null; // no Mac, avisa uma vez só por versão (a cada abe
 autoUpdater.autoDownload = !NO_MAC; // Windows: baixa sozinho em segundo plano
 autoUpdater.autoInstallOnAppQuit = !NO_MAC; // Windows: instala ao fechar, se você escolher "Depois"
 
+// Aviso de atualização dentro do app (veja preload.js e src/ui/Atualizacao.jsx).
+let estadoAtualizacao = null; // { fase, versao, pct }
+function avisarTela(estado) {
+  estadoAtualizacao = estado;
+  if (janela && !janela.isDestroyed()) janela.webContents.send("atualizacao", estado);
+}
+ipcMain.handle("estado-atualizacao", () => estadoAtualizacao);
+ipcMain.handle("instalar-agora", async () => {
+  if (!estadoAtualizacao || estadoAtualizacao.fase !== "pronta") return false;
+  try {
+    await backupAutomatico();
+  } catch (erro) {
+    console.error(erro);
+  }
+  if (janela) janela.__podeFechar = true;
+  autoUpdater.quitAndInstall();
+  return true;
+});
+
 async function avisarVersaoNoMac(info) {
   if (!verificacaoManual && versaoJaAvisada === info.version) return;
   versaoJaAvisada = info.version;
@@ -301,13 +321,14 @@ autoUpdater.on("update-available", (info) => {
     avisarVersaoNoMac(info).catch(console.error);
     return;
   }
-  if (verificacaoManual) {
-    dialog.showMessageBox(janela, {
-      type: "info",
-      message: `Encontrei a versão ${info.version}.`,
-      detail: "Ela está sendo baixada em segundo plano. Aviso quando estiver pronta.",
-    });
-  }
+  // No Windows o aviso aparece dentro do app (xícara girando), não em diálogo.
+  verificacaoManual = false;
+  avisarTela({ fase: "baixando", versao: info.version, pct: 0 });
+});
+
+autoUpdater.on("download-progress", (p) => {
+  if (NO_MAC || !estadoAtualizacao) return;
+  avisarTela({ ...estadoAtualizacao, pct: Math.round(p.percent || 0) });
 });
 
 autoUpdater.on("update-not-available", () => {
@@ -317,26 +338,11 @@ autoUpdater.on("update-not-available", () => {
   verificacaoManual = false;
 });
 
-autoUpdater.on("update-downloaded", async (info) => {
+autoUpdater.on("update-downloaded", (info) => {
   verificacaoManual = false;
-  const r = await dialog.showMessageBox(janela, {
-    type: "info",
-    buttons: ["Reiniciar agora", "Depois"],
-    defaultId: 0,
-    cancelId: 1,
-    title: "Atualização pronta",
-    message: `A versão ${info.version} foi baixada.`,
-    detail: "Reinicie para instalar. Seus dados não são afetados. Se escolher \"Depois\", ela é instalada quando você fechar o programa.",
-  });
-  if (r.response === 0) {
-    try {
-      await backupAutomatico();
-    } catch (erro) {
-      console.error(erro);
-    }
-    if (janela) janela.__podeFechar = true;
-    autoUpdater.quitAndInstall();
-  }
+  // O app mostra "Pronta! Reinicie quando quiser" com o botão "Reiniciar agora".
+  // Se a pessoa não reiniciar, ela é instalada ao fechar o programa.
+  avisarTela({ fase: "pronta", versao: info.version, pct: 100 });
 });
 
 autoUpdater.on("error", (erro) => {

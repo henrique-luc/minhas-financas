@@ -1,7 +1,7 @@
 {
 	"name": "minhas-financas",
 	"productName": "Coffree",
-	"version": "2.1.0",
+	"version": "2.2.0",
 	"description": "Coffree: finanças pessoais com leveza (programa para Windows e macOS)",
 	"main": "main.js",
 	"private": true,
@@ -29,6 +29,7 @@
 		"productName": "Coffree",
 		"files": [
 			"main.js",
+			"preload.js",
 			"app/**/*",
 			"build/icon.png",
 			"package.json"

@@ -5,7 +5,8 @@ import { S, commit } from '../lib/store.js';
 import { dividaSaldo } from '../lib/calc.js';
 import { R, br, ev, hoje, uid } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Campo } from '../ui/comuns.jsx';
+import { Campo, Vazio } from '../ui/comuns.jsx';
+import Icone from '../ui/Icone.jsx';
 
 export default function Dividas() {
   const { abrir } = useUI();
@@ -23,7 +24,7 @@ export default function Dividas() {
           {S.dividas.map((dv) => <Divida key={dv.id} dv={dv} />)}
         </>
       ) : (
-        <div className="sec empty">Cadastre com quem você está devendo (ex.: um empréstimo da sua mãe) para acompanhar o saldo.</div>
+        <Vazio cartao titulo="Nada por aqui. Bora passar um café?">Cadastre com quem você está devendo (ex.: um empréstimo da sua mãe) para acompanhar o saldo.</Vazio>
       )}
     </>
   );
@@ -47,7 +48,7 @@ function Divida({ dv }) {
             })
           }
         >
-          ×
+          <Icone n="excluir" />
         </button>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
@@ -68,7 +69,7 @@ function Divida({ dv }) {
                 commit();
               }}
             >
-              ×
+              <Icone n="excluir" />
             </button>
           </div>
         ))
@@ -89,7 +90,7 @@ function Divida({ dv }) {
                 commit();
               }}
             >
-              ×
+              <Icone n="excluir" />
             </button>
           </div>
         ))

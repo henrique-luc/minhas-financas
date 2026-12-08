@@ -5,7 +5,7 @@ import { calc, ovs } from '../lib/calc.js';
 import { MN, R, addM, br, lbl, mesAtual, norm, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
-import { Recolhivel } from '../ui/comuns.jsx';
+import { Recolhivel, Vazio } from '../ui/comuns.jsx';
 import { ListaLancamentos, CabecalhoLista, Linha, ordenar } from '../ui/ListaLancamentos.jsx';
 import { Divididos } from '../ui/Divididos.jsx';
 import { NovoLancamento } from '../ui/NovoLancamento.jsx';
@@ -281,7 +281,7 @@ function Entradas({ c, doTipo }) {
           {ordenar(itens, sort).map((x) => (x.t ? <Linha key={x.id} t={x.t} s={1} /> : x.p ? <LinhaPrevista key={x.id} p={x.p} /> : <LinhaRecebido key={x.id} g={x.g} />))}
         </>
       ) : (
-        <div className="empty">Nenhuma entrada neste mês ainda. Lance o salário ou outro valor recebido em Novo lançamento.</div>
+        <Vazio>Nenhuma entrada neste mês ainda. Lance o salário ou outro valor recebido em Novo lançamento.</Vazio>
       )}
     </div>
   );
@@ -303,7 +303,7 @@ function LinhaPrevista({ p }) {
       <span className="ac">
         <button className="x ed" aria-label="Confirmar recebimento" title="Confirmar que recebeu" onClick={confirmar}><Icone n="ok" /></button>
         <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
-        <button className="x" aria-label="Pular ou parar de repetir" title="Não recebi / parar de repetir" onClick={() => abrir(<PularPrevista p={p} />)}>×</button>
+        <button className="x ed" aria-label="Pular ou parar de repetir" title="Não recebi / parar de repetir" onClick={() => abrir(<PularPrevista p={p} />)}><Icone n="pular" /></button>
       </span>
     </div>
   );
@@ -351,7 +351,7 @@ function LinhaRecebido({ g }) {
         <button className="x ed" aria-label="Editar data" title="Editar data" onClick={() => abrir(<EditarDataRecebimento chave={g.key} />)}><Icone n="editar" /></button>
         <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
         <button
-          className="x"
+          className="x ed"
           aria-label="Desfazer recebimento"
           title="Desfazer recebimento"
           onClick={() =>
@@ -362,7 +362,7 @@ function LinhaRecebido({ g }) {
             })
           }
         >
-          ×
+          <Icone n="desfazer" />
         </button>
       </span>
     </div>
@@ -510,7 +510,7 @@ function PorCategoria({ c }) {
           )}
         </>
       ) : (
-        <div className="empty">Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</div>
+        <Vazio>Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</Vazio>
       )}
     </Recolhivel>
   );

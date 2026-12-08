@@ -103,3 +103,16 @@ export async function copiarTexto(texto) {
     return ok;
   }
 }
+
+/** Lista ou página vazia: a xícara, um título opcional e a dica do que fazer. */
+export function Vazio({ titulo, children, cartao }) {
+  return (
+    <div className={'empty vazio' + (cartao ? ' sec' : '')}>
+      <Icone n="cafe" tam={cartao ? 32 : 22} className="vz-ico" />
+      <div>
+        {titulo && <b>{titulo}</b>}
+        <span>{children}</span>
+      </div>
+    </div>
+  );
+}

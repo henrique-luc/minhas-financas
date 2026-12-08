@@ -8,6 +8,7 @@ import { R, ev, hoje, lbl, sum, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
 import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
+import Icone from '../ui/Icone.jsx';
 
 function acharLancamento(id) {
   return S.tx.find((x) => x.id === id);
@@ -56,6 +57,7 @@ export function EditarLancamento({ id }) {
     commit();
     fechar();
     if (aplicar) avisoParcelas(toast, prox.length);
+    else toast('Anotado!');
   };
 
   return (
@@ -290,7 +292,7 @@ export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover, a
           <input list="ppl" placeholder="Nome" aria-label="Nome" value={r.w} style={{ flex: 1.4 }} onChange={(e) => mudar(i, 'w', e.target.value)} />
           <input placeholder="R$ (aceita somas)" aria-label="Valor" value={r.t} style={{ flex: 1 }} onChange={(e) => mudar(i, 't', e.target.value)} />
           <button type="button" className="btn sm" title="A pessoa paga o valor todo" onClick={() => mudar(i, 't', valorCampo(total))}>Total</button>
-          <button className="x" aria-label="Remover pessoa" onClick={() => remover(i)}>×</button>
+          <button className="x" aria-label="Remover pessoa" onClick={() => remover(i)}><Icone n="fechar" /></button>
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>

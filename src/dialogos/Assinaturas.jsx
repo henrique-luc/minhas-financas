@@ -7,6 +7,7 @@ import { CFGK, aPeople, cfgFor, meNorm, respAuto } from '../lib/calc.js';
 import { MN, R, addM, ev, lbl, mIdx, mkm, norm, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, copiarTexto } from '../ui/comuns.jsx';
+import Icone from '../ui/Icone.jsx';
 
 const PRAZOS = [['0', 'Indeterminado'], ['1', '1 mês'], ['3', '3 meses'], ['6', '6 meses'], ['12', '12 meses'], ['24', '24 meses'], ['x', 'Outro prazo…']];
 
@@ -163,6 +164,7 @@ export function FormAssinatura({ id }) {
     S.assin.push(r);
     commit();
     fechar();
+    toast('Anotado!');
   };
 
   const salvar = () => {
@@ -194,6 +196,7 @@ export function FormAssinatura({ id }) {
     });
     commit();
     fechar();
+    toast('Anotado!');
   };
 
   const segmento = (valorModo, titulo, desc) => (
@@ -271,7 +274,7 @@ export function FormAssinatura({ id }) {
                   <span>{p}</span>
                   {rodizio && i > 0 && <button type="button" className="x" aria-label="Mover para trás" onClick={() => mover(i, -1)}>◀</button>}
                   {rodizio && i < pessoas.length - 1 && <button type="button" className="x" aria-label="Mover para frente" onClick={() => mover(i, 1)}>▶</button>}
-                  <button type="button" className="x" aria-label="Remover" onClick={() => setPessoas((l) => l.filter((_, j) => j !== i))}>×</button>
+                  <button type="button" className="x" aria-label="Remover" onClick={() => setPessoas((l) => l.filter((_, j) => j !== i))}><Icone n="fechar" tam={16} /></button>
                 </span>
               ))
             ) : (

@@ -67,6 +67,7 @@ export function NovoLancamento() {
       S.tx.push({ id: uid(), k: 'divpag', date: dt, m: ym, d: 'Pagamento de dívida', c: '', pay: '', par: '', v, paid: false });
       commit();
       setF(formInicial(ym));
+      toast('Anotado!');
       return;
     }
     if (!f.d.trim() || !(v > 0)) {
@@ -90,7 +91,7 @@ export function NovoLancamento() {
       S.tx.push(t);
       commit();
       setF(formInicial(ym));
-      if (f.fixa) toast('Pronto! ' + t.d + ' vai aparecer como prevista nos próximos meses.');
+      toast(f.fixa ? 'Anotado! ' + t.d + ' vai aparecer como prevista nos próximos meses.' : 'Anotado!');
       return;
     }
     for (let i = 0; i < n; i++) {
@@ -105,7 +106,7 @@ export function NovoLancamento() {
     }
     commit();
     setF(formInicial(ym));
-    if (n > 1) toast('Pronto! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(ym) + ' até ' + lbl(addM(ym, n - 1)) + '.');
+    toast(n === 1 ? 'Anotado!' : 'Anotado! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(ym) + ' até ' + lbl(addM(ym, n - 1)) + '.');
   };
 
   const pays = formasPagamento();

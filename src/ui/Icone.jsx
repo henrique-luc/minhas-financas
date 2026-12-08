@@ -24,9 +24,12 @@ const CAMINHOS = {
   trancado: <><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></>,
   ok: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   ir: <path d="M8 16L16 8M9 8h7v7" />,
+  desfazer: <path d="M9 14L4.5 9.5 9 5M4.5 9.5H15a5 5 0 0 1 0 10h-3" />,
+  pular: <path d="M5 6l7 6-7 6M17.5 6v12" />,
   recolher: <><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M9 4v16M16 10l-2 2 2 2" /></>,
   expandir: <><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M9 4v16M14 10l2 2-2 2" /></>,
-  tema: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />,
+  lua: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />,
+  sol: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
   // Dinheiro (guardado = o grão-cofre)
   entrada: <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14" />,
   saida: <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 20h14" />,

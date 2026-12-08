@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { R, br, ev, hoje, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Campo } from '../ui/comuns.jsx';
+import { Campo, Vazio } from '../ui/comuns.jsx';
+import Icone from '../ui/Icone.jsx';
 
 export default function Metas() {
   const { abrir } = useUI();
@@ -17,7 +18,7 @@ export default function Metas() {
       {S.goals.length ? (
         S.goals.map((g) => <Meta key={g.id} g={g} />)
       ) : (
-        <div className="sec empty">Crie uma meta com nome e valor total, depois registre quanto já guardou.</div>
+        <Vazio cartao titulo="Nada por aqui. Bora passar um café?">Crie uma meta com nome e valor total, depois registre quanto já guardou.</Vazio>
       )}
     </>
   );
@@ -49,7 +50,7 @@ function Meta({ g }) {
             })
           }
         >
-          ×
+          <Icone n="excluir" />
         </button>
       </div>
       <div className="bar"><i style={{ width: pct + '%' }} /></div>
@@ -72,7 +73,7 @@ function Meta({ g }) {
               commit();
             }}
           >
-            ×
+            <Icone n="excluir" />
           </button>
         </div>
       ))}

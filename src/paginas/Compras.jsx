@@ -5,6 +5,7 @@ import { S, commit } from '../lib/store.js';
 import { R, ev, sum, uid } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
 import { Hero } from '../ui/comuns.jsx';
+import Icone from '../ui/Icone.jsx';
 
 const NOVO = { n: '', p: 'Média', c: '', dt: '' };
 
@@ -54,7 +55,7 @@ export default function Compras() {
           commit();
         }}
       >
-        ×
+        <Icone n="excluir" />
       </button>
     </div>
   );

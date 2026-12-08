@@ -10,6 +10,7 @@ import { abatimentos, pc } from '../lib/calc.js';
 import { R, ev, hoje, lbl, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from './contexto.jsx';
 import { Campo, SelectCategoria, Seta } from './comuns.jsx';
+import Icone from './Icone.jsx';
 
 const soma = (gs) => sum(gs.map((g) => ({ v: g.v })));
 
@@ -154,7 +155,7 @@ function LinhaGrupo({ g, ym }) {
           {abatimentos(g.key).map((a) => (
             <span key={a.id}>
               abatido {R(a.v)}{a.d ? ' (' + a.d + ')' : ''}{a.g ? ' · gasto em ' + (a.c || 'Sem categoria') : ''}
-              <button className="x" style={{ fontSize: 14, padding: '0 4px' }} aria-label="Desfazer abatimento" title="Desfazer abatimento" onClick={() => desfazerAbatimento(a.id)}>×</button>
+              <button className="x" style={{ fontSize: 14, padding: '0 4px' }} aria-label="Desfazer abatimento" title="Desfazer abatimento" onClick={() => desfazerAbatimento(a.id)}><Icone n="desfazer" tam={14} /></button>
             </span>
           ))}
         </div>
