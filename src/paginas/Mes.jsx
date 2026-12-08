@@ -42,8 +42,11 @@ export default function Mes() {
   return (
     <>
       <Resumo c={c} />
-      <Vencimentos c={c} />
-      <Faturas c={c} />
+      {/* Duas colunas na janela larga: à esquerda o que se lança e as listas;
+          à direita o que se acompanha. Na janela estreita vira uma coluna só,
+          na ordem: vencimentos e faturas, listas, categorias e divididos. */}
+      <div className="mes-grade">
+      <div className="col-principal">
       <NovoLancamento key={ym} />
       <Busca achados={achados} />
       {mostrar(doTipo('in').length + cf.recLst.length + cf.prevLst.length) && <Entradas c={cf} doTipo={doTipo} />}
@@ -64,8 +67,20 @@ export default function Mes() {
         <ListaLancamentos arr={doTipo('var')} pb={2} vazio="Por enquanto, está tranquilo por aqui. Lance um gasto em Novo lançamento para começar." />
       </Recolhivel>}
       {mostrar(temParcelas ? 1 : 0) && <Parcelados c={cf} aberta={buscando} />}
-      {!buscando && <PorCategoria c={c} />}
-      {!buscando && <Divididos c={c} />}
+      </div>
+      <div className="col-lado">
+        <div className="lado-topo">
+          <Vencimentos c={c} />
+          <Faturas c={c} />
+        </div>
+        {!buscando && (
+          <div className="lado-fim">
+            <PorCategoria c={c} />
+            <Divididos c={c} />
+          </div>
+        )}
+      </div>
+      </div>
     </>
   );
 }

@@ -43,15 +43,14 @@ function Tela() {
   }, [abrir]);
 
   useEffect(() => {
-    const t = S.tema === 'claro' || S.tema === 'escuro' ? S.tema : null;
-    if (t) document.documentElement.dataset.tema = t;
-    else delete document.documentElement.dataset.tema;
+    // Só dois temas: claro (padrão) e escuro.
+    document.documentElement.dataset.tema = S.tema === 'escuro' ? 'escuro' : 'claro';
   });
 
   return (
-    <div className="app">
+    <div className={'app' + (S.menuMin ? ' mini' : '')}>
       <Lateral />
-      <main>
+      <main className={'pg-' + tab}>
         <Cabecalho />
         <div id="app"><Pagina /></div>
       </main>
@@ -66,10 +65,10 @@ function Tela() {
 /** Barra lateral: logo, páginas e a troca de tema. */
 function Lateral() {
   const { tab, setTab } = useUI();
-  const temas = { auto: 'Tema: automático', claro: 'Tema: claro', escuro: 'Tema: escuro' };
-  const tema = temas[S.tema] ? S.tema : 'auto';
+  const temas = { claro: 'Tema: claro', escuro: 'Tema: escuro' };
+  const tema = S.tema === 'escuro' ? 'escuro' : 'claro';
   const trocarTema = () => {
-    S.tema = { auto: 'claro', claro: 'escuro', escuro: 'auto' }[tema];
+    S.tema = tema === 'escuro' ? 'claro' : 'escuro';
     commit();
   };
   return (
@@ -96,7 +95,21 @@ function Lateral() {
         );
       })}
       <div className="pe">
-        <button className="lnk" onClick={trocarTema}>{temas[tema]}</button>
+        <button className="pe-btn" onClick={trocarTema} title={temas[tema]} aria-label={temas[tema]}>
+          <Icone n="tema" /><span>{temas[tema]}</span>
+        </button>
+        <button
+          className="pe-btn recolher"
+          onClick={() => {
+            S.menuMin = !S.menuMin;
+            commit();
+          }}
+          title={S.menuMin ? 'Abrir o menu' : 'Recolher o menu'}
+          aria-label={S.menuMin ? 'Abrir o menu' : 'Recolher o menu'}
+          aria-expanded={!S.menuMin}
+        >
+          <Icone n={S.menuMin ? 'expandir' : 'recolher'} /><span>Recolher menu</span>
+        </button>
       </div>
     </nav>
   );
