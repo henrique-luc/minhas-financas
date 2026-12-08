@@ -7,6 +7,7 @@ import { MN, R, sum } from './lib/util.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
 import Icone, { GraoCofre } from './ui/Icone.jsx';
+import Abertura from './ui/Abertura.jsx';
 import Mes from './paginas/Mes.jsx';
 import Ano from './paginas/Ano.jsx';
 import Metas from './paginas/Metas.jsx';
@@ -57,6 +58,7 @@ function Tela() {
       <div id="dlg">{dialogo}</div>
       <div id="toast" hidden={!aviso} role="status">{aviso}</div>
       <ListaPessoas />
+      <Abertura />
     </div>
   );
 }
@@ -100,7 +102,7 @@ function Lateral() {
   );
 }
 
-const TITULOS = { mes: 'Oi! Café na mão? Então vamos ao mês.', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas', lista: 'Compras' };
+const TITULOS = { mes: 'Seu mês', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas', lista: 'Compras' };
 
 /** Título da página e, quando faz sentido, a troca de mês/ano. */
 function Cabecalho() {

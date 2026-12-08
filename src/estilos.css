@@ -210,4 +210,30 @@ input:disabled,select:disabled{opacity:.4;cursor:not-allowed}
   .row.th{display:none}
   .row.cat{grid-template-columns:minmax(0,1fr) 42px auto}.row.cat .pcn{grid-column:2;grid-row:1}.row.cat .v{grid-column:3;grid-row:1}.row.cat .bar{grid-column:1/-1;grid-row:2}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- Abertura (animação ao abrir o programa) ---------- */
+.abertura{position:fixed;inset:0;z-index:100;background:var(--fundo);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s ease}
+.abertura.sai{opacity:0;pointer-events:none}
+.ab-palco{position:relative;width:160px;height:190px;display:flex;align-items:flex-end;justify-content:center}
+.ab-grao{position:relative;z-index:1;transform-origin:50% 100%;animation:ab-cai .9s cubic-bezier(.3,.7,.4,1) both}
+.ab-grao svg{display:block}
+.ab-fenda{transform-box:fill-box;transform-origin:center;animation:ab-fenda .5s .75s ease-out both}
+.ab-chao{position:absolute;bottom:-6px;left:50%;width:96px;height:12px;margin-left:-48px;border-radius:50%;background:var(--tinta);opacity:.15;animation:ab-chao .9s cubic-bezier(.3,.7,.4,1) both}
+.ab-vapor{position:absolute;top:-14px;left:50%;margin-left:-45px;fill:none;stroke:var(--tinta-suave);stroke-width:5;stroke-linecap:round}
+.ab-vapor path{stroke-dasharray:90;stroke-dashoffset:90;opacity:0;animation:ab-vapor 1.2s .85s ease-out forwards}
+.ab-vapor path+path{animation-delay:1s}
+.ab-nome{margin:0;font:700 44px/1 var(--f-titulo);letter-spacing:-.5px;color:var(--tinta)}
+.ab-nome span{display:inline-block;opacity:0;animation:ab-letra .45s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes ab-cai{
+  0%{transform:translateY(-260px) rotate(-40deg);opacity:0}
+  15%{opacity:1}
+  55%{transform:translateY(0) rotate(0) scale(1.12,.86)}
+  70%{transform:translateY(-34px) rotate(6deg) scale(.96,1.05)}
+  85%{transform:translateY(0) scale(1.05,.95)}
+  100%{transform:translateY(0) scale(1)}
+}
+@keyframes ab-chao{0%{transform:scaleX(.2);opacity:0}55%{transform:scaleX(1.1);opacity:.2}70%{transform:scaleX(.7);opacity:.1}100%{transform:scaleX(1);opacity:.15}}
+@keyframes ab-fenda{0%{transform:scaleY(1)}40%{transform:scaleY(.2)}100%{transform:scaleY(1)}}
+@keyframes ab-vapor{0%{stroke-dashoffset:90;opacity:0;transform:translateY(10px)}30%{opacity:.9}100%{stroke-dashoffset:0;opacity:0;transform:translateY(-18px)}}
+@keyframes ab-letra{0%{opacity:0;transform:translateY(18px)}100%{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.ab-nome span{opacity:1}}
