@@ -41,7 +41,7 @@ function SeusDados() {
 function Cartoes() {
   const { ask, toast } = useUI();
   const [nome, setNome] = useState('');
-  const [cor, setCor] = useState('#a855f7');
+  const [cor, setCor] = useState('#7A3FC4');
 
   const adicionar = () => {
     const n = nome.trim();

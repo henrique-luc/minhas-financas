@@ -5,7 +5,8 @@ export const MN = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', '
 // Formas de pagamento que não são cartão.
 export const CASH = ['Pix', 'Débito', 'Boleto', 'Dinheiro'];
 export const CORES_PAGAMENTO = { Pix: '#12a36a', 'Débito': '#64748b', Boleto: '#b45309', Dinheiro: '#15803d' };
-export const PALETA = ['#e5483a', '#ff8a3d', '#3b82f6', '#06b6d4', '#a855f7', '#ec4899', '#84cc16'];
+// Cores sugeridas para cartões novos (cartao-1…7 do design system Coffree). Os cartões já criados mantêm a cor salva.
+export const PALETA = ['#2457D6', '#7A3FC4', '#0F7B6C', '#B23E0C', '#C2185B', '#4A5568', '#2A1A12'];
 
 /** Valor em reais: 1234.5 -> "R$ 1.234,50" */
 export function R(v) {

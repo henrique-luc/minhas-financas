@@ -3,6 +3,7 @@
 import { S, commit } from '../lib/store.js';
 import { pc } from '../lib/calc.js';
 import { az } from '../lib/util.js';
+import Icone from './Icone.jsx';
 
 /** Etiqueta colorida com o nome do cartão / forma de pagamento */
 export function Chip({ n }) {
@@ -47,9 +48,9 @@ export function SelectCategoria({ value, onChange, vazio = 'Sem categoria', ...p
   );
 }
 
-/** Seta ▼/▶ das seções que abrem e fecham */
+/** Seta das seções que abrem e fecham */
 export function Seta({ fechado }) {
-  return <span className="ar">{fechado ? '▶' : '▼'}</span>;
+  return <span className={'ar' + (fechado ? ' fechado' : '')}><Icone n="abaixo" /></span>;
 }
 
 /** Seção que abre e fecha ao clicar no título. Lembra o estado em S.cl[chave]. aberta=true força aberta (ex.: durante uma busca). */
@@ -75,7 +76,7 @@ export function Recolhivel({ chave, titulo, aberta, children }) {
           }
         }}
       >
-        <Seta fechado={fechado} /> {titulo}
+        <Seta fechado={fechado} /> <span>{titulo}</span>
       </h2>
       {!fechado && <div>{children}</div>}
     </div>

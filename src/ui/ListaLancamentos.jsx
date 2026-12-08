@@ -11,6 +11,7 @@ import { R, br } from '../lib/util.js';
 import { useUI } from './contexto.jsx';
 import { Chip } from './comuns.jsx';
 import { EditarLancamento, DividirGasto, SomarValor } from '../dialogos/Lancamentos.jsx';
+import Icone from './Icone.jsx';
 
 export function ordenar(arr, sort) {
   const valor = (t) => {
@@ -104,10 +105,10 @@ export function Linha({ t, s }) {
       </span>
       <span className="ac">
         {t.as ? (
-          <button className="x ed" aria-label="Gerenciar em Assinaturas" title="Gerenciar em Assinaturas" onClick={() => setTab('str')}>↗</button>
+          <button className="x ed" aria-label="Gerenciar em Assinaturas" title="Gerenciar em Assinaturas" onClick={() => setTab('str')}><Icone n="ir" /></button>
         ) : (
           <>
-            <button className="x ed" aria-label="Editar" title="Editar" onClick={() => abrir(<EditarLancamento id={t.id} />)}>✎</button>
+            <button className="x ed" aria-label="Editar" title="Editar" onClick={() => abrir(<EditarLancamento id={t.id} />)}><Icone n="editar" /></button>
             {s === 1 ? (
               t.k === 'in' ? (
                 <button className="x ed" aria-label="Somar valor" title="Somar valor recebido" onClick={() => abrir(<SomarValor id={t.id} />)}>+</button>

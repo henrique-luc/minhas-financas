@@ -1,8 +1,8 @@
 {
 	"name": "minhas-financas",
-	"productName": "Minhas Finanças",
-	"version": "1.5.0",
-	"description": "Gestão financeira pessoal (programa para Windows e macOS)",
+	"productName": "Coffree",
+	"version": "2.0.0",
+	"description": "Coffree: finanças pessoais com leveza (programa para Windows e macOS)",
 	"main": "main.js",
 	"private": true,
 	"scripts": {
@@ -26,7 +26,7 @@
 	},
 	"build": {
 		"appId": "com.minhasfinancas.app",
-		"productName": "Minhas Finanças",
+		"productName": "Coffree",
 		"files": [
 			"main.js",
 			"app/**/*",
@@ -59,7 +59,7 @@
 					]
 				}
 			],
-			"artifactName": "minhas-financas-${version}-${arch}.${ext}",
+			"artifactName": "coffree-${version}-${arch}.${ext}",
 			"icon": "build/icon.png",
 			"category": "public.app-category.finance"
 		},
@@ -67,7 +67,7 @@
 			"oneClick": true,
 			"perMachine": false,
 			"deleteAppDataOnUninstall": false,
-			"shortcutName": "Minhas Finanças"
+			"shortcutName": "Coffree"
 		},
 		"publish": [
 			{

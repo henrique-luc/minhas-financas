@@ -8,6 +8,7 @@ import { MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
 import { Chip, Hero } from '../ui/comuns.jsx';
 import { FormAssinatura, EscolherResponsavel, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
+import Icone from '../ui/Icone.jsx';
 
 export default function Assinaturas() {
   const { ym, abrir } = useUI();
@@ -193,7 +194,7 @@ function CartaoAssinatura({ A }) {
           </div>
         </div>
         <span style={{ whiteSpace: 'nowrap' }}>
-          <button className="x ed" aria-label="Editar" title="Editar" onClick={parar(() => abrir(<FormAssinatura id={A.id} />))}>✎</button>
+          <button className="x ed" aria-label="Editar" title="Editar" onClick={parar(() => abrir(<FormAssinatura id={A.id} />))}><Icone n="editar" /></button>
           <button className="x ed" aria-label="Pausar ou cancelar" title="Pausar ou cancelar" onClick={parar(() => abrir(<PausarAssinatura id={A.id} />))}>⏸</button>
           <button className="x" aria-label="Excluir" title="Excluir" onClick={parar(excluir)}>×</button>
         </span>
@@ -202,7 +203,7 @@ function CartaoAssinatura({ A }) {
         <div>
           <div style={{ height: 10 }} />
           <div className="dg">
-            <div><small className="lb">Cartão</small>{a.cartao ? <Chip n={a.cartao} /> : <span className="mu">definir em ✎</span>}</div>
+            <div><small className="lb">Cartão</small>{a.cartao ? <Chip n={a.cartao} /> : <span className="mu">definir no lápis</span>}</div>
             <div><small className="lb">Cobra</small><div>{a.dia ? 'dia ' + a.dia : '—'}</div></div>
             <div><small className="lb">Divisão</small><div>{a.modo === 'rodizio' ? 'Rodízio' : a.modo === 'igual' ? 'Dividir igual' : 'Só eu pago'}</div></div>
             <div>
@@ -229,7 +230,7 @@ function CartaoAssinatura({ A }) {
                     </span>
                   ))
                 ) : (
-                  <span className="mu">Nenhum participante ainda. Adicione em ✎.</span>
+                  <span className="mu">Nenhum participante ainda. Adicione no lápis.</span>
                 )}
               </div>
             </>

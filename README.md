@@ -1,4 +1,4 @@
-# Minhas Finanças — programa para Windows e macOS
+# Coffree (antes "Minhas Finanças") — programa para Windows e macOS
 
 Programa de finanças pessoais instalado no computador, feito com **React** (a interface) e **Electron** (o programa em volta). Ele:
 
@@ -90,7 +90,7 @@ Para gerar um instalador só para testar no seu computador: `npm.cmd run dist` (
 
 ## Onde ficam os dados e os backups
 
-- **Windows:** `%APPDATA%\Minhas Finanças` · **Mac:** `~/Library/Application Support/Minhas Finanças`. Atualizar o programa **não** apaga isso.
+- **Windows:** `%APPDATA%\Minhas Finanças` · **Mac:** `~/Library/Application Support/Minhas Finanças`. Atualizar o programa **não** apaga isso. Desde a 2.0 o programa se chama Coffree, mas a pasta continua com o nome antigo de propósito (veja `PASTA_DADOS` no `main.js`).
 - O formato dos dados é o mesmo desde a versão 1.0 (chave `fin_v1`). Se um dia mudar, ajuste também `src/lib/store.js` e `main.js`.
 - Cópias automáticas: **Arquivo → Abrir pasta dos backups automáticos**. O programa guarda o primeiro backup de cada dia (os últimos 30 dias) e um `financas-ultimo.json`.
 - Backup manual: **Arquivo → Exportar backup…**

@@ -6,6 +6,7 @@ import { ofs } from './lib/calc.js';
 import { MN, R, sum } from './lib/util.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
+import Icone, { GraoCofre } from './ui/Icone.jsx';
 import Mes from './paginas/Mes.jsx';
 import Ano from './paginas/Ano.jsx';
 import Metas from './paginas/Metas.jsx';
@@ -40,41 +41,81 @@ function Tela() {
     abrir(<MigrarMae />);
   }, [abrir]);
 
+  useEffect(() => {
+    const t = S.tema === 'claro' || S.tema === 'escuro' ? S.tema : null;
+    if (t) document.documentElement.dataset.tema = t;
+    else delete document.documentElement.dataset.tema;
+  });
+
   return (
-    <main>
-      <div className="top">
-        <h1><span className="mas">🐷</span> Minhas finanças</h1>
-        <div />
-      </div>
-      <Abas />
-      <div id="app"><Pagina /></div>
+    <div className="app">
+      <Lateral />
+      <main>
+        <Cabecalho />
+        <div id="app"><Pagina /></div>
+      </main>
       <div id="dlg">{dialogo}</div>
       <div id="toast" hidden={!aviso} role="status">{aviso}</div>
       <ListaPessoas />
-    </main>
+    </div>
   );
 }
 
-function Abas() {
-  const { tab, setTab, ym, mv } = useUI();
-  const p = ym.split('-');
+/** Barra lateral: logo, páginas e a troca de tema. */
+function Lateral() {
+  const { tab, setTab } = useUI();
+  const temas = { auto: 'Tema: automático', claro: 'Tema: claro', escuro: 'Tema: escuro' };
+  const tema = temas[S.tema] ? S.tema : 'auto';
+  const trocarTema = () => {
+    S.tema = { auto: 'claro', claro: 'escuro', escuro: 'auto' }[tema];
+    commit();
+  };
   return (
-    <div className="tabs" id="tabs">
+    <nav className="lado" aria-label="Páginas">
+      <div className="marca"><GraoCofre /><span>coffree</span></div>
       {ABAS.map(([k, icone, nome]) => {
         const trancada = PAGINAS_BLOQUEADAS.includes(k);
         return (
-          <button key={k} className={(tab === k ? 'on' : '') + (trancada ? ' lk' : '')} onClick={() => setTab(k)}>
-            {trancada ? '🔒 ' + nome : icone + ' ' + nome}
-          </button>
+          <a
+            key={k}
+            href="#"
+            className={(tab === k ? 'on' : '') + (trancada ? ' lk' : '')}
+            aria-current={tab === k ? 'page' : undefined}
+            title={nome + (trancada ? ' (em breve)' : '')}
+            onClick={(e) => {
+              e.preventDefault();
+              setTab(k);
+            }}
+          >
+            <Icone n={trancada ? 'trancado' : icone} />
+            <span>{nome}</span>
+            {trancada && <small>em breve</small>}
+          </a>
         );
       })}
+      <div className="pe">
+        <button className="lnk" onClick={trocarTema}>{temas[tema]}</button>
+      </div>
+    </nav>
+  );
+}
+
+const TITULOS = { mes: 'Oi! Café na mão? Então vamos ao mês.', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas', lista: 'Compras' };
+
+/** Título da página e, quando faz sentido, a troca de mês/ano. */
+function Cabecalho() {
+  const { tab, ym, mv } = useUI();
+  const p = ym.split('-');
+  const ano = tab === 'ano';
+  return (
+    <div className="cab">
+      <h1>{TITULOS[tab]}</h1>
       {['mes', 'ano', 'str'].includes(tab) && (
-        <span className="mn" style={{ marginLeft: 'auto' }}>
-          <button className="btn" aria-label={tab === 'ano' ? 'Ano anterior' : 'Mês anterior'} onClick={() => mv(tab === 'ano' ? -12 : -1)}>‹</button>
-          {tab !== 'ano' ? MN[+p[1] - 1] + ' ' : ''}
-          {p[0]}
-          <button className="btn" aria-label={tab === 'ano' ? 'Próximo ano' : 'Próximo mês'} onClick={() => mv(tab === 'ano' ? 12 : 1)}>›</button>
-        </span>
+        <div className="mn">
+          <button className="btn" aria-label={ano ? 'Ano anterior' : 'Mês anterior'} onClick={() => mv(ano ? -12 : -1)}><Icone n="anterior" /></button>
+          <span className="rot">{!ano ? MN[+p[1] - 1] + ' ' : ''}{p[0]}</span>
+          <button className="btn" aria-label={ano ? 'Próximo ano' : 'Próximo mês'} onClick={() => mv(ano ? 12 : 1)}><Icone n="proximo" /></button>
+        </div>
       )}
     </div>
   );

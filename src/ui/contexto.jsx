@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { addM, mesAtual } from '../lib/util.js';
+import Icone from './Icone.jsx';
 
 const Contexto = createContext(null);
 
@@ -78,7 +79,7 @@ export function Dialogo({ titulo, botoes = [], extra, children }) {
       <div className="box" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="bh">
           <h2>{titulo}</h2>
-          <button className="x" aria-label="Fechar" title="Fechar" onClick={fechar}>×</button>
+          <button className="x" aria-label="Fechar" title="Fechar" onClick={fechar}><Icone n="fechar" tam={22} /></button>
         </div>
         <div className="bb">{children}</div>
         <div className="bt">

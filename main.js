@@ -1,4 +1,4 @@
-// Processo principal do programa desktop "Minhas Finanças".
+// Processo principal do programa desktop "Coffree" (antes "Minhas Finanças").
 //
 // O que ele faz:
 //  - abre a janela com o app (app/index.html);
@@ -17,6 +17,13 @@ const CHAVE = "fin_v1";
 
 let janela = null;
 let verificacaoManual = false;
+
+// PASTA DE DADOS: o Electron escolhe a pasta pelo nome do programa. Até a 1.5 o
+// nome era "Minhas Finanças"; na 2.0 virou "Coffree". Para não abrir vazio, a
+// pasta continua sendo a antiga (é onde ficam o localStorage e os backups).
+// NÃO MUDE este nome: quem já usa o programa perderia o acesso aos dados.
+const PASTA_DADOS = "Minhas Finanças";
+app.setPath("userData", path.join(app.getPath("appData"), PASTA_DADOS));
 
 app.setAppUserModelId("com.minhasfinancas.app");
 
@@ -51,12 +58,13 @@ function iniciar() {
 
 function criarJanela() {
   janela = new BrowserWindow({
-    width: 1100,
+    width: 1280,
     height: 860,
-    minWidth: 380,
+    minWidth: 760,
     minHeight: 600,
-    title: "Minhas Finanças",
-    backgroundColor: "#dff2ff",
+    title: "Coffree",
+    backgroundColor: "#FBF5EC",
+    show: false,
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: {
       contextIsolation: true,
@@ -66,6 +74,12 @@ function criarJanela() {
   });
 
   janela.loadFile(path.join(__dirname, "app", "index.html"));
+
+  // O Coffree foi pensado para a janela maximizada (barra lateral + cartões).
+  janela.once("ready-to-show", () => {
+    janela.maximize();
+    janela.show();
+  });
 
   // Links externos abrem no navegador, nunca dentro do programa.
   janela.webContents.setWindowOpenHandler(({ url }) => {
@@ -170,7 +184,7 @@ async function importarBackup() {
     const objeto = JSON.parse(texto);
     if (!objeto || !Array.isArray(objeto.tx)) throw new Error("formato inesperado");
   } catch {
-    dialog.showMessageBox(janela, { type: "error", message: "Este arquivo não parece ser um backup do Minhas Finanças." });
+    dialog.showMessageBox(janela, { type: "error", message: "Este arquivo não parece ser um backup do Coffree." });
     return;
   }
 
@@ -238,7 +252,7 @@ function montarMenu() {
             dialog.showMessageBox(janela, {
               type: "info",
               title: "Sobre",
-              message: "Minhas Finanças",
+              message: "Coffree",
               detail: `Versão ${app.getVersion()}\nSeus dados ficam salvos neste computador.`,
             }),
         },
@@ -275,7 +289,7 @@ async function avisarVersaoNoMac(info) {
     defaultId: 0,
     cancelId: 1,
     title: "Nova versão disponível",
-    message: `A versão ${info.version} do Minhas Finanças está disponível.`,
+    message: `A versão ${info.version} do Coffree está disponível.`,
     detail:
       `Clique em "Baixar agora" para abrir a página de download. Baixe o arquivo que termina em ${process.arch === "arm64" ? "arm64.dmg" : "x64.dmg"} (o certo para este Mac), abra-o e arraste o programa para a pasta Aplicativos, substituindo o antigo. Seus dados não são afetados.`,
   });

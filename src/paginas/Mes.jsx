@@ -11,6 +11,7 @@ import { Divididos } from '../ui/Divididos.jsx';
 import { NovoLancamento } from '../ui/NovoLancamento.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
 import { entradaFixa } from '../lib/entradasFixas.js';
+import Icone from '../ui/Icone.jsx';
 
 function irPara(id) {
   const e = document.getElementById(id);
@@ -77,7 +78,7 @@ function Busca({ achados }) {
         <input
           type="search"
           aria-label="Buscar lançamento no mês"
-          placeholder="🔎 Buscar no mês (descrição, categoria ou cartão)"
+          placeholder="Buscar no mês (descrição, categoria ou cartão)"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setBusca('')}
@@ -277,7 +278,7 @@ function LinhaPrevista({ p }) {
   const confirmar = () => {
     S.tx.push({ id: uid(), k: 'in', date: p.date, m: p.date.slice(0, 7), d: p.d, c: '', pay: '', par: '', v: p.v, paid: false, ef: p.id });
     commit();
-    toast(p.d + ' confirmado nas Entradas. Se o valor veio diferente, ajuste no ✎.');
+    toast(p.d + ' confirmado nas Entradas. Se o valor veio diferente, ajuste no lápis.');
   };
   return (
     <div className="row t2 prev">
@@ -285,7 +286,7 @@ function LinhaPrevista({ p }) {
       <div className="mt"><span className="dt">{br(p.date)}</span></div>
       <span className="v mu">{R(p.v)}</span>
       <span className="ac">
-        <button className="x ed" aria-label="Confirmar recebimento" title="Confirmar que recebeu" onClick={confirmar}>✓</button>
+        <button className="x ed" aria-label="Confirmar recebimento" title="Confirmar que recebeu" onClick={confirmar}><Icone n="ok" /></button>
         <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
         <button className="x" aria-label="Pular ou parar de repetir" title="Não recebi / parar de repetir" onClick={() => abrir(<PularPrevista p={p} />)}>×</button>
       </span>
@@ -332,7 +333,7 @@ function LinhaRecebido({ g }) {
       <div className="mt"><span className="dt">{g.date ? br(g.date) : '—'}</span></div>
       <span className="v">{R(g.v)}</span>
       <span className="ac">
-        <button className="x ed" aria-label="Editar data" title="Editar data" onClick={() => abrir(<EditarDataRecebimento chave={g.key} />)}>✎</button>
+        <button className="x ed" aria-label="Editar data" title="Editar data" onClick={() => abrir(<EditarDataRecebimento chave={g.key} />)}><Icone n="editar" /></button>
         <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
         <button
           className="x"
@@ -383,7 +384,7 @@ function LinhaPagamentoDivida({ x }) {
       <span className="v">{R(x.v)}</span>
       <span className="ac">
         {podeAbrir ? (
-          <button className="x ed" aria-label="Gerenciar em Dívidas" title="Gerenciar em Dívidas" onClick={() => setTab('mae')}>↗</button>
+          <button className="x ed" aria-label="Gerenciar em Dívidas" title="Gerenciar em Dívidas" onClick={() => setTab('mae')}><Icone n="ir" /></button>
         ) : (
           vazio('✎')
         )}
