@@ -26,6 +26,7 @@ const CAMINHOS = {
   ir: <path d="M8 16L16 8M9 8h7v7" />,
   desfazer: <path d="M9 14L4.5 9.5 9 5M4.5 9.5H15a5 5 0 0 1 0 10h-3" />,
   pular: <path d="M5 6l7 6-7 6M17.5 6v12" />,
+  pausa: <><rect x="4" y="4" width="16" height="16" rx="5" /><path d="M10 9v6M14 9v6" /></>,
   recolher: <><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M9 4v16M16 10l-2 2 2 2" /></>,
   expandir: <><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M9 4v16M14 10l2 2-2 2" /></>,
   lua: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />,

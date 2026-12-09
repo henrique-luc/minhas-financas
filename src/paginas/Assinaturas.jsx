@@ -1,120 +1,373 @@
 // Página "Assinaturas": Netflix, Spotify etc., quem paga cada mês e quem deve.
+// Layout igual ao do Mês: resumo no topo, lista à esquerda, e à direita as
+// cobranças do mês e quem te deve (parada ao rolar). Clicar numa assinatura
+// abre o detalhe (rodízio, participantes e repasses do mês).
 
-import { S, commit } from '../lib/store.js';
+import { useState } from 'react';
+import { S, commit, useDados } from '../lib/store.js';
 import {
-  aPeople, abatimentos, asCalc, cfgFor, chaveReceber, contrato, devidos, mensagemCobranca, mensagemCobrarTudo, nextCharge, pnome, porAssin, respDe,
+  aPeople, abatimentos, asCalc, cfgFor, chaveReceber, contrato, devidos, mensagemCobranca, mensagemCobrarTudo, mesesTxt, nextCharge, pc, pnome, respDe,
 } from '../lib/calc.js';
 import { MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
-import { useUI } from '../ui/contexto.jsx';
-import { Chip, Hero, Vazio } from '../ui/comuns.jsx';
+import { Dialogo, useUI } from '../ui/contexto.jsx';
+import { Chip, Vazio } from '../ui/comuns.jsx';
 import { FormAssinatura, EscolherResponsavel, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
 import Icone from '../ui/Icone.jsx';
+
+const mes3 = (m) => MN[+m.slice(5) - 1].slice(0, 3).toLowerCase();
+const encerradaEm = (A, m) => !!(A.fim && m >= A.fim);
+
+/** Dia em que cai no mês m (dia 31 vira o último dia em meses curtos) */
+function diaNoMes(dia, m) {
+  const [y, mo] = m.split('-').map(Number);
+  return Math.min(dia, new Date(y, mo, 0).getDate());
+}
+
+/** "amanhã", "em 3 dias", "já caiu no cartão"... (só faz sentido no mês atual) */
+function quando(A, ym) {
+  const a = cfgFor(A, ym);
+  if (!a.dia || ym !== mesAtual()) return null;
+  const d = diaNoMes(a.dia, ym);
+  const h = +hoje().slice(8);
+  if (d < h) return { txt: a.cartao ? 'já caiu no ' + a.cartao : 'já passou', passou: true };
+  const n = nextCharge(a);
+  if (!n) return null;
+  if (n.dias === 0) return { txt: 'hoje', urg: true };
+  if (n.dias === 1) return { txt: 'amanhã', urg: true };
+  return { txt: 'em ' + n.dias + ' dias' };
+}
 
 export default function Assinaturas() {
   const { ym, abrir } = useUI();
   const nomeMes = MN[+ym.split('-')[1] - 1].toLowerCase();
-  const ordem = S.ordAssin === 'za' ? -1 : 1;
-  const A = (S.assin || []).filter((a) => a.ativo !== false).sort((x, y) => az(x.n || '', y.n || '') * ordem);
   const cur = mesAtual();
+  const ord = S.ordAssin || 'dia';
+  const todas = (S.assin || []).filter((a) => a.ativo !== false);
+  const dias = (a) => {
+    const n = nextCharge(cfgFor(a, cur));
+    return n ? n.dias : 999;
+  };
+  const A = todas.slice().sort((x, y) => {
+    if (ord === 'dia') return dias(x) - dias(y) || az(x.n || '', y.n || '');
+    return az(x.n || '', y.n || '') * (ord === 'za' ? -1 : 1);
+  });
+
   let tot = 0;
   let sua = 0;
-  let rec = 0;
   let pen = 0;
-  const avisos = [];
+  let rec = 0;
+  let nRep = 0;
+  let nRec = 0;
+  let ativas = 0;
   A.forEach((a) => {
-    if (!(a.fim && ym >= a.fim)) {
-      const r = asCalc(a, ym);
-      tot += r.cfg.v;
-      sua += r.sua;
-      r.os.forEach((o) => {
-        const key = chaveReceber(ym, o.w, a.id);
-        const v = Math.max(0, o.v - sum(abatimentos(key)));
-        if (S.rc[key]) rec += v;
-        else pen += v;
-      });
-    }
-    if (!(a.fim && cur >= a.fim)) {
-      const nc = nextCharge(cfgFor(a, cur));
-      if (nc && nc.dias <= 7) {
-        avisos.push(a.n + ' vence ' + (nc.dias === 0 ? 'hoje' : nc.dias === 1 ? 'amanhã' : 'em ' + nc.dias + ' dias') + ' (dia ' + cfgFor(a, cur).dia + ')');
-      }
-    }
+    if (encerradaEm(a, ym)) return;
+    ativas++;
+    const r = asCalc(a, ym);
+    tot += r.cfg.v;
+    sua += r.sua;
+    r.os.forEach((o) => {
+      const key = chaveReceber(ym, o.w, a.id);
+      const v = Math.max(0, o.v - sum(abatimentos(key)));
+      nRep++;
+      if (S.rc[key]) {
+        rec += v;
+        nRec++;
+      } else pen += v;
+    });
   });
-  const dv = devidos();
-  const quemDeve = Object.keys(dv);
+
+  const ordenar = (k) => {
+    S.ordAssin = k === 'nome' ? (ord === 'az' ? 'za' : 'az') : 'dia';
+    commit();
+  };
 
   return (
     <>
-      <Hero
-        titulo={'Assinaturas em ' + nomeMes}
-        valor={R(tot)}
-        itens={[['Sua parte', R(sua)], ['A receber', R(pen)], ['Recebido', R(rec)], ['Total no ano', R(tot * 12)]]}
-      />
-      {avisos.length > 0 && (
-        <div className="sec">
-          <h2>Avisos</h2>
-          {avisos.map((x) => (
-            <div key={x} className="row"><div className="d"><b style={{ whiteSpace: 'normal' }}>{x}</b></div></div>
-          ))}
+      <section className="hero heroi" aria-label="Resumo das assinaturas">
+        <div>
+          <small>Você paga por mês, com a sua parte</small>
+          <div className="big">{R(sua)}</div>
+          <p className="apoio">
+            {ativas === 1 ? '1 assinatura soma ' : ativas + ' assinaturas somam '}
+            <b>{R(tot)}</b>.
+          </p>
         </div>
-      )}
-      {quemDeve.length > 0 && (
-        <div className="sec">
-          <h2>Quem me deve <span className="mu">{R(sum(quemDeve.map((k) => ({ v: dv[k].tot }))))}</span></h2>
-          <p className="mu hd">Repasses de assinaturas ainda não marcados como recebidos, somando todos os meses até hoje.</p>
-          {quemDeve.map((w) => (
-            <div key={w} className="row">
-              <div className="d"><b>{w}</b><div className="m"><span>{porAssin(dv[w]).join('; ')}</span></div></div>
-              <span className="v">{R(dv[w].tot)}</span>
-              <button className="btn sm" onClick={() => abrir(<MensagemCobranca texto={mensagemCobrarTudo(w)} />)}>Cobrar</button>
+        <div className="h-lado">
+          <div className="g3">
+            <div className="caixa"><b>{R(sua * 12)}</b><span>Você paga no ano</span></div>
+            {nRep > 0 && (
+              <button type="button" onClick={() => document.getElementById('sec-deve')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                <b>{R(pen)}</b>
+                <span>A receber em {nomeMes}</span>
+                <small>{nRec} de {nRep} {nRep === 1 ? 'repasse' : 'repasses'}{rec > 0.004 ? ' · ' + R(rec) + ' já recebido' : ''}</small>
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="mes-grade">
+        <div className="col-principal">
+          <section className="sec">
+            <div className="sec-top">
+              <h2>Minhas assinaturas {ativas > 0 && <span className="tot">{R(tot)}</span>}</h2>
             </div>
-          ))}
+            {A.length ? (
+              <>
+                <div className="row as th">
+                  <button type="button" className={'hs' + (ord !== 'dia' ? ' on' : '')} onClick={() => ordenar('nome')} title="Ordenar pelo nome">
+                    Assinatura{ord === 'az' ? ' ▲' : ord === 'za' ? ' ▼' : ''}
+                  </button>
+                  <button type="button" className={'hs' + (ord === 'dia' ? ' on' : '')} onClick={() => ordenar('dia')} title="Ordenar pela próxima cobrança">
+                    Cobra{ord === 'dia' ? ' ▲' : ''}
+                  </button>
+                  <span className="v">Sua parte</span>
+                  <span>{MN[+ym.split('-')[1] - 1]}</span>
+                  <span />
+                </div>
+                {A.map((a) => <LinhaAssinatura key={a.id} A={a} />)}
+                <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Clique numa assinatura para ver o rodízio, os participantes e marcar quem repassou.</p>
+              </>
+            ) : (
+              <Vazio titulo="Nada por aqui. Bora passar um café?">Cadastre Netflix, Spotify, Prime Video e as outras para acompanhar quem paga.</Vazio>
+            )}
+          </section>
         </div>
-      )}
-      <div className="top">
-        <h2 style={{ margin: 0 }}>Minhas assinaturas <span className="mu">tudo o que se repete, em um só lugar</span></h2>
-        <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button
-            className="btn sm"
-            title="Mudar a ordem das assinaturas"
-            onClick={() => {
-              S.ordAssin = S.ordAssin === 'za' ? 'az' : 'za';
-              commit();
-            }}
-          >
-            {S.ordAssin === 'za' ? 'Z → A' : 'A → Z'}
-          </button>
-          <button className="btn pri" onClick={() => abrir(<FormAssinatura />)}>Nova assinatura</button>
-        </span>
+        <div className="col-lado">
+          <div className="lado-fim">
+            <Cobrancas A={A} />
+            <QuemDeve />
+          </div>
+        </div>
       </div>
-      {A.length ? (
-        A.map((a) => <CartaoAssinatura key={a.id} A={a} />)
-      ) : (
-        <Vazio cartao titulo="Nada por aqui. Bora passar um café?">Cadastre Netflix, Spotify, Prime Video e as outras para acompanhar quem paga.</Vazio>
-      )}
+      <button type="button" className="btn pri fab" onClick={() => abrir(<FormAssinatura />)}>
+        <Icone n="mais" tam={22} />
+        Nova assinatura
+      </button>
     </>
   );
 }
 
-function Situacao({ A, a, r, encerrada }) {
-  const { ym } = useUI();
-  const mes = MN[+ym.split('-')[1] - 1];
-  if (encerrada) return <span className="bd n">encerrada a partir de {lbl(A.fim)}</span>;
+/** Situação do mês numa etiqueta curta */
+function Situacao({ A, ym }) {
+  const a = cfgFor(A, ym);
+  const r = asCalc(A, ym);
+  if (encerradaEm(A, ym)) return <span className="bd n">encerrada</span>;
+  if (A.desde && ym < A.desde) return <span className="bd n">começa em {lbl(A.desde)}</span>;
   if (a.modo === 'rodizio') {
-    if (!r.resp) return <span className="bd n">{mes}: sem participantes</span>;
-    if (r.resp === 'Eu') return <span className="bd n">{mes}: você paga</span>;
-    return S.rc[ym + '|' + r.resp + '|' + A.id]
-      ? <span className="bd g">{mes}: {pnome(r.resp)} repassou</span>
-      : <span className="bd y">{mes}: {pnome(r.resp)}, a receber</span>;
+    if (!r.resp) return <span className="bd n">sem participantes</span>;
+    if (r.resp === 'Eu') return <span className="bd n">{mes3(ym)}: você paga</span>;
+    return S.rc[chaveReceber(ym, r.resp, A.id)] ? <span className="bd ok">{pnome(r.resp)} repassou</span> : <span className="bd rec">{pnome(r.resp)} a receber</span>;
   }
   if (a.modo === 'igual') {
-    if (!r.os.length) return <span className="bd n">{mes}: dividida, sem participantes</span>;
-    const pend = r.os.filter((o) => !S.rc[ym + '|' + o.w + '|' + A.id]).length;
-    return pend
-      ? <span className="bd y">{mes}: {pend}{pend === 1 ? ' pessoa a receber' : ' pessoas a receber'}</span>
-      : <span className="bd g">{mes}: todos repassaram</span>;
+    if (!r.os.length) return <span className="bd n">sem participantes</span>;
+    const pend = r.os.filter((o) => !S.rc[chaveReceber(ym, o.w, A.id)]);
+    if (!pend.length) return <span className="bd ok">todos repassaram</span>;
+    return <span className="bd rec">{pend.length === 1 ? pnome(pend[0].w) + ' a receber' : pend.length + ' a receber'}</span>;
   }
-  return <span className="bd n">{mes}: só você paga</span>;
+  return <span className="bd n">só você</span>;
+}
+
+function descricaoModo(a) {
+  const n = aPeople(a).length;
+  if (a.modo === 'rodizio') return 'rodízio · ' + n + (n === 1 ? ' pessoa' : ' pessoas');
+  if (a.modo === 'igual') return 'dividida · ' + n + (n === 1 ? ' pessoa' : ' pessoas');
+  return 'só você';
+}
+
+function LinhaAssinatura({ A }) {
+  const { ym, abrir, ask } = useUI();
+  const a = cfgFor(A, ym);
+  const r = asCalc(A, ym);
+  const enc = encerradaEm(A, ym);
+  const q = enc ? null : quando(A, ym);
+  const detalhe = () => abrir(<DetalheAssinatura id={A.id} />);
+  const parar = (f) => (e) => {
+    e.stopPropagation();
+    f();
+  };
+  const excluir = () =>
+    ask('Excluir esta assinatura? Os meses que ela lança sozinha no Mês deixam de aparecer.', () => {
+      S.assin = S.assin.filter((x) => x.id !== A.id);
+      commit();
+    });
+  return (
+    <div
+      className={'row as clica' + (enc ? ' enc' : '')}
+      style={{ '--c': a.cartao ? pc(a.cartao) : 'transparent' }}
+      role="button"
+      tabIndex={0}
+      aria-label={'Ver ' + A.n}
+      onClick={detalhe}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          detalhe();
+        }
+      }}
+    >
+      <span className="n"><b>{A.n}</b><small>{descricaoModo(a)}</small></span>
+      <span className="n">
+        <b className="dia-c">{a.dia ? 'dia ' + a.dia : '—'}</b>
+        {q && <small className={q.urg ? 'urg' : ''}>{q.passou ? 'já caiu no cartão' : q.txt}</small>}
+      </span>
+      <span className="v sua">
+        {enc ? '—' : R(r.sua)}
+        {!enc && Math.abs(r.sua - a.v) > 0.004 && <small>de {R(a.v)}</small>}
+      </span>
+      <span><Situacao A={A} ym={ym} /></span>
+      <span className="ac">
+        <button className="x ed" aria-label="Editar" title="Editar" onClick={parar(() => abrir(<FormAssinatura id={A.id} />))}><Icone n="editar" /></button>
+        <button className="x ed" aria-label="Pausar ou cancelar" title="Pausar ou cancelar" onClick={parar(() => abrir(<PausarAssinatura id={A.id} />))}><Icone n="pausa" /></button>
+        <button className="x del" aria-label="Excluir" title="Excluir" onClick={parar(excluir)}><Icone n="excluir" /></button>
+      </span>
+    </div>
+  );
+}
+
+/** Cobranças do mês em ordem de dia */
+function Cobrancas({ A }) {
+  const { ym } = useUI();
+  const atual = ym === mesAtual();
+  const l = A.filter((a) => !encerradaEm(a, ym) && !(a.desde && ym < a.desde))
+    .map((a) => ({ A: a, c: cfgFor(a, ym) }))
+    .sort((x, y) => (x.c.dia || 99) - (y.c.dia || 99));
+  if (!l.length) return null;
+  return (
+    <section className="sec" aria-label="Cobranças do mês">
+      <div className="sec-top">
+        <h2>Cobranças de {MN[+ym.split('-')[1] - 1].toLowerCase()}</h2>
+        {atual && <span className="mu" style={{ fontSize: 13 }}>hoje é dia {+hoje().slice(8)}</span>}
+      </div>
+      {l.map(({ A: a, c }) => {
+        const q = quando(a, ym);
+        const r = asCalc(a, ym);
+        const sub = [q && (q.urg ? <b key="q" className="urg">{q.txt}</b> : q.txt), !q?.passou && c.cartao, c.modo === 'rodizio' && r.resp === 'Eu' ? 'você paga' : null].filter(Boolean);
+        return (
+          <div key={a.id} className={'cob' + (q && q.passou ? ' feito' : '')}>
+            <span className="cob-d">{c.dia ? diaNoMes(c.dia, ym) : '—'}<small>{mes3(ym)}</small></span>
+            <span className="cob-n">
+              <b>{a.n}</b>
+              <small>{c.dia ? sub.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>) : 'sem dia definido'}</small>
+            </span>
+            <span className="v">{R(c.v)}</span>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Quem deve repasses de assinaturas, somando todos os meses até hoje */
+function QuemDeve() {
+  const { abrir } = useUI();
+  const [aberto, setAberto] = useState({});
+  const dv = devidos();
+  const quem = Object.keys(dv).sort((x, y) => dv[y].tot - dv[x].tot);
+  if (!quem.length) return null;
+  return (
+    <section className="sec" id="sec-deve" aria-label="Quem te deve">
+      <div className="sec-top">
+        <h2>Quem te deve</h2>
+        <span className="tot">{R(sum(quem.map((k) => ({ v: dv[k].tot }))))}</span>
+      </div>
+      <p className="mu hd">Repasses de assinaturas ainda não marcados como recebidos, somando todos os meses.</p>
+      {quem.map((w) => {
+        const grupos = {};
+        dv[w].it.forEach((i) => {
+          const g = (grupos[i.a] = grupos[i.a] || { meses: [], v: 0 });
+          g.meses.push(i.m);
+          g.v += i.v;
+        });
+        const nomes = Object.keys(grupos);
+        const desde = dv[w].it.map((i) => i.m).sort()[0];
+        const ab = !!aberto[w];
+        return (
+          <div key={w} className="deve">
+            <div className="deve-l1">
+              <button type="button" className="lnk-forte" aria-expanded={ab} onClick={() => setAberto((x) => ({ ...x, [w]: !x[w] }))}>
+                <Icone n="abaixo" tam={16} className={'ico' + (ab ? ' gira-180' : '')} />
+                <span className="n"><b>{w}</b><small>{nomes.length === 1 ? nomes[0] : nomes.length + ' assinaturas'} · desde {mes3(desde)}</small></span>
+              </button>
+              <span className="v">{R(dv[w].tot)}</span>
+              <button className="btn sm" onClick={() => abrir(<MensagemCobranca texto={mensagemCobrarTudo(w)} />)}>Cobrar</button>
+            </div>
+            {ab && (
+              <div className="deve-det">
+                {nomes.map((n) => (
+                  <div key={n}>
+                    <b>{n}</b>
+                    <span>{mesesTxt(grupos[n].meses)}</span>
+                    <span className="v">{R(grupos[n].v)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Detalhe de uma assinatura: dados, participantes, rodízio e repasses do mês */
+function DetalheAssinatura({ id }) {
+  useDados(); // redesenha ao marcar um repasse
+  const { ym, abrir } = useUI();
+  const A = (S.assin || []).find((x) => x.id === id);
+  if (!A) return null;
+  const a = cfgFor(A, ym);
+  const r = asCalc(A, ym);
+  const ppl = aPeople(a);
+  const us = ppl.length;
+  const extras = [];
+  if (a.vagas) extras.push(us + ' de ' + a.vagas + ' vagas' + (a.vagas > us ? ' · ' + (a.vagas - us) + (a.vagas - us === 1 ? ' livre' : ' livres') : ''));
+  extras.push(contrato(A, ym));
+  const enc = encerradaEm(A, ym);
+  return (
+    <Dialogo
+      titulo={A.n}
+      cancelar="Fechar"
+      botoes={[['Editar', () => abrir(<FormAssinatura id={A.id} />)]]}
+      extra={['Pausar ou cancelar', () => abrir(<PausarAssinatura id={A.id} />)]}
+    >
+      <div className="det-as">
+        <p style={{ margin: '0 0 12px' }}><b>{R(a.v)}</b> por mês</p>
+        <div className="dg">
+          <div><small className="lb">Cartão</small>{a.cartao ? <Chip n={a.cartao} /> : <span className="mu">definir em Editar</span>}</div>
+          <div><small className="lb">Cobra</small><div>{a.dia ? 'dia ' + a.dia : '—'}</div></div>
+          <div><small className="lb">Divisão</small><div>{a.modo === 'rodizio' ? 'Rodízio' : a.modo === 'igual' ? 'Dividir igual' : 'Só eu pago'}</div></div>
+          <div>
+            <small className="lb">{a.modo === 'rodizio' ? 'Cada um paga' : 'Por pessoa'}</small>
+            <div>
+              {a.modo === 'rodizio' && us > 0
+                ? us === 1 ? R(a.v) + ' todo mês' : R(a.v) + ' a cada ' + us + ' meses'
+                : a.modo === 'igual' && us > 0 ? R(a.v / us) : '—'}
+            </div>
+          </div>
+        </div>
+        <p className="mu" style={{ margin: '0 0 10px', fontSize: 13 }}>{extras.join(' · ')}</p>
+        {a.modo !== 'sozinho' && (
+          <>
+            <small className="lb">{a.modo === 'rodizio' ? 'Ordem do rodízio' : 'Participantes'}</small>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '4px 0 10px' }}>
+              {ppl.length ? (
+                ppl.map((n, i) => (
+                  <span key={n} className="pessoa-chip">
+                    {a.modo === 'rodizio' && <span className="mu">{i + 1}</span>}
+                    {n === 'Eu' ? 'Você' : n}
+                  </span>
+                ))
+              ) : (
+                <span className="mu">Nenhum participante ainda. Adicione em Editar.</span>
+              )}
+            </div>
+          </>
+        )}
+        {enc ? <div className="empty">Assinatura encerrada neste mês.</div> : <DetalheMes A={A} a={a} r={r} ppl={ppl} />}
+      </div>
+    </Dialogo>
+  );
 }
 
 function LinhaRepasse({ nome, texto, valor, aid }) {
@@ -123,11 +376,11 @@ function LinhaRepasse({ nome, texto, valor, aid }) {
   const rc = !!S.rc[chave];
   const A = S.assin.find((x) => x.id === aid);
   return (
-    <div className="row">
+    <div className="row rep">
       <input
         className="chk"
         type="checkbox"
-        aria-label="Repassou"
+        aria-label={nome + ' repassou'}
         checked={rc}
         onChange={() => {
           S.rc[chave] = S.rc[chave] ? false : hoje();
@@ -136,8 +389,8 @@ function LinhaRepasse({ nome, texto, valor, aid }) {
         }}
       />
       <div className="d">
-        <div className="nm"><b>{nome}</b><span className="st">{rc ? 'repassou (já entra nas Entradas)' : 'a receber'}</span></div>
-        <div className="m"><span>{texto}</span></div>
+        <b>{nome}</b>
+        <div className="m"><span>{rc ? 'repassou (já entra nas Entradas)' : texto}</span></div>
       </div>
       <span className="v">{R(valor)}</span>
       <button
@@ -153,95 +406,6 @@ function LinhaRepasse({ nome, texto, valor, aid }) {
   );
 }
 
-function CartaoAssinatura({ A }) {
-  const { ym, abrir, ask } = useUI();
-  const a = cfgFor(A, ym);
-  const r = asCalc(A, ym);
-  const ppl = aPeople(a);
-  const us = ppl.length;
-  const aberto = !!(S.ao && S.ao[A.id]);
-  const encerrada = !!(A.fim && ym >= A.fim);
-
-  const alternar = () => {
-    S.ao = S.ao || {};
-    S.ao[A.id] = !S.ao[A.id];
-    commit();
-  };
-  const parar = (f) => (e) => {
-    e.stopPropagation();
-    f();
-  };
-  const excluir = () =>
-    ask('Excluir esta assinatura? Os meses que ela lança sozinha no Mês deixam de aparecer.', () => {
-      S.assin = S.assin.filter((x) => x.id !== A.id);
-      commit();
-    });
-
-  const extras = [];
-  if (a.vagas) extras.push(us + ' de ' + a.vagas + ' vagas' + (a.vagas > us ? ' · ' + (a.vagas - us) + (a.vagas - us === 1 ? ' livre' : ' livres') : ''));
-  extras.push(contrato(A, ym));
-
-  return (
-    <div className="sec" style={encerrada ? { opacity: 0.7 } : undefined}>
-      <div className="top tg" style={{ marginBottom: 0 }} onClick={alternar}>
-        <div style={{ minWidth: 0 }}>
-          <h2 style={{ margin: 0 }}>
-            <span className="ar">{aberto ? '▼' : '▶'}</span> {A.n} <span className="mu">{R(a.v)} por mês</span>
-          </h2>
-          <div style={{ margin: '4px 0 0 1.1em', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <Situacao A={A} a={a} r={r} encerrada={encerrada} />
-            {A.desde && ym < A.desde && <span className="bd n">Ainda não lançada no Mês: começa em {lbl(A.desde)}</span>}
-          </div>
-        </div>
-        <span style={{ whiteSpace: 'nowrap' }}>
-          <button className="x ed" aria-label="Editar" title="Editar" onClick={parar(() => abrir(<FormAssinatura id={A.id} />))}><Icone n="editar" /></button>
-          <button className="x ed" aria-label="Pausar ou cancelar" title="Pausar ou cancelar" onClick={parar(() => abrir(<PausarAssinatura id={A.id} />))}>⏸</button>
-          <button className="x" aria-label="Excluir" title="Excluir" onClick={parar(excluir)}><Icone n="excluir" /></button>
-        </span>
-      </div>
-      {aberto && (
-        <div>
-          <div style={{ height: 10 }} />
-          <div className="dg">
-            <div><small className="lb">Cartão</small>{a.cartao ? <Chip n={a.cartao} /> : <span className="mu">definir no lápis</span>}</div>
-            <div><small className="lb">Cobra</small><div>{a.dia ? 'dia ' + a.dia : '—'}</div></div>
-            <div><small className="lb">Divisão</small><div>{a.modo === 'rodizio' ? 'Rodízio' : a.modo === 'igual' ? 'Dividir igual' : 'Só eu pago'}</div></div>
-            <div>
-              <small className="lb">{a.modo === 'rodizio' ? 'Cada um paga' : 'Por pessoa'}</small>
-              <div>
-                {a.modo === 'rodizio' && us > 0
-                  ? us === 1 ? R(a.v) + ' todo mês' : R(a.v) + ' a cada ' + us + ' meses'
-                  : a.modo === 'igual' && us > 0 ? R(a.v / us) : '—'}
-              </div>
-            </div>
-          </div>
-          <div className="m" style={{ fontSize: 13, color: 'var(--mu)', display: 'flex', gap: '4px 12px', flexWrap: 'wrap', marginBottom: 8 }}>
-            {extras.map((x) => <span key={x}>{x}</span>)}
-          </div>
-          {a.modo !== 'sozinho' && (
-            <>
-              <small className="lb">{a.modo === 'rodizio' ? 'Ordem do rodízio' : 'Participantes'}</small>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                {ppl.length ? (
-                  ppl.map((n, i) => (
-                    <span key={n} className="chip" style={{ background: '#fff', color: 'var(--tx)' }}>
-                      {a.modo === 'rodizio' && <><span style={{ color: 'var(--mu)' }}>{i + 1}</span> </>}
-                      {n}
-                    </span>
-                  ))
-                ) : (
-                  <span className="mu">Nenhum participante ainda. Adicione no lápis.</span>
-                )}
-              </div>
-            </>
-          )}
-          {encerrada ? <div className="empty">Assinatura encerrada neste mês.</div> : <DetalheMes A={A} a={a} r={r} ppl={ppl} />}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function DetalheMes({ A, a, r, ppl }) {
   const { ym, abrir } = useUI();
   let linhaDoTempo = null;
@@ -251,10 +415,10 @@ function DetalheMes({ A, a, r, ppl }) {
       const m = addM(ym, i);
       const quem = A.fim && m >= A.fim ? '' : respDe(A, m);
       const manual = A.resp && A.resp[m];
-      const rotulo = MN[+m.slice(5) - 1].slice(0, 3).toLowerCase() + (m.slice(0, 4) !== ym.slice(0, 4) ? '/' + m.slice(2, 4) : '');
+      const rotulo = mes3(m) + (m.slice(0, 4) !== ym.slice(0, 4) ? '/' + m.slice(2, 4) : '');
       if (quem && manual) algumManual = true;
       return quem ? (
-        <button key={m} className={i === 0 ? 'on' : ''} title="Tocar para trocar o responsável" onClick={() => abrir(<EscolherResponsavel id={A.id} mes={m} />)}>
+        <button key={m} className={i === 0 ? 'on' : ''} title="Clique para trocar o responsável" onClick={() => abrir(<EscolherResponsavel id={A.id} mes={m} />)}>
           <small>{rotulo}</small>
           <b>{quem === 'Eu' ? 'Você' : pnome(quem)}{manual ? ' •' : ''}</b>
         </button>
@@ -264,7 +428,7 @@ function DetalheMes({ A, a, r, ppl }) {
     });
     linhaDoTempo = (
       <>
-        <small className="lb">Quem paga nos próximos meses (toque para trocar)</small>
+        <small className="lb">Quem paga nos próximos meses (clique para trocar)</small>
         <div className="tl">{meses}</div>
         {algumManual && <small className="lb" style={{ marginTop: 2 }}>• definido manualmente</small>}
       </>
@@ -273,13 +437,15 @@ function DetalheMes({ A, a, r, ppl }) {
 
   let repasses = null;
   if (a.modo === 'rodizio' && r.resp && r.resp !== 'Eu') {
-    repasses = <LinhaRepasse nome={r.resp} texto={'repassa ' + R(a.v) + ' neste mês'} valor={a.v} aid={A.id} />;
+    repasses = <LinhaRepasse nome={r.resp} texto={'a receber · repassa ' + R(a.v) + ' neste mês'} valor={a.v} aid={A.id} />;
+  } else if (a.modo === 'rodizio' && r.resp === 'Eu') {
+    repasses = <p className="mu" style={{ margin: '4px 0 0' }}>Neste mês quem paga é você.</p>;
   } else if (a.modo === 'igual' && r.os.length) {
     repasses = (
       <>
-        {r.os.map((o) => <LinhaRepasse key={o.w} nome={o.w} texto="paga a parte dela" valor={o.v} aid={A.id} />)}
+        {r.os.map((o) => <LinhaRepasse key={o.w} nome={o.w} texto="a receber · marque quando pagar" valor={o.v} aid={A.id} />)}
         {ppl.indexOf('Eu') > -1 && (
-          <div className="row"><div className="d"><b>Você</b><div className="m"><span>sua parte</span></div></div><span className="v">{R(r.sua)}</span></div>
+          <div className="row rep"><span /><div className="d"><b>Você</b><div className="m"><span>sua parte</span></div></div><span className="v">{R(r.sua)}</span><span /></div>
         )}
       </>
     );
@@ -290,7 +456,7 @@ function DetalheMes({ A, a, r, ppl }) {
       {linhaDoTempo}
       {repasses && (
         <>
-          <h2 style={{ fontSize: 15, margin: '10px 0 2px' }}>Repasse de {MN[+ym.split('-')[1] - 1].toLowerCase()}</h2>
+          <h3 className="det-h">Repasse de {MN[+ym.split('-')[1] - 1].toLowerCase()}</h3>
           {repasses}
         </>
       )}
