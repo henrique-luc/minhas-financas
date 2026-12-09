@@ -1,5 +1,6 @@
 // Ponte mínima entre o Electron e a tela (roda com sandbox e contextIsolation).
-// Só expõe o aviso de atualização: nada de acesso a arquivos ou ao Node.
+// Só expõe o aviso de atualização e os botões da página Ajustes. A tela nunca
+// passa caminhos de arquivo: quem escolhe é sempre a janela do sistema.
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("coffree", {
@@ -12,4 +13,11 @@ contextBridge.exposeInMainWorld("coffree", {
   // Estado atual (caso a tela abra depois que o download começou).
   estadoAtualizacao: () => ipcRenderer.invoke("estado-atualizacao"),
   instalarAgora: () => ipcRenderer.invoke("instalar-agora"),
+  // Página Ajustes
+  infoApp: () => ipcRenderer.invoke("info-app"),
+  salvarCopia: () => ipcRenderer.invoke("salvar-copia"),
+  restaurarCopia: () => ipcRenderer.invoke("restaurar-copia"),
+  abrirPastaCopias: () => ipcRenderer.invoke("abrir-pasta-copias"),
+  verificarAtualizacoes: () => ipcRenderer.invoke("verificar-atualizacoes"),
+  salvarPlanilha: (nome, texto) => ipcRenderer.invoke("salvar-planilha", nome, texto),
 });

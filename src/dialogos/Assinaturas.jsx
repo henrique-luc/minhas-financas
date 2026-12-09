@@ -229,7 +229,7 @@ export function FormAssinatura({ id }) {
           <b className="ft">Cartão</b>
           <select value={cartao} onChange={(e) => escolherCartao(e.target.value)}>
             <option value="">(definir depois)</option>
-            {S.cards.map((c) => <option key={c.n}>{c.n}</option>)}
+            {S.cards.filter((c) => !c.arq || c.n === cartao).map((c) => <option key={c.n}>{c.n}</option>)}
           </select>
         </label>
       </div>

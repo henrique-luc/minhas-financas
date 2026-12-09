@@ -30,9 +30,9 @@ export function pc(n) {
   return f ? f.c : CORES_PAGAMENTO[n] || '#94a3b8';
 }
 
-/** Formas de pagamento para escolher num lançamento */
-export function formasPagamento() {
-  return CASH.concat(S.cards.map((c) => c.n)).sort(az);
+/** Formas de pagamento para escolher num lançamento (sem os cartões arquivados, a não ser o atual) */
+export function formasPagamento(atual) {
+  return CASH.concat(S.cards.filter((c) => !c.arq || c.n === atual).map((c) => c.n)).sort(az);
 }
 
 /**

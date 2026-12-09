@@ -167,8 +167,9 @@ async function exportarBackup() {
     defaultPath: `financas-backup-${dataHoje()}.json`,
     filters: [{ name: "Backup", extensions: ["json"] }],
   });
-  if (r.canceled || !r.filePath) return;
+  if (r.canceled || !r.filePath) return false;
   fs.writeFileSync(r.filePath, dados, "utf8");
+  return true;
 }
 
 async function importarBackup() {
@@ -204,6 +205,42 @@ async function importarBackup() {
     `localStorage.setItem(${JSON.stringify(CHAVE)}, ${JSON.stringify(texto)}); location.reload();`
   );
 }
+
+// Pedidos da página Ajustes (veja preload.js). Nenhum deles recebe caminho
+// de arquivo da tela: quem escolhe onde salvar ou o que abrir é sempre a
+// janela do sistema.
+ipcMain.handle("info-app", () => {
+  let ultimaCopia = null;
+  let copias = 0;
+  try {
+    const pasta = pastaBackups();
+    const ultimo = path.join(pasta, "financas-ultimo.json");
+    if (fs.existsSync(ultimo)) ultimaCopia = fs.statSync(ultimo).mtimeMs;
+    copias = fs.readdirSync(pasta).filter((nome) => /^financas-\d{4}-\d{2}-\d{2}\.json$/.test(nome)).length;
+  } catch {
+    // sem pasta ainda
+  }
+  return { versao: app.getVersion(), instalado: app.isPackaged, ultimaCopia, copias };
+});
+ipcMain.handle("salvar-copia", async () => {
+  await backupAutomatico();
+  return exportarBackup();
+});
+ipcMain.handle("restaurar-copia", () => importarBackup());
+ipcMain.handle("abrir-pasta-copias", () => shell.openPath(pastaBackups()));
+ipcMain.handle("verificar-atualizacoes", () => verificarManual());
+ipcMain.handle("salvar-planilha", async (_e, nome, texto) => {
+  if (typeof texto !== "string" || texto.length > 50e6) return false;
+  const base = path.basename(String(nome || "lancamentos.csv")).replace(/[^\w .()-]/g, "");
+  const r = await dialog.showSaveDialog(janela, {
+    title: "Exportar para planilha",
+    defaultPath: base.endsWith(".csv") ? base : base + ".csv",
+    filters: [{ name: "Planilha (CSV)", extensions: ["csv"] }],
+  });
+  if (r.canceled || !r.filePath) return false;
+  fs.writeFileSync(r.filePath, texto, "utf8");
+  return true;
+});
 
 // ---------------------------------------------------------------------------
 // Menu

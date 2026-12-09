@@ -227,7 +227,8 @@ function Faturas({ c }) {
   let falta = 0;
   const definir = <button type="button" className="lnk" onClick={() => setTab('cfg')}>definir</button>;
 
-  const linhas = S.cards.map((cd) => {
+  // Cartão arquivado só aparece no mês em que ainda tem gasto.
+  const linhas = S.cards.filter((cd) => !cd.arq || c.ct[cd.n] > 0).map((cd) => {
     const n = cd.n;
     const v = c.ct[n] || 0;
     const paga = !!S.cp[ym + '|' + n];

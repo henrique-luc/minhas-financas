@@ -1,9 +1,9 @@
 // Estrutura da tela: título, abas, navegação de mês e a página aberta.
 
-import { useEffect } from 'react';
+import { useEffect, useReducer } from 'react';
 import { S, commit, save, useDados, lancamentosMaeComoInvestimento } from './lib/store.js';
-import { ofs } from './lib/calc.js';
 import { MN, R, sum } from './lib/util.js';
+import { nomesPessoas, temaAtivo } from './lib/ajustes.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
 import Icone, { GraoCofre } from './ui/Icone.jsx';
@@ -43,9 +43,16 @@ function Tela() {
     abrir(<MigrarMae />);
   }, [abrir]);
 
+  // Tema "sistema": redesenha quando o Windows/Mac troca entre claro e escuro.
+  const [, redesenhar] = useReducer((x) => x + 1, 0);
   useEffect(() => {
-    // Só dois temas: claro (padrão) e escuro.
-    document.documentElement.dataset.tema = S.tema === 'escuro' ? 'escuro' : 'claro';
+    if (typeof matchMedia !== 'function') return undefined;
+    const q = matchMedia('(prefers-color-scheme: dark)');
+    q.addEventListener('change', redesenhar);
+    return () => q.removeEventListener('change', redesenhar);
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.tema = temaAtivo();
   });
 
   return (
@@ -68,7 +75,7 @@ function Tela() {
 function Lateral() {
   const { tab, setTab } = useUI();
   const temas = { claro: 'Tema: claro', escuro: 'Tema: escuro' };
-  const tema = S.tema === 'escuro' ? 'escuro' : 'claro';
+  const tema = temaAtivo();
   const trocarTema = () => {
     S.tema = tema === 'escuro' ? 'claro' : 'escuro';
     commit();
@@ -97,8 +104,8 @@ function Lateral() {
         );
       })}
       <div className="pe">
-        <button className="pe-btn" onClick={trocarTema} title={temas[tema]} aria-label={temas[tema]}>
-          <Icone n={tema === 'escuro' ? 'lua' : 'sol'} /><span>{temas[tema]}</span>
+        <button className="pe-btn" onClick={trocarTema} title={S.tema === 'sistema' ? 'Tema: igual ao sistema' : temas[tema]} aria-label={S.tema === 'sistema' ? 'Tema: igual ao sistema' : temas[tema]}>
+          <Icone n={tema === 'escuro' ? 'lua' : 'sol'} /><span>{S.tema === 'sistema' ? 'Tema: sistema' : temas[tema]}</span>
         </button>
         <button
           className="pe-btn recolher"
@@ -140,12 +147,9 @@ function Cabecalho() {
 
 /** Sugestões de nomes de pessoas (usadas ao dividir um gasto) */
 function ListaPessoas() {
-  const pp = {};
-  S.tx.forEach((t) => ofs(t).forEach((o) => (pp[o.w] = 1)));
-  (S.assin || []).forEach((a) => (a.parts || []).forEach((q) => (pp[q] = 1)));
   return (
     <datalist id="ppl">
-      {Object.keys(pp).map((c) => <option key={c} value={c} />)}
+      {nomesPessoas().map((c) => <option key={c} value={c} />)}
     </datalist>
   );
 }

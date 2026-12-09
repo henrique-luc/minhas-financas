@@ -1,24 +1,62 @@
-// Página "Ajustes": seus dados, cartões, categorias e backup.
+// Página "Ajustes": você, cartões, pessoas, categorias, aparência, seus dados e versão.
 
-import { useState } from 'react';
-import { S, commit, save, substituirDados } from '../lib/store.js';
-import { az } from '../lib/util.js';
+import { useEffect, useState } from 'react';
+import { version as VERSAO } from '../../package.json';
+import { S, commit, save, substituirDados, useDados } from '../lib/store.js';
+import { R, az, lbl } from '../lib/util.js';
+import {
+  adicionarPessoa, anosComDados, baixarArquivo, corPessoa, dicaFechamento, marcarDiferentes, parecidas, pessoas, planilha,
+  renomearCartao, renomearPessoa, trocarCategoria, usoCartoes, usoCategorias,
+} from '../lib/ajustes.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { copiarTexto } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
 
+// Ponte com o programa instalado (preload.js). No navegador (npm run dev) não existe.
+const app = typeof window !== 'undefined' && window.coffree && window.coffree.infoApp ? window.coffree : null;
+
+const CORES = ['#7A3FC4', '#257DE0', '#F47230', '#00B894', '#E24D8B', '#F2A600', '#008A17', '#2A1A12'];
+
+const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+
 export default function Ajustes() {
+  useDados();
   return (
-    <>
-      <SeusDados />
-      <Cartoes />
-      <Categorias />
-      <Backup />
-    </>
+    <div className="mes-grade aj">
+      <div className="col-principal">
+        <Voce />
+        <Cartoes />
+        <Pessoas />
+        <Categorias />
+      </div>
+      <div className="col-lado">
+        <div className="lado-fim">
+          <Aparencia />
+          <SeusDados />
+          <Sobre />
+        </div>
+      </div>
+    </div>
   );
 }
 
-function SeusDados() {
+function Cabeca({ titulo, sub, children }) {
+  return (
+    <div className="sec-top">
+      <div>
+        <h2>{titulo}</h2>
+        {sub && <small className="mu">{sub}</small>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Você
+// ---------------------------------------------------------------------------
+
+function Voce() {
   const me = S.me || {};
   const salvar = (k) => (e) => {
     S.me = S.me || {};
@@ -26,107 +64,408 @@ function SeusDados() {
     commit();
   };
   return (
-    <div className="sec">
-      <h2>Seus dados</h2>
-      <p className="mu hd">
-        O nome serve para o app reconhecer você nas assinaturas (se ele estiver na lista de participantes, o app entende que é você e não cobra). A chave Pix entra na mensagem de cobrança.
-      </p>
-      <div className="form">
-        <input className="w3" aria-label="Seu nome" placeholder="Seu nome" defaultValue={me.nome || ''} key={'n' + (me.nome || '')} onBlur={salvar('nome')} />
-        <input className="w3" aria-label="Sua chave Pix" placeholder="Sua chave Pix" defaultValue={me.pix || ''} key={'p' + (me.pix || '')} onBlur={salvar('pix')} />
+    <section className="sec">
+      <Cabeca titulo="Você" sub="aparece nas cobranças e nas divisões" />
+      <div className="aj-2">
+        <label className="fl">
+          Seu nome
+          <input defaultValue={me.nome || ''} key={'n' + (me.nome || '')} onBlur={salvar('nome')} placeholder="Como te chamam" />
+          <small>Nas assinaturas, quem tem esse nome é você.</small>
+        </label>
+        <label className="fl">
+          Sua chave Pix
+          <input defaultValue={me.pix || ''} key={'p' + (me.pix || '')} onBlur={salvar('pix')} placeholder="CPF, e-mail, telefone ou chave aleatória" />
+          <small>Entra no fim da mensagem de cobrança.</small>
+        </label>
       </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cartões
+// ---------------------------------------------------------------------------
+
+function Paleta({ cor, mudar }) {
+  return (
+    <div className="aj-cores" role="radiogroup" aria-label="Cor do cartão">
+      {CORES.map((c) => (
+        <button
+          key={c}
+          type="button"
+          role="radio"
+          aria-checked={c.toLowerCase() === (cor || '').toLowerCase()}
+          aria-label={'Cor ' + c}
+          className={c.toLowerCase() === (cor || '').toLowerCase() ? 'on' : ''}
+          style={{ background: c }}
+          onClick={() => mudar(c)}
+        />
+      ))}
+      <label className="bd aj-outra">
+        Outra cor…
+        <input type="color" value={cor || '#7A3FC4'} onChange={(e) => mudar(e.target.value)} />
+      </label>
     </div>
   );
 }
 
 function Cartoes() {
   const { ask, toast } = useUI();
-  const [nome, setNome] = useState('');
-  const [cor, setCor] = useState('#7A3FC4');
+  const [novo, setNovo] = useState(null); // { n, c } enquanto cria
+  const [editando, setEditando] = useState('');
+  const uso = usoCartoes();
+  const ativos = S.cards.filter((c) => !c.arq);
+  const arquivados = S.cards.filter((c) => c.arq);
 
   const adicionar = () => {
-    const n = nome.trim();
+    const n = (novo.n || '').trim();
     if (!n || S.cards.some((c) => c.n === n)) {
-      toast('Digite um nome novo para o cartão.');
+      toast(n ? 'Já existe um cartão com esse nome.' : 'Digite o nome do cartão.');
       return;
     }
-    S.cards.push({ n, c: cor });
-    setNome('');
+    S.cards.push({ n, c: novo.c });
+    if (!S.defCard) S.defCard = n;
+    setNovo(null);
     commit();
   };
   const mudarDia = (cartao, campo, valor) => {
     const n = parseInt(valor);
     cartao[campo] = n >= 1 && n <= 31 ? n : null;
-    save();
+    commit();
   };
+  const arquivar = (c) => {
+    const u = uso[c.n];
+    ask(
+      'Arquivar o ' + c.n + '? Ele sai das opções de pagamento' + (u ? ', mas os ' + plural(u.n, 'lançamento', 'lançamentos') + ' dele continuam com a cor.' : '.'),
+      () => {
+        c.arq = 1;
+        if (S.defCard === c.n) S.defCard = (S.cards.find((x) => !x.arq) || {}).n || '';
+        setEditando('');
+        commit();
+      }
+    );
+  };
+  const remover = (c) =>
+    ask('Remover o ' + c.n + '? Ele não tem lançamentos.', () => {
+      S.cards = S.cards.filter((x) => x !== c);
+      commit();
+    });
 
   return (
-    <div className="sec">
-      <h2>Cartões e cores</h2>
-      {S.cards.map((c, i) => {
+    <section className="sec">
+      <Cabeca titulo="Cartões" sub="a cor marca os gastos de cada cartão no app">
+        {!novo && (
+          <button className="btn pri" onClick={() => setNovo({ n: '', c: CORES[S.cards.length % CORES.length] })}>
+            <Icone n="mais" /> Novo cartão
+          </button>
+        )}
+      </Cabeca>
+
+      {novo && (
+        <div className="aj-cartao aj-novo">
+          <div className="aj-tile" style={{ background: novo.c }}><i /><span>{novo.n || 'Novo'}</span></div>
+          <div>
+            <div className="aj-linha">
+              <input autoFocus aria-label="Nome do cartão" placeholder="Nome do cartão" value={novo.n} onChange={(e) => setNovo({ ...novo, n: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && adicionar()} />
+              <button className="btn pri" onClick={adicionar}>Adicionar</button>
+              <button className="btn" onClick={() => setNovo(null)}>Cancelar</button>
+            </div>
+            <Paleta cor={novo.c} mudar={(c) => setNovo({ ...novo, c })} />
+          </div>
+        </div>
+      )}
+
+      {!ativos.length && !novo && <p className="mu">Nenhum cartão ainda. Adicione os seus para separar as faturas no Mês.</p>}
+
+      {ativos.map((c) => {
         const padrao = S.defCard === c.n;
+        const aberto = editando === c.n;
         return (
-          <div key={c.n} className="row c" style={{ '--c': c.c }}>
-            <div className="d">
-              <b>{c.n}</b>
-              <div className="m">
+          <div key={c.n} className="aj-cartao">
+            <div className="aj-tile" style={{ background: c.c }}><i /><span>{c.n}</span></div>
+            <div className="aj-cartao-info">
+              <div>
+                {aberto ? (
+                  <input
+                    className="aj-nome"
+                    aria-label="Nome do cartão"
+                    defaultValue={c.n}
+                    onBlur={(e) => {
+                      const n = e.target.value.trim();
+                      if (n && n !== c.n) {
+                        if (renomearCartao(c.n, n)) {
+                          setEditando(n);
+                          commit();
+                        } else toast('Já existe um cartão com esse nome.');
+                      }
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+                  />
+                ) : (
+                  <b>{c.n}</b>
+                )}
+                {padrao && <span className="bd aj-padrao">padrão</span>}
+              </div>
+              <div className="aj-dias">
                 <label>
-                  Fecha dia{' '}
-                  <input className="dy" type="number" min="1" max="31" inputMode="numeric" defaultValue={c.cl || ''} onChange={(e) => mudarDia(c, 'cl', e.target.value)} />
+                  Fecha dia
+                  <input type="number" min="1" max="31" inputMode="numeric" defaultValue={c.cl || ''} onBlur={(e) => mudarDia(c, 'cl', e.target.value)} />
                 </label>
                 <label>
-                  Vence dia{' '}
-                  <input className="dy" type="number" min="1" max="31" inputMode="numeric" defaultValue={c.vc || ''} onChange={(e) => mudarDia(c, 'vc', e.target.value)} />
+                  Vence dia
+                  <input type="number" min="1" max="31" inputMode="numeric" defaultValue={c.vc || ''} onBlur={(e) => mudarDia(c, 'vc', e.target.value)} />
                 </label>
               </div>
+              <small className="mu">{dicaFechamento(c)}</small>
+              {aberto && (
+                <Paleta
+                  cor={c.c}
+                  mudar={(cor) => {
+                    c.c = cor;
+                    commit();
+                  }}
+                />
+              )}
             </div>
-            <button
-              className={'btn sm' + (padrao ? ' pri' : '')}
-              onClick={() => {
-                S.defCard = padrao ? '' : c.n;
-                commit();
-              }}
-            >
-              {padrao ? 'Padrão ✓' : 'Tornar padrão'}
-            </button>
-            <input
-              type="color"
-              style={{ width: 56, padding: 2 }}
-              value={c.c}
-              aria-label="Cor"
-              onChange={(e) => {
-                c.c = e.target.value;
-                commit();
-              }}
-            />
-            <button
-              className="x"
-              aria-label="Remover"
-              onClick={() =>
-                ask('Remover este cartão? Os lançamentos continuam, mas ficam sem cor de cartão.', () => {
-                  if (S.defCard === c.n) S.defCard = '';
-                  S.cards.splice(i, 1);
-                  commit();
-                })
-              }
-            >
-              <Icone n="excluir" />
-            </button>
+            <div className="ac">
+              {!padrao && (
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    S.defCard = c.n;
+                    commit();
+                  }}
+                >
+                  Tornar padrão
+                </button>
+              )}
+              <button className={'x' + (aberto ? ' on' : '')} title={aberto ? 'Pronto' : 'Editar nome e cor'} aria-label={aberto ? 'Pronto' : 'Editar ' + c.n} onClick={() => setEditando(aberto ? '' : c.n)}>
+                <Icone n={aberto ? 'ok' : 'editar'} />
+              </button>
+              <button className="x" title="Arquivar" aria-label={'Arquivar ' + c.n} onClick={() => arquivar(c)}>
+                <Icone n="arquivar" />
+              </button>
+            </div>
           </div>
         );
       })}
-      <div className="form" style={{ marginTop: 10 }}>
-        <input className="w3" aria-label="Nome do novo cartão" placeholder="Nome do novo cartão" value={nome} onChange={(e) => setNome(e.target.value)} />
-        <input className="w1" type="color" aria-label="Cor" style={{ width: 56, padding: 2 }} value={cor} onChange={(e) => setCor(e.target.value)} />
-        <button className="btn pri" onClick={adicionar}>Adicionar</button>
-      </div>
-      <p className="mu">Pix, Débito, Boleto e Dinheiro já existem e não contam como cartão.</p>
-    </div>
+
+      {arquivados.length > 0 && (
+        <div className="aj-arq">
+          <small className="lb">Arquivados</small>
+          {arquivados.map((c) => {
+            const u = uso[c.n];
+            return (
+              <div key={c.n} className="aj-arq-l">
+                <span className="aj-mini" style={{ background: c.c }} />
+                <span>
+                  <b>{c.n}</b>
+                  <small className="mu">{u ? plural(u.n, 'lançamento', 'lançamentos') + ' até ' + lbl(u.ultimo) + ' mantêm a cor' : 'sem lançamentos'}</small>
+                </span>
+                <span className="ac">
+                  <button
+                    className="btn sm"
+                    onClick={() => {
+                      delete c.arq;
+                      commit();
+                    }}
+                  >
+                    Reativar
+                  </button>
+                  {!u && (
+                    <button className="x" aria-label={'Remover ' + c.n} title="Remover" onClick={() => remover(c)}>
+                      <Icone n="excluir" />
+                    </button>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <p className="mu aj-nota">Arquivar tira o cartão das opções de pagamento, mas o histórico continua com a cor dele. Pix, Débito, Boleto e Dinheiro já existem e não contam como cartão.</p>
+    </section>
   );
 }
 
+// ---------------------------------------------------------------------------
+// Pessoas
+// ---------------------------------------------------------------------------
+
+function infoPessoa(p) {
+  const l = [];
+  if (p.assin) l.push(plural(p.assin, 'assinatura', 'assinaturas'));
+  if (p.div) l.push(plural(p.div, 'dividido', 'divididos'));
+  if (p.desde) l.push(!p.assin && p.desde === p.ultimo ? lbl(p.desde) : 'desde ' + lbl(p.desde));
+  return l.join(' · ') || 'cadastrada aqui, ainda sem divisões';
+}
+
+function Pessoas() {
+  const { abrir, toast } = useUI();
+  const [nova, setNova] = useState(null);
+  const lista = pessoas();
+  const dup = parecidas(lista)[0];
+
+  const adicionar = () => {
+    const n = (nova || '').trim();
+    if (!n) return;
+    if (lista.some((p) => p.n.toLowerCase() === n.toLowerCase())) {
+      toast(n + ' já está na lista.');
+      return;
+    }
+    adicionarPessoa(n);
+    setNova(null);
+    commit();
+  };
+
+  return (
+    <section className="sec">
+      <Cabeca titulo="Pessoas" sub="quem divide gastos e assinaturas com você">
+        {nova === null && (
+          <button className="btn" onClick={() => setNova('')}>
+            <Icone n="mais" /> Nova pessoa
+          </button>
+        )}
+      </Cabeca>
+
+      {nova !== null && (
+        <div className="aj-linha" style={{ marginBottom: 10 }}>
+          <input autoFocus aria-label="Nome da pessoa" placeholder="Nome" value={nova} onChange={(e) => setNova(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && adicionar()} />
+          <button className="btn pri" onClick={adicionar}>Adicionar</button>
+          <button className="btn" onClick={() => setNova(null)}>Cancelar</button>
+        </div>
+      )}
+
+      {dup && (
+        <div className="aj-dup" role="status">
+          <span>
+            <b>“{dup.de}” e “{dup.para}” parecem a mesma pessoa.</b>
+            <small className="mu">
+              Juntando, tudo o que está em “{dup.de}” passa para “{dup.para}”
+              {dup.pd.div || dup.pd.assin ? ': ' + [dup.pd.div && plural(dup.pd.div, 'dividido', 'divididos'), dup.pd.assin && plural(dup.pd.assin, 'assinatura', 'assinaturas')].filter(Boolean).join(' e ') : ''}
+              {dup.pd.deve ? ', ' + R(dup.pd.deve) + ' a receber' : ''}.
+            </small>
+          </span>
+          <span className="ac">
+            <button
+              className="btn pri sm"
+              onClick={() => {
+                renomearPessoa(dup.de, dup.para);
+                commit();
+                toast('Pronto: agora é tudo “' + dup.para + '”.');
+              }}
+            >
+              Juntar
+            </button>
+            <button
+              className="btn sm"
+              onClick={() => {
+                marcarDiferentes(dup.de, dup.para);
+                commit();
+              }}
+            >
+              São diferentes
+            </button>
+          </span>
+        </div>
+      )}
+
+      {!lista.length && <p className="mu">Ninguém ainda. Quando você dividir um gasto ou uma assinatura, a pessoa aparece aqui.</p>}
+
+      {lista.map((p) => (
+        <div key={p.n} className="aj-pes">
+          <span className="aj-av" style={{ background: corPessoa(p.n) }} aria-hidden="true">{p.n.slice(0, 1).toUpperCase()}</span>
+          <span className="aj-pes-n">
+            <b>{p.n}</b>
+            <small className="mu">{infoPessoa(p)}</small>
+          </span>
+          <span className={'v' + (p.deve ? '' : ' mu aj-nada')}>{p.deve ? 'deve ' + R(p.deve) : 'nada pendente'}</span>
+          <span className="ac">
+            <button className="x" title="Renomear" aria-label={'Renomear ' + p.n} onClick={() => abrir(<RenomearPessoa nome={p.n} />)}>
+              <Icone n="editar" />
+            </button>
+            {lista.length > 1 && (
+              <button className="x" title="Juntar com outra pessoa" aria-label={'Juntar ' + p.n + ' com outra pessoa'} onClick={() => abrir(<JuntarPessoa nome={p.n} />)}>
+                <Icone n="juntar" />
+              </button>
+            )}
+          </span>
+        </div>
+      ))}
+      <p className="mu aj-nota">Renomear muda o nome em todos os gastos, assinaturas e cobranças. Ao dividir algo, o app sugere estes nomes para não criar a mesma pessoa duas vezes.</p>
+    </section>
+  );
+}
+
+function RenomearPessoa({ nome }) {
+  const { fechar, toast } = useUI();
+  const [n, setN] = useState(nome);
+  const outro = pessoas().find((p) => p.n !== nome && p.n.toLowerCase() === n.trim().toLowerCase());
+  const salvar = () => {
+    const novo = n.trim();
+    if (!novo || novo === nome) {
+      fechar();
+      return;
+    }
+    renomearPessoa(nome, outro ? outro.n : novo);
+    commit();
+    fechar();
+    toast(outro ? nome + ' e ' + outro.n + ' agora são uma pessoa só.' : 'Agora é “' + novo + '” em todo o app.');
+  };
+  return (
+    <Dialogo titulo={'Renomear ' + nome} botoes={[[outro ? 'Juntar' : 'Renomear', salvar]]}>
+      <label className="fl">
+        Novo nome
+        <input autoFocus value={n} onChange={(e) => setN(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
+      </label>
+      <p className="mu">
+        {outro
+          ? 'Já existe “' + outro.n + '”. As duas viram uma pessoa só, com tudo o que cada uma tem.'
+          : 'Muda em todos os gastos divididos, assinaturas e cobranças.'}
+      </p>
+    </Dialogo>
+  );
+}
+
+function JuntarPessoa({ nome }) {
+  const { fechar, toast } = useUI();
+  const outras = pessoas().filter((p) => p.n !== nome);
+  const [alvo, setAlvo] = useState(outras[0] ? outras[0].n : '');
+  const juntar = () => {
+    if (!alvo) return;
+    renomearPessoa(nome, alvo);
+    commit();
+    fechar();
+    toast('Pronto: tudo o que era de “' + nome + '” agora é de “' + alvo + '”.');
+  };
+  return (
+    <Dialogo titulo={'Juntar ' + nome + ' com outra pessoa'} botoes={[['Juntar', juntar]]}>
+      <label className="fl">
+        Fica tudo com
+        <select value={alvo} onChange={(e) => setAlvo(e.target.value)}>
+          {outras.map((p) => <option key={p.n}>{p.n}</option>)}
+        </select>
+      </label>
+      <p className="mu">
+        Os gastos divididos, assinaturas e cobranças de “{nome}” passam para “{alvo}”. Um repasse só continua marcado como recebido se estava
+        recebido nos dois nomes.
+      </p>
+    </Dialogo>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Categorias
+// ---------------------------------------------------------------------------
+
+// As assinaturas entram sempre como "Assinaturas", então essa não muda.
+const FIXA = 'Assinaturas';
+
 function Categorias() {
+  const { abrir, ask } = useUI();
   const [nova, setNova] = useState('');
+  const uso = usoCategorias();
+  const lista = S.cats.slice().sort((a, b) => (uso[b] || 0) - (uso[a] || 0) || az(a, b));
   const adicionar = () => {
     const n = nova.trim();
     if (n && S.cats.indexOf(n) < 0) {
@@ -136,57 +475,253 @@ function Categorias() {
       commit();
     }
   };
+  const remover = (c) => {
+    if (uso[c]) abrir(<TrocarCategoria nome={c} remover />);
+    else
+      ask('Remover a categoria ' + c + '?', () => {
+        S.cats = S.cats.filter((x) => x !== c);
+        commit();
+      });
+  };
   return (
-    <div className="sec">
-      <h2>Categorias e locais</h2>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {S.cats.map((c, i) => (
-          <span key={c} className="chip" style={{ background: '#fff', color: 'var(--tx)' }}>
-            {c}{' '}
-            <button
-              className="x"
-              style={{ fontSize: 16, padding: '0 0 0 4px' }}
-              aria-label="Remover"
-              onClick={() => {
-                S.cats.splice(i, 1);
-                commit();
-              }}
-            >
-              <Icone n="fechar" tam={14} />
-            </button>
-          </span>
+    <section className="sec">
+      <Cabeca titulo="Categorias" sub={plural(S.cats.length, 'categoria', 'categorias') + ' · da mais usada para a menos usada'}>
+        <div className="aj-linha">
+          <input aria-label="Nova categoria" placeholder="Nova categoria" value={nova} onChange={(e) => setNova(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && adicionar()} />
+          <button className="btn pri" onClick={adicionar}>Adicionar</button>
+        </div>
+      </Cabeca>
+      <div className="aj-cats">
+        {lista.map((c) => (
+          <div key={c} className={'aj-cat' + (uso[c] ? '' : ' sem')}>
+            <span>
+              <b title={c}>{c}</b>
+              <small className="mu">{uso[c] ? plural(uso[c], 'lançamento', 'lançamentos') : 'sem uso'}</small>
+            </span>
+            {c === FIXA ? (
+              <small className="mu" title="As assinaturas entram sempre nesta categoria">fixa</small>
+            ) : (
+              <span className="ac">
+                <button className="x" title="Renomear" aria-label={'Renomear ' + c} onClick={() => abrir(<TrocarCategoria nome={c} />)}>
+                  <Icone n="editar" />
+                </button>
+                <button className="x" title="Remover" aria-label={'Remover ' + c} onClick={() => remover(c)}>
+                  <Icone n="excluir" />
+                </button>
+              </span>
+            )}
+          </div>
         ))}
       </div>
-      <div className="form" style={{ marginTop: 12 }}>
-        <input
-          className="w3"
-          aria-label="Nova categoria ou local"
-          placeholder="Nova categoria ou local"
-          value={nova}
-          onChange={(e) => setNova(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && adicionar()}
-        />
-        <button className="btn pri w3" onClick={adicionar}>Adicionar</button>
-      </div>
-    </div>
+      <p className="mu aj-nota">Renomear muda em todos os lançamentos. Para remover uma categoria em uso, o app pede outra para colocar no lugar.</p>
+    </section>
   );
 }
 
-function Backup() {
-  const { abrir } = useUI();
+function TrocarCategoria({ nome, remover }) {
+  const { fechar, toast } = useUI();
+  const n = usoCategorias()[nome] || 0;
+  const outras = S.cats.filter((c) => c !== nome).sort(az);
+  const [v, setV] = useState(remover ? outras[0] || '' : nome);
+  const existe = !remover && v.trim() !== nome && S.cats.includes(v.trim());
+  const salvar = () => {
+    const para = v.trim();
+    if (!para || para === nome) {
+      fechar();
+      return;
+    }
+    trocarCategoria(nome, para);
+    S.cats.sort(az);
+    commit();
+    fechar();
+    toast(remover || existe ? plural(n, 'lançamento passou', 'lançamentos passaram') + ' para ' + para + '.' : 'Agora é “' + para + '” em todo o app.');
+  };
   return (
-    <div className="sec">
-      <h2>Backup e dados</h2>
-      <p className="mu hd">
-        Seus dados são seus e ficam só neste computador. Tudo é salvo sozinho, e o programa guarda uma cópia de segurança por dia. Use os botões abaixo para guardar uma cópia quando quiser ou para trazer dados de outro lugar.
-      </p>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn sm" onClick={() => abrir(<CopiarBackup />)}>Copiar backup</button>
-        <button className="btn sm" onClick={() => abrir(<RestaurarBackup />)}>Restaurar</button>
-      </div>
-    </div>
+    <Dialogo titulo={remover ? 'Remover ' + nome : 'Renomear ' + nome} botoes={[[remover ? 'Remover' : existe ? 'Juntar' : 'Renomear', salvar]]}>
+      {remover ? (
+        <label className="fl">
+          {plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria. Colocar no lugar:
+          <select value={v} onChange={(e) => setV(e.target.value)}>
+            {outras.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+      ) : (
+        <>
+          <label className="fl">
+            Novo nome
+            <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
+          </label>
+          <p className="mu">{existe ? 'Já existe “' + v.trim() + '”: as duas viram uma só.' : 'Muda em ' + plural(n, 'lançamento', 'lançamentos') + '.'}</p>
+        </>
+      )}
+    </Dialogo>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Coluna da direita
+// ---------------------------------------------------------------------------
+
+function Aparencia() {
+  const tema = S.tema === 'escuro' || S.tema === 'sistema' ? S.tema : 'claro';
+  const opc = (atual, l, f) => (
+    <div className="segc" style={{ gridTemplateColumns: 'repeat(' + l.length + ', minmax(0, 1fr))' }} role="radiogroup">
+      {l.map(([k, nome, ic]) => (
+        <button key={k} role="radio" aria-checked={atual === k} className={atual === k ? 'on' : ''} onClick={() => f(k)}>
+          {ic && <Icone n={ic} tam={16} />} {nome}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <section className="sec">
+      <h2>Aparência</h2>
+      <div className="aj-opc">
+        <b>Tema</b>
+        <small className="mu">“Sistema” segue o claro ou escuro do Windows ou do Mac.</small>
+        {opc(tema, [['claro', 'Claro', 'sol'], ['escuro', 'Escuro', 'lua'], ['sistema', 'Sistema', 'tela']], (k) => {
+          if (k === 'claro') delete S.tema;
+          else S.tema = k;
+          commit();
+        })}
+      </div>
+      <div className="aj-opc">
+        <b>Barra lateral</b>
+        <small className="mu">Também dá para trocar no rodapé dela.</small>
+        {opc(S.menuMin ? 'min' : 'completa', [['completa', 'Completa'], ['min', 'Só ícones']], (k) => {
+          S.menuMin = k === 'min';
+          commit();
+        })}
+      </div>
+    </section>
+  );
+}
+
+function horaCopia(ms) {
+  const d = new Date(ms);
+  const h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const hoje = new Date();
+  const ontem = new Date(Date.now() - 864e5);
+  if (d.toDateString() === hoje.toDateString()) return 'de hoje, ' + h;
+  if (d.toDateString() === ontem.toDateString()) return 'de ontem, ' + h;
+  return 'de ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ', ' + h;
+}
+
+function useInfoApp() {
+  const [info, setInfo] = useState(null);
+  useEffect(() => {
+    if (!app) return;
+    let vivo = true;
+    app.infoApp().then((x) => vivo && setInfo(x)).catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  return info;
+}
+
+function SeusDados() {
+  const { abrir, toast } = useUI();
+  const info = useInfoApp();
+  const anos = anosComDados();
+  const [ano, setAno] = useState(anos[0]);
+  const meses = S.tx.map((t) => t.m || (t.date || '').slice(0, 7)).filter(Boolean).sort();
+  const cartoes = S.cards.filter((c) => !c.arq).length;
+  const nAssin = (S.assin || []).filter((a) => a.ativo !== false).length;
+
+  const exportar = async () => {
+    const texto = planilha(ano);
+    const nome = 'coffree-lancamentos-' + (ano || 'tudo') + '.csv';
+    if (app && app.salvarPlanilha) {
+      if (await app.salvarPlanilha(nome, texto)) toast('Planilha salva.');
+    } else {
+      baixarArquivo(nome, texto);
+      toast('Planilha baixada.');
+    }
+  };
+
+  return (
+    <section className="sec">
+      <h2>Seus dados</h2>
+      <p className="mu" style={{ margin: '0 0 12px' }}>Ficam só neste computador. Nada vai para a internet.</p>
+      <div className="aj-num">
+        <div>
+          <b>{S.tx.length.toLocaleString('pt-BR')}</b>
+          <small className="mu">{S.tx.length === 1 ? 'lançamento' : 'lançamentos'}{meses.length ? ' desde ' + lbl(meses[0]) : ''}</small>
+        </div>
+        <div>
+          <b>{nAssin}</b>
+          <small className="mu">{nAssin === 1 ? 'assinatura' : 'assinaturas'} · {plural(cartoes, 'cartão', 'cartões')}</small>
+        </div>
+      </div>
+
+      {app ? (
+        <>
+          <div className="aj-copia">
+            {info && info.ultimaCopia ? (
+              <span className="aj-ok"><Icone n="ok" tam={16} /> Cópia automática {horaCopia(info.ultimaCopia)}</span>
+            ) : (
+              <b>Cópias automáticas</b>
+            )}
+            <small className="mu">O app guarda uma cópia ao abrir, a cada 6 horas e ao fechar, e mantém as dos últimos 30 dias.</small>
+            <button className="lnk-forte" onClick={() => app.abrirPastaCopias()}>
+              <Icone n="pasta" tam={16} /> Abrir pasta das cópias
+            </button>
+          </div>
+          <div className="aj-botoes">
+            <button className="btn" onClick={async () => (await app.salvarCopia()) && toast('Cópia salva.')}>Salvar cópia em arquivo…</button>
+            <button className="btn" onClick={() => app.restaurarCopia()}>Restaurar de um arquivo…</button>
+          </div>
+          <p className="mu aj-nota">Restaurar troca todos os dados pelos do arquivo. Antes, o app guarda uma cópia do que está agora.</p>
+        </>
+      ) : (
+        <>
+          <div className="aj-botoes">
+            <button className="btn" onClick={() => abrir(<CopiarBackup />)}>Copiar backup</button>
+            <button className="btn" onClick={() => abrir(<RestaurarBackup />)}>Restaurar</button>
+          </div>
+          <p className="mu aj-nota">No programa instalado, aqui aparecem as cópias automáticas e os botões de salvar e restaurar arquivo.</p>
+        </>
+      )}
+
+      <div className="aj-exp">
+        <b>Exportar para planilha</b>
+        <small className="mu">Lançamentos com data, descrição, categoria, pagamento e valor. Abre no Excel.</small>
+        <div className="aj-linha">
+          <select aria-label="Período" value={ano} onChange={(e) => setAno(e.target.value)}>
+            {anos.map((a) => <option key={a} value={a}>{a} inteiro</option>)}
+            <option value="">Tudo</option>
+          </select>
+          <button className="btn" onClick={exportar}>
+            <Icone n="planilha" tam={16} /> Exportar
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Sobre() {
+  const info = useInfoApp();
+  const versao = (info && info.versao) || VERSAO;
+  return (
+    <section className="sec aj-sobre">
+      <div>
+        <b className="aj-versao">Coffree {versao}</b>
+        <small className="mu">{app ? 'No Windows, as versões novas baixam sozinhas e instalam ao fechar.' : 'Versão de teste no navegador.'}</small>
+      </div>
+      {app && (
+        <button className="btn" onClick={() => app.verificarAtualizacoes()}>
+          Verificar atualizações
+        </button>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Backup por texto (só no navegador, onde não há janela de arquivo)
+// ---------------------------------------------------------------------------
 
 function CopiarBackup() {
   const { toast } = useUI();
@@ -212,6 +747,7 @@ function RestaurarBackup() {
       const o = JSON.parse(texto);
       if (o && Array.isArray(o.tx)) {
         substituirDados(o);
+        save();
         fechar();
         toast('Backup restaurado. Os dados da tela agora são os do backup.');
       } else toast(naoLeu);
@@ -222,7 +758,7 @@ function RestaurarBackup() {
   return (
     <Dialogo titulo="Restaurar backup" botoes={[['Restaurar', restaurar]]}>
       <p className="mu">
-        Restaurar <b>substitui todos os dados atuais</b> pelos do backup. No programa instalado, as cópias automáticas continuam em Arquivo → Abrir pasta dos backups automáticos, se precisar voltar atrás.
+        Restaurar <b>substitui todos os dados atuais</b> pelos do backup.
       </p>
       <label className="fl">
         Texto do backup
