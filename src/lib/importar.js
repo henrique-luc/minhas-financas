@@ -6,7 +6,8 @@
 //   gasto ou entrada é `classificar`, porque cada banco usa uma convenção.
 
 import { S } from './store.js';
-import { norm } from './util.js';
+import { asTx } from './calc.js';
+import { R, norm } from './util.js';
 
 /** Bytes -> texto. Tenta UTF-8; se não for, usa o padrão do Windows (bancos antigos). */
 export function decodificar(bytes) {
@@ -306,6 +307,12 @@ export function classificar(linhas, { pay, cartao, mesFatura }) {
     if (dup) {
       p.marcado = false;
       p.aviso = 'Já lançado: ' + dup.d;
+    } else if (p.k !== 'in') {
+      const as = assinaturaDoMes(p);
+      if (as) {
+        p.marcado = false;
+        p.aviso = 'É a assinatura ' + as.d + ' (já entra sozinha no mês)' + (Math.abs(as.v - p.v) > 0.004 ? '. No app ela está com ' + R(as.v) + '; se o preço mudou, ajuste em Assinaturas' : '');
+      }
     }
     return p;
   });
@@ -321,4 +328,27 @@ export function jaLancado(p) {
       (p.k === 'in' ? t.k === 'in' : t.k !== 'in' && t.k !== 'inv') &&
       (t.date === p.date || (loja && chaveLoja(t.d) === loja))
   );
+}
+
+/** Só letras e números, sem espaço: "Prime Video" -> "primevideo" */
+function compacto(s) {
+  return norm(s).replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * As assinaturas não ficam em S.tx: entram sozinhas no mês (asTx). Uma cobrança da
+ * fatura é a assinatura se o nome aparece na descrição ("NETFLIX.COM" -> Netflix),
+ * ou se tem o mesmo valor no mesmo cartão.
+ */
+export function assinaturaDoMes(p) {
+  const desc = compacto(p.d);
+  const lista = asTx(p.m);
+  const porNome = lista.find((t) => {
+    const n = compacto(t.d);
+    if (n.length >= 4 && desc.includes(n)) return true;
+    const w = norm(t.d).split(/\s+/).find((x) => x.length >= 5);
+    return !!w && desc.includes(compacto(w));
+  });
+  if (porNome) return porNome;
+  return lista.find((t) => Math.abs(t.v - p.v) < 0.011 && t.pay && t.pay === p.pay);
 }
