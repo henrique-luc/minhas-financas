@@ -14,6 +14,7 @@ import Icone from './Icone.jsx';
 import { SelectCategoria } from './comuns.jsx';
 import { DividirComPessoas } from '../dialogos/Lancamentos.jsx';
 import { definirRepeticao } from '../lib/entradasFixas.js';
+import { ImportarExtrato } from '../dialogos/Importar.jsx';
 
 let rascunho = null; // { ym, f }
 
@@ -52,9 +53,9 @@ function formInicial(ym) {
   };
 }
 
-export function NovoLancamento() {
+export function NovoLancamento({ tipo } = {}) {
   const { ym, setTab, toast, abrir, fechar } = useUI();
-  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym ? rascunho.f : formInicial(ym)));
+  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo ? rascunho.f : { ...formInicial(ym), ...(tipo ? { k: tipo } : {}) }));
   const [maisOpcoes, setMaisOpcoes] = useState(() => !!(f.parcelas || f.divisao.length));
   const setF = (atualizar) =>
     setFBruto((x) => {
@@ -154,7 +155,7 @@ export function NovoLancamento() {
   };
 
   return (
-    <Dialogo titulo="Novo lançamento" botoes={[['Anotar', adicionar]]}>
+    <Dialogo titulo="Novo lançamento" botoes={[['Anotar', adicionar]]} extra={['Importar arquivo', () => abrir(<ImportarExtrato />)]}>
       <form className="novo" onSubmit={enviar}>
         <div className="tipos" role="group" aria-label="Tipo">
           {TIPOS.map(([k, rotulo]) => (

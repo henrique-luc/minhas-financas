@@ -1,0 +1,324 @@
+// Importação de extratos e faturas exportados pelo banco (OFX ou CSV).
+// Tudo acontece no computador: o arquivo é lido aqui e nada sai da máquina.
+//
+// lerArquivo(bytes) -> { linhas: [{ date, d, v, id }], formato }
+//   v mantém o sinal do arquivo (negativo/positivo); quem decide o que é
+//   gasto ou entrada é `classificar`, porque cada banco usa uma convenção.
+
+import { S } from './store.js';
+import { norm } from './util.js';
+
+/** Bytes -> texto. Tenta UTF-8; se não for, usa o padrão do Windows (bancos antigos). */
+export function decodificar(bytes) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^﻿/, '');
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+export function lerArquivo(bytes, ano) {
+  const txt = decodificar(bytes);
+  if (/<OFX>|OFXHEADER|<STMTTRN>/i.test(txt)) return { formato: 'OFX', linhas: lerOFX(txt) };
+  return { formato: 'CSV', linhas: lerCSV(txt, ano) };
+}
+
+/* ---------------- OFX ---------------- */
+
+export function lerOFX(txt) {
+  const linhas = [];
+  const blocos = txt.split(/<STMTTRN>/i).slice(1);
+  for (const b0 of blocos) {
+    const b = b0.split(/<\/STMTTRN>|<\/BANKTRANLIST>/i)[0];
+    const tag = (n) => {
+      const m = b.match(new RegExp('<' + n + '>([^<\\r\\n]*)', 'i'));
+      return m ? m[1].trim() : '';
+    };
+    const dt = tag('DTPOSTED').match(/^(\d{4})(\d{2})(\d{2})/);
+    const v = numero(tag('TRNAMT'));
+    if (!dt || isNaN(v)) continue;
+    const d = limparTexto(tag('MEMO') || tag('NAME') || 'Sem descrição');
+    linhas.push({ date: dt[1] + '-' + dt[2] + '-' + dt[3], d, v, id: tag('FITID') });
+  }
+  return linhas;
+}
+
+/* ---------------- CSV ---------------- */
+
+/** Divide o texto em linhas e colunas, respeitando aspas. */
+export function separarCSV(txt) {
+  const primeiras = txt.split(/\r?\n/).filter((l) => l.trim()).slice(0, 15);
+  const conta = (c) => primeiras.reduce((n, l) => n + (l.split(c).length - 1), 0);
+  const sep = [';', ',', '\t'].sort((a, b) => conta(b) - conta(a))[0];
+  const rows = [];
+  let row = [];
+  let cel = '';
+  let aspas = false;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (aspas) {
+      if (ch === '"' && txt[i + 1] === '"') {
+        cel += '"';
+        i++;
+      } else if (ch === '"') aspas = false;
+      else cel += ch;
+    } else if (ch === '"') aspas = true;
+    else if (ch === sep) {
+      row.push(cel);
+      cel = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && txt[i + 1] === '\n') i++;
+      row.push(cel);
+      if (row.some((c) => c.trim())) rows.push(row.map((c) => c.trim()));
+      row = [];
+      cel = '';
+    } else cel += ch;
+  }
+  row.push(cel);
+  if (row.some((c) => c.trim())) rows.push(row.map((c) => c.trim()));
+  return rows;
+}
+
+const CAB = {
+  data: /^(data|date|dt)\b|data (da )?(compra|lancamento|transacao|movimento)/,
+  desc: /descri|title|titulo|estabelecimento|memo|detalhe/,
+  hist: /historico|lancamento$|^tipo/,
+  valor: /^(valor|amount|value|quantia)|valor \(?r\$|valor em r\$/,
+  credito: /credito|entrada/,
+  debito: /debito|saida/,
+};
+
+export function lerCSV(txt, ano) {
+  const rows = separarCSV(txt);
+  // Procura a linha de cabeçalho (alguns bancos põem um texto antes da tabela).
+  let h = -1;
+  let col = null;
+  for (let i = 0; i < Math.min(rows.length, 20); i++) {
+    const c = rows[i].map(norm);
+    const data = c.findIndex((x) => CAB.data.test(x));
+    const valor = c.findIndex((x) => CAB.valor.test(x) && !/saldo/.test(x));
+    const credito = c.findIndex((x) => CAB.credito.test(x) && !/data|saldo/.test(x));
+    const debito = c.findIndex((x) => CAB.debito.test(x) && !/data|saldo/.test(x));
+    let desc = c.findIndex((x, j) => CAB.desc.test(x) && j !== data && j !== valor);
+    const hist = c.findIndex((x, j) => CAB.hist.test(x) && j !== data && j !== valor && j !== desc);
+    if (data >= 0 && (valor >= 0 || (credito >= 0 && debito >= 0))) {
+      if (desc < 0) desc = c.findIndex((x, j) => j !== data && j !== valor && j !== credito && j !== debito && !/saldo|categoria|category|identificador|id\b/.test(x));
+      h = i;
+      col = { data, desc, hist, valor, credito, debito };
+      break;
+    }
+  }
+  if (!col) col = adivinharColunas(rows);
+  if (!col) return [];
+  const linhas = [];
+  for (const r of rows.slice(h + 1)) {
+    const date = data(r[col.data], ano);
+    let v;
+    if (col.valor >= 0) v = numero(r[col.valor]);
+    else {
+      const cr = numero(r[col.credito]);
+      const db = numero(r[col.debito]);
+      v = (isNaN(cr) ? 0 : Math.abs(cr)) - (isNaN(db) ? 0 : Math.abs(db));
+    }
+    if (!date || isNaN(v) || Math.abs(v) < 0.005) continue;
+    // Alguns bancos separam o tipo ("Pix enviado") de quem recebeu ("Aluguel João"): junta os dois.
+    const partes = [col.hist >= 0 ? r[col.hist] : '', col.desc >= 0 ? r[col.desc] : ''].filter(Boolean);
+    const d = limparTexto(partes.join(' · ') || 'Sem descrição');
+    if (/^saldo\b/i.test(norm(d))) continue; // linhas de saldo do dia
+    linhas.push({ date, d, v, id: '' });
+  }
+  return linhas;
+}
+
+/** Sem cabeçalho reconhecível: escolhe as colunas pelo conteúdo. */
+function adivinharColunas(rows) {
+  const amostra = rows.slice(0, 30);
+  const n = Math.max(0, ...amostra.map((r) => r.length));
+  const nota = (f) => {
+    const p = [];
+    for (let j = 0; j < n; j++) p.push(amostra.filter((r) => f(r[j])).length);
+    return p;
+  };
+  const datas = nota((x) => !!data(x, 2000));
+  const nums = nota((x) => x && !data(x, 2000) && !isNaN(numero(x)));
+  const textos = nota((x) => x && /[a-z]{3}/i.test(x) && isNaN(numero(x)));
+  const melhor = (p, fora = []) => {
+    let b = -1;
+    p.forEach((v, j) => {
+      if (!fora.includes(j) && v > 0 && (b < 0 || v > p[b])) b = j;
+    });
+    return b;
+  };
+  const d = melhor(datas);
+  const v = melhor(nums, [d]);
+  if (d < 0 || v < 0) return null;
+  return { data: d, valor: v, desc: melhor(textos, [d, v]), hist: -1, credito: -1, debito: -1 };
+}
+
+/** "R$ -1.234,56" / "-1234.56" / "1.234,56-" -> número */
+export function numero(s) {
+  if (s == null) return NaN;
+  let t = String(s).replace(/R\$|\s| /g, '');
+  if (!t) return NaN;
+  let neg = false;
+  if (/^\(.*\)$/.test(t)) {
+    neg = true;
+    t = t.slice(1, -1);
+  }
+  if (/-$/.test(t)) {
+    neg = true;
+    t = t.slice(0, -1);
+  }
+  if (/^[-−]/.test(t)) {
+    neg = !neg;
+    t = t.slice(1);
+  }
+  t = t.replace(/^\+/, '');
+  if (!/^[\d.,]+$/.test(t)) return NaN;
+  const ultVirg = t.lastIndexOf(',');
+  const ultPonto = t.lastIndexOf('.');
+  if (ultVirg > ultPonto) t = t.replace(/\./g, '').replace(',', '.');
+  else if (ultPonto > ultVirg && ultVirg >= 0) t = t.replace(/,/g, '');
+  else if (ultPonto >= 0 && /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const v = parseFloat(t);
+  if (isNaN(v)) return NaN;
+  return Math.round((neg ? -v : v) * 100) / 100;
+}
+
+/** "31/12/2026", "31/12/26", "2026-12-31", "31/12" -> "AAAA-MM-DD" */
+export function data(s, ano) {
+  if (!s) return '';
+  s = String(s).trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?:\s|$)/);
+  if (!m) return '';
+  let a = m[3] ? +m[3] : ano;
+  if (!a) return '';
+  if (a < 100) a += 2000;
+  const mes = +m[2];
+  const dia = +m[1];
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return '';
+  return a + '-' + String(mes).padStart(2, '0') + '-' + String(dia).padStart(2, '0');
+}
+
+function limparTexto(s) {
+  return String(s).replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
+/* ---------------- Classificação ---------------- */
+
+/** Chave para reconhecer a mesma loja: sem acento, sem números, sem "parcela x/y". */
+export function chaveLoja(d) {
+  return norm(d)
+    .replace(/parcela\s*\d+\s*(de|\/)\s*\d+/g, ' ')
+    .replace(/\d+\s*\/\s*\d+/g, ' ')
+    .replace(/[^a-z ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .slice(0, 4)
+    .join(' ');
+}
+
+// Palavras que sozinhas não dizem qual é a loja.
+const GENERICAS = /^(pix|ted|doc|compra|compras|pagamento|pag|pgto|transferencia|transf|debito|credito|boleto|enviado|recebido|saque|tarifa|cartao|loja|mp|pg|ec|com|br)$/;
+
+/** Palavras que identificam a loja, sem as genéricas ("Pix enviado · Aluguel João" -> aluguel joao). */
+function palavrasLoja(d) {
+  return chaveLoja(norm(d).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((x) => x && !GENERICAS.test(x) && !/^(enviad|recebid|efetuad)/.test(x)).join(' '));
+}
+
+/** Procura a categoria lembrada pelo começo do nome: 4 palavras, depois 3, 2 e 1. */
+export function lembrar(mem, d) {
+  const w = palavrasLoja(d).split(' ').filter(Boolean);
+  for (let n = w.length; n >= 1; n--) {
+    if (n === 1 && (w[0].length < 4 || GENERICAS.test(w[0]))) break;
+    const k = w.slice(0, n).join(' ');
+    if (mem[k]) return mem[k];
+  }
+  return null;
+}
+
+/** "Loja - Parcela 2/3" ou "LOJA 02/03" -> "2/3" */
+export function parcelaDe(d) {
+  const m = norm(d).match(/(?:parcela\s*)?(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\s*$/) || norm(d).match(/parcela\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})/);
+  if (!m) return '';
+  const a = +m[1];
+  const b = +m[2];
+  return a >= 1 && b >= 2 && a <= b ? a + '/' + b : '';
+}
+
+/** O que você já lançou antes ensina a categoria e o tipo (fixo ou dia a dia). */
+export function memoriaCategorias() {
+  const mem = {};
+  const ordem = S.tx.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  for (const t of ordem) {
+    if (t.k !== 'var' && t.k !== 'fixo') continue;
+    if (!t.c) continue;
+    const w = palavrasLoja(t.d).split(' ').filter(Boolean);
+    for (let n = 1; n <= w.length; n++) mem[w.slice(0, n).join(' ')] = { c: t.c, k: t.k };
+  }
+  return mem;
+}
+
+const PARECE_FATURA = /pagamento (de |da )?fatura|pgto fatura|pag fatura|fatura (do )?cart|pagamento recebido|pagamento efetuado/;
+
+/**
+ * Transforma as linhas do arquivo em propostas de lançamento.
+ * pay: forma de pagamento escolhida (cartão ou Pix/Débito/...).
+ * cartao: true se for fatura de cartão (tudo vai para o mês da fatura).
+ */
+export function classificar(linhas, { pay, cartao, mesFatura }) {
+  // O sinal que aparece mais é o dos gastos (faturas e extratos têm mais saídas).
+  const neg = linhas.filter((l) => l.v < 0).length;
+  const sinalGasto = neg >= linhas.length - neg ? -1 : 1;
+  const mem = memoriaCategorias();
+  return linhas.map((l, i) => {
+    const gasto = Math.sign(l.v) === sinalGasto;
+    const m = cartao ? mesFatura : l.date.slice(0, 7);
+    const p = {
+      n: i,
+      date: l.date,
+      m,
+      d: l.d,
+      v: Math.abs(l.v),
+      k: gasto ? 'var' : 'in',
+      c: '',
+      pay: gasto ? pay : '',
+      par: gasto ? parcelaDe(l.d) : '',
+      marcado: true,
+      aviso: '',
+    };
+    const lembra = gasto && lembrar(mem, l.d);
+    if (lembra) {
+      p.c = lembra.c;
+      if (lembra.k === 'fixo') p.k = 'fixo';
+    }
+    if (cartao && !gasto) {
+      p.marcado = false;
+      p.aviso = 'Pagamento da fatura ou estorno';
+    } else if (!cartao && PARECE_FATURA.test(norm(l.d))) {
+      p.marcado = false;
+      p.aviso = 'Parece pagamento de fatura (os gastos já entram pelo cartão)';
+    }
+    const dup = jaLancado(p);
+    if (dup) {
+      p.marcado = false;
+      p.aviso = 'Já lançado: ' + dup.d;
+    }
+    return p;
+  });
+}
+
+/** Procura um lançamento igual no mesmo mês: mesmo valor e mesma data ou mesma loja. */
+export function jaLancado(p) {
+  const loja = chaveLoja(p.d);
+  return S.tx.find(
+    (t) =>
+      t.m === p.m &&
+      Math.abs(t.v - p.v) < 0.011 &&
+      (p.k === 'in' ? t.k === 'in' : t.k !== 'in' && t.k !== 'inv') &&
+      (t.date === p.date || (loja && chaveLoja(t.d) === loja))
+  );
+}

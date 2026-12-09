@@ -370,4 +370,26 @@ main.pg-mes{padding-bottom:120px} /* o botão não tampa o fim da lista */
 .comp-barras{display:flex;flex-direction:column;gap:3px;margin:4px 0 2px}
 .comp-barras i{display:block;height:9px;border-radius:0 4px 4px 0}.comp-barras i.este{min-width:2px}
 .comp small{font-size:12px;color:var(--tinta-suave)}
+/* ---------- Importar do banco ---------- */
+.box:has(.importar){max-width:920px}
+.importar .dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+.imp-lista{border:2px solid var(--tinta);border-radius:14px;overflow:hidden}
+.imp-row{display:grid;grid-template-columns:22px 46px minmax(0,2fr) 108px minmax(0,1.3fr) 96px;gap:10px;align-items:center;padding:7px 12px;border-top:2px dashed var(--tracejado)}
+.imp-row:first-child{border-top:0}
+.imp-cab{background:var(--leite);font-size:12px;font-weight:700;color:var(--tinta-suave);position:sticky;top:-12px;z-index:1}
+.imp-row input:not([type=checkbox]),.imp-row select{min-height:34px;padding:4px 8px;font-size:14px;width:100%;box-sizing:border-box}
+.imp-row input[type=checkbox]{width:18px;height:18px;margin:0}
+.imp-row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.imp-row.fora{opacity:.55}
+.imp-d{min-width:0;display:flex;flex-direction:column;gap:2px}
+.imp-d small{font-size:12px}
+.imp-aviso{color:var(--saida);font-weight:600}
+@media(max-width:760px){
+  .imp-row{grid-template-columns:22px minmax(0,1fr) 90px}
+  .imp-cab span:not(:first-of-type){display:none}
+  .imp-row>.mu:nth-child(2){display:none}
+  .imp-row>:first-child{grid-row:1;grid-column:1}.imp-d{grid-row:1;grid-column:2}.imp-row>.v{grid-row:1;grid-column:3}
+  .imp-row>:nth-child(4){grid-row:2;grid-column:2/-1}.imp-row>:nth-child(5){grid-row:3;grid-column:2/-1}
+  .importar .dupla{grid-template-columns:1fr}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.ab-nome span,.ab-frase,.ab-xicara .espuma{opacity:1}.ab-grao,.ab-onda{display:none}}

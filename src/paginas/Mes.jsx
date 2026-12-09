@@ -10,7 +10,7 @@ import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { Recolhivel, Vazio } from '../ui/comuns.jsx';
 import { ListaLancamentos, CabecalhoLista, Linha, ordenar } from '../ui/ListaLancamentos.jsx';
 import { Divididos } from '../ui/Divididos.jsx';
-import { BotaoNovoLancamento } from '../ui/NovoLancamento.jsx';
+import { BotaoNovoLancamento, NovoLancamento } from '../ui/NovoLancamento.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
 import { entradaFixa } from '../lib/entradasFixas.js';
 import Icone from '../ui/Icone.jsx';
@@ -161,7 +161,7 @@ function Gastos({ c, buscando, achados }) {
 }
 
 function Resumo({ c }) {
-  const { ym } = useUI();
+  const { ym, abrir } = useUI();
   const proj = c.saldo - c.emAberto;
   const comFaturas = c.emAberto > 0.004;
   const mesAnt = addM(ym, -1);
@@ -200,7 +200,7 @@ function Resumo({ c }) {
         <div className="g3">
           <button type="button" onClick={() => irPara('sec-in')}><b style={{ color: 'var(--entrada)' }}>{R(c.ent)}</b><span>Entrou</span></button>
           <button type="button" onClick={() => irPara('sec-gas')}><b>{R(gAtual)}</b><span>{ym === atual ? 'Gastou até agora' : 'Gastou'}</span></button>
-          {c.inv > 0.004 && <button type="button" onClick={() => irPara('sec-inv')}><b>{R(c.inv)}</b><span>Guardou</span></button>}
+          <button type="button" title={c.inv > 0.004 ? 'Ver o que você guardou' : 'Anotar algo guardado'} onClick={() => (c.inv > 0.004 ? irPara('sec-inv') : abrir(<NovoLancamento tipo="inv" />))}><b>{R(c.inv)}</b><span>Guardou</span></button>
         </div>
         {comparacao}
         {c.prev > 0.004 && (
