@@ -400,6 +400,9 @@ main.pg-str{max-width:1520px;padding-bottom:120px}
 .row.as.th{border-left-color:transparent;min-height:0}
 .row.as .n small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row.as .dia-c{font-weight:600}
+.row.as .n small.subiu{color:var(--saida);font-weight:600}
+.dica-as{margin:0 0 10px;padding:8px 12px;border:2px dashed var(--tracejado);border-radius:12px;font-size:14px}
+.preco-l{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:10px;font-size:14px;padding:3px 0}
 .row.as .ac{gap:2px}.row.as .ac .x{min-width:32px;width:32px;padding:0}
 .row.as .sua small{display:block;font-size:12px;font-weight:500;color:var(--tinta-suave)}
 .row.as .bd{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}

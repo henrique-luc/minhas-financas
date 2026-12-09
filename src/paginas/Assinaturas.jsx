@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { S, commit, useDados } from '../lib/store.js';
 import {
-  aPeople, abatimentos, asCalc, cfgFor, chaveReceber, contrato, devidos, mensagemCobranca, mensagemCobrarTudo, mesesTxt, nextCharge, pc, pnome, respDe,
+  aPeople, abatimentos, asCalc, cfgFor, chaveReceber, contrato, devidos, mensagemCobranca, mensagemCobrarTudo, mesesTxt, mudancasPreco, nextCharge, pc, pnome, respDe,
 } from '../lib/calc.js';
 import { MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
@@ -175,9 +175,16 @@ function descricaoModo(a) {
   return 'só você';
 }
 
+/** Aumento de preço recente (nos últimos 3 meses até o mês aberto) */
+function aumentoRecente(A, ym) {
+  const l = mudancasPreco(A).filter((x) => x.m && x.m <= ym && x.m > addM(ym, -3) && x.para > x.de + 0.004);
+  return l[l.length - 1] || null;
+}
+
 function LinhaAssinatura({ A }) {
   const { ym, abrir, ask } = useUI();
   const a = cfgFor(A, ym);
+  const subiu = aumentoRecente(A, ym);
   const r = asCalc(A, ym);
   const enc = encerradaEm(A, ym);
   const q = enc ? null : quando(A, ym);
@@ -206,7 +213,11 @@ function LinhaAssinatura({ A }) {
         }
       }}
     >
-      <span className="n"><b>{A.n}</b><small>{descricaoModo(a)}</small></span>
+      <span className="n">
+        <b>{A.n}</b>
+        <small>{descricaoModo(a)}</small>
+        {subiu && <small className="subiu">subiu {R(subiu.para - subiu.de)} em {mes3(subiu.m)}</small>}
+      </span>
       <span className="n">
         <b className="dia-c">{a.dia ? 'dia ' + a.dia : '—'}</b>
         {q && <small className={q.urg ? 'urg' : ''}>{q.passou ? 'já caiu no cartão' : q.txt}</small>}
@@ -321,7 +332,7 @@ function DetalheAssinatura({ id }) {
   const ppl = aPeople(a);
   const us = ppl.length;
   const extras = [];
-  if (a.vagas) extras.push(us + ' de ' + a.vagas + ' vagas' + (a.vagas > us ? ' · ' + (a.vagas - us) + (a.vagas - us === 1 ? ' livre' : ' livres') : ''));
+  if (a.vagas) extras.push(us + ' de ' + a.vagas + ' vagas');
   extras.push(contrato(A, ym));
   const enc = encerradaEm(A, ym);
   return (
@@ -347,6 +358,8 @@ function DetalheAssinatura({ id }) {
           </div>
         </div>
         <p className="mu" style={{ margin: '0 0 10px', fontSize: 13 }}>{extras.join(' · ')}</p>
+        <VagasLivres a={a} r={r} us={us} />
+        <HistoricoPreco A={A} />
         {a.modo !== 'sozinho' && (
           <>
             <small className="lb">{a.modo === 'rodizio' ? 'Ordem do rodízio' : 'Participantes'}</small>
@@ -461,5 +474,44 @@ function DetalheMes({ A, a, r, ppl }) {
         </>
       )}
     </>
+  );
+}
+
+/** "Com mais 1 pessoa, sua parte cai para..." quando sobram vagas no plano */
+function VagasLivres({ a, r, us }) {
+  const livres = (a.vagas || 0) - us;
+  if (livres <= 0 || !(a.v > 0)) return null;
+  const n = us + 1;
+  const nova = a.v / n;
+  let txt;
+  if (a.modo === 'rodizio') txt = <>Com mais 1 pessoa no rodízio, você pagaria 1 mês a cada {n} em vez de a cada {Math.max(us, 1)}: em média <b>{R(nova)}</b> por mês.</>;
+  else if (a.modo === 'igual') txt = <>Com mais 1 pessoa, sua parte cai de {R(r.sua)} para <b>{R(nova)}</b> por mês ({R((r.sua - nova) * 12)} a menos no ano).</>;
+  else txt = <>Você paga sozinho um plano com {a.vagas} vagas. Dividindo com mais 1 pessoa, sua parte cairia para <b>{R(a.v / 2)}</b> por mês.</>;
+  return (
+    <p className="dica-as">
+      <b>{livres === 1 ? '1 vaga livre' : livres + ' vagas livres'}.</b> {txt}
+    </p>
+  );
+}
+
+/** Preços anteriores da assinatura, da mudança mais nova para a mais antiga */
+function HistoricoPreco({ A }) {
+  const l = mudancasPreco(A).filter((x) => x.m).reverse();
+  if (!l.length) return null;
+  return (
+    <div style={{ margin: '0 0 10px' }}>
+      <small className="lb">Mudanças de preço</small>
+      {l.map((x) => {
+        const d = x.para - x.de;
+        const pct = x.de > 0 ? Math.round((d / x.de) * 100) : 0;
+        return (
+          <div key={x.m} className="preco-l">
+            <span>{lbl(x.m)}</span>
+            <span>{R(x.de)} → <b>{R(x.para)}</b></span>
+            <span className={d > 0 ? 'urg' : 'mu'}>{d > 0 ? '+' : '−'}{R(Math.abs(d))} ({Math.abs(pct)}%)</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }

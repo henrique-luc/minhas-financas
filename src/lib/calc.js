@@ -447,3 +447,31 @@ export function jornada(m) {
   else if (seguidos >= JORNADA_MESES) fase = 3;
   return { fase, proj, divida, seguidos, guardado: c.inv, meta, ent: c.ent };
 }
+
+/**
+ * Preços da assinatura ao longo do tempo, a partir de a.prev:
+ * [{ de: 'AAAA-MM' | null, ate: 'AAAA-MM' | null, v }] (períodos com o mesmo valor juntos).
+ */
+export function historicoPreco(a) {
+  const ps = (a.prev || []).slice().sort((x, y) => (x.ate < y.ate ? -1 : 1));
+  const per = [];
+  let ini = a.ini || a.desde || null;
+  ps.forEach((p) => {
+    per.push({ de: ini, ate: p.ate, v: p.cfg && p.cfg.v != null ? p.cfg.v : a.v });
+    ini = addM(p.ate, 1);
+  });
+  per.push({ de: ini, ate: null, v: a.v });
+  const out = [];
+  per.forEach((x) => {
+    const l = out[out.length - 1];
+    if (l && Math.abs(l.v - x.v) < 0.005) l.ate = x.ate;
+    else out.push({ ...x });
+  });
+  return out;
+}
+
+/** Mudanças de preço: [{ m: mês em que mudou, de, para }] (da mais antiga para a mais nova) */
+export function mudancasPreco(a) {
+  const h = historicoPreco(a);
+  return h.slice(1).map((x, i) => ({ m: x.de, de: h[i].v, para: x.v }));
+}
