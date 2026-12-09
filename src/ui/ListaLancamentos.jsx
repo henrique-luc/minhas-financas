@@ -10,7 +10,7 @@ import { ofs, ovs, pc } from '../lib/calc.js';
 import { R, br } from '../lib/util.js';
 import { useUI } from './contexto.jsx';
 import { Chip, Vazio } from './comuns.jsx';
-import { EditarLancamento, DividirGasto, SomarValor } from '../dialogos/Lancamentos.jsx';
+import { EditarLancamento, SomarValor } from '../dialogos/Lancamentos.jsx';
 import Icone from './Icone.jsx';
 
 export function ordenar(arr, sort) {
@@ -72,7 +72,7 @@ export function ListaLancamentos({ arr, pb, vazio = '' }) {
   );
 }
 
-export function Linha({ t, s }) {
+export function Linha({ t, s, etiqueta = '' }) {
   const { setTab, abrir } = useUI();
   const cor = t.pay ? pc(t.pay) : '';
   const outros = ofs(t);
@@ -83,7 +83,7 @@ export function Linha({ t, s }) {
   return (
     <div className={'row ' + (s === 1 ? 't2' : s === 2 ? 't3' : 't')} style={cor ? { '--c': cor } : undefined}>
       <span className="n">
-        <b>{t.d}</b>
+        <b>{t.d}{etiqueta && <span className="tag">{etiqueta}</span>}</b>
         {outros.length > 0 && (
           <small>com {outros.map((q) => q.w + ' ' + R(q.v)).join(', ')} (sua parte {R(t.v - ovs(t))})</small>
         )}
@@ -115,10 +115,8 @@ export function Linha({ t, s }) {
               ) : (
                 <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
               )
-            ) : (
-              <button className="x" aria-label="Dividir" title="Dividir com alguém" onClick={() => abrir(<DividirGasto id={t.id} />)}>÷</button>
-            )}
-            <button className="x" aria-label="Excluir" title="Excluir" onClick={excluir}><Icone n="excluir" /></button>
+            ) : null}
+            <button className="x del" aria-label="Excluir" title="Excluir" onClick={excluir}><Icone n="excluir" /></button>
           </>
         )}
       </span>

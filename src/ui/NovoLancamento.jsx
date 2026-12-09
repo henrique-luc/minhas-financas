@@ -1,13 +1,40 @@
-// Formulário "Novo lançamento" da página Mês.
+// "Novo lançamento" da página Mês: um botão flutuante (sempre visível, mesmo
+// rolando a página) que abre um diálogo com o formulário.
+//
+// O diálogo do app é um só: ao abrir "Dividir com pessoas", o formulário some.
+// Por isso o que foi digitado fica guardado em `rascunho` e volta quando o
+// formulário reabre. O rascunho só vale para o mês em que foi começado.
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import { R, addM, ev, hoje, lbl, resolverConta, sum, uid } from '../lib/util.js';
-import { useUI } from './contexto.jsx';
+import { Dialogo, useUI } from './contexto.jsx';
+import Icone from './Icone.jsx';
 import { SelectCategoria } from './comuns.jsx';
 import { DividirComPessoas } from '../dialogos/Lancamentos.jsx';
 import { definirRepeticao } from '../lib/entradasFixas.js';
+
+let rascunho = null; // { ym, f }
+
+const TIPOS = [
+  ['var', 'Dia a dia'],
+  ['fixo', 'Fixo'],
+  ['in', 'Entrada'],
+  ['inv', 'Guardar'],
+  ['divpag', 'Dívida'],
+];
+
+/** Botão flutuante que abre o diálogo */
+export function BotaoNovoLancamento() {
+  const { abrir } = useUI();
+  return (
+    <button type="button" className="btn pri fab" onClick={() => abrir(<NovoLancamento />)}>
+      <Icone n="mais" tam={22} />
+      Novo lançamento
+    </button>
+  );
+}
 
 function formInicial(ym) {
   const pays = formasPagamento();
@@ -26,10 +53,21 @@ function formInicial(ym) {
 }
 
 export function NovoLancamento() {
-  const { ym, setTab, toast, abrir } = useUI();
-  const [f, setF] = useState(() => formInicial(ym));
-  const [maisOpcoes, setMaisOpcoes] = useState(false);
+  const { ym, setTab, toast, abrir, fechar } = useUI();
+  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym ? rascunho.f : formInicial(ym)));
+  const [maisOpcoes, setMaisOpcoes] = useState(() => !!(f.parcelas || f.divisao.length));
+  const setF = (atualizar) =>
+    setFBruto((x) => {
+      const n = typeof atualizar === 'function' ? atualizar(x) : atualizar;
+      rascunho = { ym, f: n };
+      return n;
+    });
   const mudar = (campo, valor) => setF((x) => ({ ...x, [campo]: valor }));
+  const concluir = (msg) => {
+    rascunho = null;
+    fechar();
+    toast(msg);
+  };
 
   // Entrada, investimento e dívida não têm categoria, pagamento, parcelas nem divisão.
   const semDetalhes = f.k === 'in' || f.k === 'inv' || f.k === 'divpag';
@@ -52,7 +90,10 @@ export function NovoLancamento() {
       toast('Informe o valor do gasto antes de dividir.');
       return;
     }
-    abrir(<DividirComPessoas titulo="Dividir gasto" total={v} lista={f.divisao} aoSalvar={(l) => mudar('divisao', l)} aoRemover={null} />);
+    abrir(<DividirComPessoas titulo="Dividir gasto" total={v} lista={f.divisao} aoSalvar={(l) => {
+          rascunho = { ym, f: { ...f, divisao: l } };
+          setTimeout(() => abrir(<NovoLancamento />), 0);
+        }} aoRemover={null} />);
   };
 
   const adicionar = () => {
@@ -66,8 +107,7 @@ export function NovoLancamento() {
       }
       S.tx.push({ id: uid(), k: 'divpag', date: dt, m: ym, d: 'Pagamento de dívida', c: '', pay: '', par: '', v, paid: false });
       commit();
-      setF(formInicial(ym));
-      toast('Anotado!');
+      concluir('Anotado!');
       return;
     }
     if (!f.d.trim() || !(v > 0)) {
@@ -90,8 +130,7 @@ export function NovoLancamento() {
       if (f.fixa) definirRepeticao(t, true);
       S.tx.push(t);
       commit();
-      setF(formInicial(ym));
-      toast(f.fixa ? 'Anotado! ' + t.d + ' vai aparecer como prevista nos próximos meses.' : 'Anotado!');
+      concluir(f.fixa ? 'Anotado! ' + t.d + ' vai aparecer como prevista nos próximos meses.' : 'Anotado!');
       return;
     }
     for (let i = 0; i < n; i++) {
@@ -105,60 +144,93 @@ export function NovoLancamento() {
       });
     }
     commit();
-    setF(formInicial(ym));
-    toast(n === 1 ? 'Anotado!' : 'Anotado! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(ym) + ' até ' + lbl(addM(ym, n - 1)) + '.');
+    concluir(n === 1 ? 'Anotado!' : 'Anotado! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(ym) + ' até ' + lbl(addM(ym, n - 1)) + '.');
   };
 
   const pays = formasPagamento();
+  const enviar = (e) => {
+    e.preventDefault();
+    adicionar();
+  };
 
   return (
-    <div className="sec">
-      <div className="top" style={{ marginBottom: 10 }}>
-        <h2 style={{ margin: 0 }}>Novo lançamento <span className="mu">anote um gasto ou uma entrada</span></h2>
-        <button className="btn sm" onClick={() => setTab('cfg')}>Gerenciar cartões e categorias</button>
-      </div>
-      <div className="form">
-        <select aria-label="Tipo" value={f.k} onChange={(e) => mudarTipo(e.target.value)}>
-          <option value="var">Gasto do dia a dia</option>
-          <option value="fixo">Gasto fixo</option>
-          <option value="in">Entrada</option>
-          <option value="inv">Guardar / investir</option>
-          <option value="divpag">Dívida</option>
-        </select>
-        <input type="date" aria-label="Data" value={f.dt} onChange={(e) => mudar('dt', e.target.value)} />
-        <input
-          inputMode="text"
-          aria-label="Valor"
-          placeholder="Valor (aceita 16+16)"
-          value={f.v}
-          onChange={(e) => mudar('v', e.target.value)}
-          onBlur={(e) => mudar('v', resolverConta(e.target.value))}
-        />
-        <input className="w3" aria-label="Descrição" placeholder="Descrição" value={f.d} disabled={f.k === 'divpag'} onChange={(e) => mudar('d', e.target.value)} />
-        <SelectCategoria className="w3" aria-label="Categoria / local" vazio="Categoria / local" value={f.c} onChange={(v) => mudar('c', v)} disabled={semDetalhes} />
-        <select className="w3" aria-label="Pagamento" value={f.pay} disabled={semDetalhes} onChange={(e) => mudar('pay', e.target.value)}>
-          {pays.map((x) => <option key={x}>{x}</option>)}
-        </select>
-        <button className="btn w3" type="button" onClick={() => setMaisOpcoes((m) => !m)}>Mais opções (parcelas e divisão)</button>
-        {maisOpcoes && (
-          <div className="form w6">
-            <input className="w3" inputMode="numeric" aria-label="Parcelas" placeholder="Parcelas (1 = à vista)" value={f.parcelas} disabled={semDetalhes} onChange={(e) => mudar('parcelas', e.target.value)} />
-            <button className="btn w3" type="button" disabled={semDetalhes} onClick={dividir}>Dividir com pessoas…</button>
-            <span className="mu w3" style={{ alignSelf: 'center' }}>
-              {f.divisao.length ? 'com ' + f.divisao.map((q) => q.w + ' ' + R(q.v)).join(', ') : 'Não dividido'}
-            </span>
-            <p className="mu w6" style={{ margin: 0 }}>
-              Parcelado: informe o valor de cada parcela e quantas são; as próximas entram sozinhas nos meses seguintes. Para dividir um gasto com uma ou mais pessoas, use &quot;Dividir com pessoas&quot; (ou o botão ÷ na lista).
-            </p>
-          </div>
+    <Dialogo titulo="Novo lançamento" botoes={[['Anotar', adicionar]]}>
+      <form className="novo" onSubmit={enviar}>
+        <div className="tipos" role="group" aria-label="Tipo">
+          {TIPOS.map(([k, rotulo]) => (
+            <button key={k} type="button" className={'seg' + (f.k === k ? ' on' : '')} aria-pressed={f.k === k} onClick={() => mudarTipo(k)}>{rotulo}</button>
+          ))}
+        </div>
+        {f.k !== 'divpag' && (
+          <label className="fl">
+            Descrição
+            <input autoFocus placeholder={f.k === 'in' ? 'Ex.: salário' : f.k === 'inv' ? 'Ex.: reserva de emergência' : 'O que foi? Ex.: mercado'} value={f.d} onChange={(e) => mudar('d', e.target.value)} />
+          </label>
         )}
+        <div className="dupla">
+          <label className="fl">
+            Valor
+            <input
+              inputMode="text"
+              autoFocus={f.k === 'divpag'}
+              placeholder="R$ 0,00"
+              value={f.v}
+              onChange={(e) => mudar('v', e.target.value)}
+              onBlur={(e) => mudar('v', resolverConta(e.target.value))}
+            />
+            <small className="mu">Aceita conta: 16+16</small>
+          </label>
+          <label className="fl">
+            Data
+            <input type="date" value={f.dt} onChange={(e) => mudar('dt', e.target.value)} />
+          </label>
+          {!semDetalhes && (
+            <>
+              <label className="fl">
+                Categoria
+                <SelectCategoria vazio="Escolha" value={f.c} onChange={(v) => mudar('c', v)} />
+              </label>
+              <label className="fl">
+                Pagamento
+                <select value={f.pay} onChange={(e) => mudar('pay', e.target.value)}>
+                  {pays.map((x) => <option key={x}>{x}</option>)}
+                </select>
+              </label>
+            </>
+          )}
+        </div>
         {f.k === 'in' && (
-          <label className="w6" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Entrada fixa (repete todo mês, aparece como prevista até você confirmar)
           </label>
         )}
-        <button className="btn pri w6" onClick={adicionar}>Adicionar</button>
-      </div>
-    </div>
+        {!semDetalhes && (
+          <div className="mais">
+            <button type="button" className="lnk-forte" aria-expanded={maisOpcoes} onClick={() => setMaisOpcoes((m) => !m)}>
+              <Icone n="abaixo" tam={16} className={'ico' + (maisOpcoes ? ' gira-180' : '')} />
+              Parcelar ou dividir com alguém
+            </button>
+            {maisOpcoes && (
+              <div className="dupla" style={{ marginTop: 10 }}>
+                <label className="fl">
+                  Parcelas
+                  <input inputMode="numeric" placeholder="1 = à vista" value={f.parcelas} onChange={(e) => mudar('parcelas', e.target.value)} />
+                  <small className="mu">Valor de cada parcela; as próximas entram nos meses seguintes.</small>
+                </label>
+                <div className="fl">
+                  Divisão
+                  <button type="button" className="btn" onClick={dividir}>Dividir com pessoas…</button>
+                  <small className="mu">{f.divisao.length ? 'com ' + f.divisao.map((q) => q.w + ' ' + R(q.v)).join(', ') : 'Não dividido'}</small>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        <p className="mu" style={{ margin: '4px 0 0' }}>
+          Faltando um cartão ou categoria? <button type="button" className="lnk" onClick={() => { fechar(); setTab('cfg'); }}>Gerenciar em Ajustes</button>
+        </p>
+      </form>
+    </Dialogo>
   );
 }

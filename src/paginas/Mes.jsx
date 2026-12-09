@@ -1,17 +1,20 @@
-// Página "Mês": saldo, faturas, novo lançamento e as listas do mês.
+// Página "Mês": jornada, saldo, as listas do mês (entradas, gastos, guardado)
+// e, ao lado, faturas, divididos e categorias. Novo lançamento é um botão flutuante.
 
+import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { calc, ovs } from '../lib/calc.js';
+import { calc, ofs, ovs } from '../lib/calc.js';
 import { MN, R, addM, br, lbl, mesAtual, norm, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { Recolhivel, Vazio } from '../ui/comuns.jsx';
 import { ListaLancamentos, CabecalhoLista, Linha, ordenar } from '../ui/ListaLancamentos.jsx';
 import { Divididos } from '../ui/Divididos.jsx';
-import { NovoLancamento } from '../ui/NovoLancamento.jsx';
+import { BotaoNovoLancamento } from '../ui/NovoLancamento.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
 import { entradaFixa } from '../lib/entradasFixas.js';
 import Icone from '../ui/Icone.jsx';
+import { Jornada } from '../ui/Jornada.jsx';
 
 function irPara(id) {
   const e = document.getElementById(id);
@@ -41,71 +44,118 @@ export default function Mes() {
 
   return (
     <>
+      <Jornada ym={ym} />
       <Resumo c={c} />
-      {/* Duas colunas na janela larga: à esquerda o que se lança e as listas;
-          à direita o que se acompanha. Na janela estreita vira uma coluna só,
-          na ordem: vencimentos e faturas, listas, categorias e divididos. */}
+      {/* Duas colunas na janela larga: à esquerda as listas; à direita o que se
+          acompanha (fica parada enquanto a página rola). Na janela estreita vira
+          uma coluna só: faturas, listas, divididos e categorias. */}
       <div className="mes-grade">
-      <div className="col-principal">
-      <NovoLancamento key={ym} />
-      <Busca achados={achados} />
-      {mostrar(doTipo('in').length + cf.recLst.length + cf.prevLst.length) && <Entradas c={cf} doTipo={doTipo} />}
-      {buscando ? (
-        doTipo('inv').length > 0 && <div className="sec" id="sec-inv"><h2>Guardar e investir</h2><ListaLancamentos arr={doTipo('inv')} pb={1} /></div>
-      ) : doTipo('inv').length ? (
-        <div className="sec" id="sec-inv"><h2>Guardar e investir</h2><ListaLancamentos arr={doTipo('inv')} pb={1} /></div>
-      ) : (
-        <div className="sec" id="sec-inv" style={{ padding: '8px 14px' }}><span className="mu">Guardar e investir: nada neste mês</span></div>
-      )}
-      {mostrar(cf.dpx.length + cf.dvPag.length) && <PagamentosDividas c={cf} />}
-      {mostrar(doTipo('fixo').length) && <Recolhivel chave="fixo" aberta={buscando} titulo={<>Gastos fixos <span className="mu">{R(sum(doTipo('fixo')))}</span></>}>
-        <p className="mu hd">Contas que se repetem todo mês, como aluguel, luz, seguro e plano de saúde.</p>
-        <ListaLancamentos arr={doTipo('fixo')} pb={2} vazio="Nenhum gasto fixo neste mês ainda. Aluguel, luz e plano de saúde entram aqui quando lançados como Gasto fixo." />
-      </Recolhivel>}
-      {mostrar(doTipo('var').length) && <Recolhivel chave="var" aberta={buscando} titulo={<>Gastos do dia a dia <span className="mu">{R(sum(doTipo('var')))}</span></>}>
-        <p className="mu hd">Gastos variáveis do mês, como mercado, combustível e restaurantes. Lance aqui sempre que gastar.</p>
-        <ListaLancamentos arr={doTipo('var')} pb={2} vazio="Por enquanto, está tranquilo por aqui. Lance um gasto em Novo lançamento para começar." />
-      </Recolhivel>}
-      {mostrar(temParcelas ? 1 : 0) && <Parcelados c={cf} aberta={buscando} />}
-      </div>
-      <div className="col-lado">
-        <div className="lado-topo">
-          <Vencimentos c={c} />
-          <Faturas c={c} />
+        <div className="col-principal">
+          {mostrar(doTipo('in').length + cf.recLst.length + cf.prevLst.length) && <Entradas c={cf} total={c.ent} doTipo={doTipo} />}
+          <Gastos c={cf} buscando={buscando} achados={achados} />
+          {doTipo('inv').length > 0 && (
+            <div className="sec" id="sec-inv">
+              <div className="sec-top"><h2>Guardar e investir</h2><span className="tot">{R(sum(doTipo('inv')))}</span></div>
+              <ListaLancamentos arr={doTipo('inv')} pb={1} />
+            </div>
+          )}
+          {cf.dpx.length + cf.dvPag.length > 0 && <PagamentosDividas c={cf} />}
         </div>
-        {!buscando && (
-          <div className="lado-fim">
-            <PorCategoria c={c} />
-            <Divididos c={c} />
+        <div className="col-lado">
+          <div className="lado-topo">
+            <Faturas c={c} />
           </div>
-        )}
+          {!buscando && (
+            <div className="lado-fim">
+              <Divididos c={c} />
+              <PorCategoria c={c} />
+            </div>
+          )}
+        </div>
       </div>
-      </div>
+      <BotaoNovoLancamento />
     </>
   );
 }
 
-function Busca({ achados }) {
-  const { busca, setBusca } = useUI();
+const FILTROS = [
+  ['todos', 'Todos'],
+  ['fixo', 'Fixos'],
+  ['var', 'Dia a dia'],
+  ['parc', 'Parcelados'],
+];
+const EXPLICA = {
+  fixo: 'Contas que se repetem todo mês, como aluguel, luz, seguro e plano de saúde.',
+  var: 'Gastos variáveis do mês, como mercado, combustível e restaurantes.',
+  parc: 'Compras em parcelas. A parcela do mês aparece aqui e as próximas entram nos meses seguintes.',
+};
+const VAZIO = {
+  todos: 'Por enquanto, está tranquilo por aqui. Use + Novo lançamento para anotar um gasto.',
+  fixo: 'Nenhum gasto fixo neste mês ainda. Aluguel, luz e plano de saúde entram aqui quando lançados como Fixo.',
+  var: 'Nenhum gasto do dia a dia neste mês ainda.',
+  parc: 'Nenhuma parcela neste mês. Para parcelar, abra "Parcelar ou dividir com alguém" no Novo lançamento.',
+};
+
+/** Todos os gastos do mês num cartão só, com filtros e a busca */
+function Gastos({ c, buscando, achados }) {
+  const { busca, setBusca, sort } = useUI();
+  const [escolhido, setFiltro] = useState('todos');
+  const gastos = c.t.filter((x) => x.k === 'fixo' || x.k === 'var');
+  const grupos = {
+    todos: gastos,
+    fixo: gastos.filter((x) => x.k === 'fixo' && !x.par),
+    var: gastos.filter((x) => x.k === 'var' && !x.par),
+    parc: gastos.filter((x) => x.par),
+  };
+  const filtro = grupos[escolhido].length || escolhido === 'todos' || escolhido !== 'parc' ? escolhido : 'todos';
+  const lista = grupos[filtro];
+  let falta = 0;
+  grupos.parc.forEach((x) => {
+    const q = x.par.split('/');
+    falta += (q[1] - q[0]) * x.v;
+  });
+  const etiqueta = (t) => (filtro !== 'todos' ? '' : t.par ? 'parcela ' + t.par : t.k === 'fixo' ? 'fixo' : '');
+
   return (
-    <div className="sec" style={{ padding: '10px 14px' }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+    <div className="sec" id="sec-gas">
+      <div className="sec-top">
+        <h2>Gastos <span className="tot-mu">{R(sum(gastos))}</span></h2>
         <input
           type="search"
-          aria-label="Buscar lançamento no mês"
-          placeholder="Buscar no mês (descrição, categoria ou cartão)"
+          className="busca"
+          aria-label="Buscar no mês"
+          placeholder="Buscar no mês"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && setBusca('')}
-          style={{ flex: 1 }}
         />
-        {busca && <button className="btn sm" onClick={() => setBusca('')}>Limpar</button>}
       </div>
-      {norm(busca) && (
-        <p className="mu" style={{ margin: '6px 0 0' }}>
-          {achados ? (achados === 1 ? '1 item encontrado' : achados + ' itens encontrados') + '. "Gastos por categoria" e "Divididos" ficam escondidos durante a busca.' : 'Nada encontrado neste mês. Confira a escrita ou tente outra palavra.'}
+      {buscando && (
+        <p className="mu" style={{ margin: '0 0 8px' }}>
+          {achados ? (achados === 1 ? '1 item encontrado' : achados + ' itens encontrados') + ' no mês. Divididos e categorias ficam escondidos durante a busca.' : 'Nada encontrado neste mês. Confira a escrita ou tente outra palavra.'}{' '}
+          <button type="button" className="lnk" onClick={() => setBusca('')}>Limpar busca</button>
         </p>
       )}
+      <div className="filtros" role="group" aria-label="Mostrar">
+        {FILTROS.map(([k, rotulo]) => {
+          const vazio = k === 'parc' && !grupos.parc.length;
+          return (
+            <button key={k} type="button" className={'filtro' + (filtro === k ? ' on' : '')} aria-pressed={filtro === k} disabled={vazio} onClick={() => setFiltro(k)}>
+              {rotulo}<small>{vazio ? 'nenhum' : R(sum(grupos[k]))}</small>
+            </button>
+          );
+        })}
+      </div>
+      {EXPLICA[filtro] && <p className="mu hd">{EXPLICA[filtro]}</p>}
+      {lista.length ? (
+        <>
+          <CabecalhoLista pb={filtro === 'parc' ? 0 : 2} />
+          {ordenar(lista, sort).map((t) => <Linha key={t.id} t={t} s={filtro === 'parc' ? 0 : 2} etiqueta={etiqueta(t)} />)}
+        </>
+      ) : (
+        <Vazio>{VAZIO[filtro]}</Vazio>
+      )}
+      {filtro === 'parc' && falta > 0.004 && <p className="mu" style={{ margin: '8px 0 0' }}>Ainda faltam {R(falta)} em parcelas depois deste mês.</p>}
+      <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Para dividir um gasto com alguém, abra o lápis (Editar).</p>
     </div>
   );
 }
@@ -113,159 +163,125 @@ function Busca({ achados }) {
 function Resumo({ c }) {
   const { ym } = useUI();
   const proj = c.saldo - c.emAberto;
+  const comFaturas = c.emAberto > 0.004;
   const mesAnt = addM(ym, -1);
   const gAtual = gastosDoMes(c);
   const gAnt = gastosDoMes(calc(mesAnt));
   const atual = mesAtual();
 
+  // Comparação curta com o mês anterior (a porcentagem só depois que o mês fecha).
   let comparacao = null;
   if (gAnt > 0.004) {
     const nomeAnt = MN[+mesAnt.split('-')[1] - 1].toLowerCase();
     if (ym < atual) {
       const pct = ((gAtual - gAnt) / gAnt) * 100;
       comparacao = (
-        <p style={{ margin: '10px 0 0' }}>
-          Gastos do mês: <b>{R(gAtual)}</b>, <b>{Math.abs(pct) < 0.5 ? 'igual' : Math.round(Math.abs(pct)) + '% ' + (pct > 0 ? 'a mais' : 'a menos')}</b> que em {nomeAnt} ({R(gAnt)}).
+        <p>
+          Gastos {Math.abs(pct) < 0.5 ? <b>iguais</b> : <><b>{Math.round(Math.abs(pct))}% {pct > 0 ? 'a mais' : 'a menos'}</b></>} que em {nomeAnt} ({R(gAnt)}).
         </p>
       );
     } else {
-      comparacao = (
-        <p style={{ margin: '10px 0 0' }}>
-          Gastos {ym === atual ? 'do mês até agora' : 'já lançados'}: <b>{R(gAtual)}</b>. Em {nomeAnt}: <b>{R(gAnt)}</b>
-          {mesAnt < atual ? ' (mês fechado)' : ''}. A comparação em porcentagem só aparece depois que o mês fecha.
-        </p>
-      );
+      comparacao = <p>Em {nomeAnt} você gastou <b>{R(gAnt)}</b>{mesAnt < atual ? ' no mês todo' : ''}.</p>;
     }
   }
 
   return (
-    <div className="hero">
-      {c.emAberto > 0.004 ? (
-        <div className="sd">
-          <div><small>Saldo hoje</small><div className="b2">{R(c.saldo)}</div></div>
-          <div className="sd2" style={{ cursor: 'pointer' }} onClick={() => irPara('sec-fat')}>
-            <small>Saldo se pagar as faturas em aberto ({R(c.emAberto)})</small>
-            <div className="big" style={{ color: proj < 0 ? 'var(--rd)' : 'var(--tx)' }}>{R(proj)}</div>
-          </div>
-        </div>
-      ) : (
-        <>
-          <small>Saldo atual de {MN[+ym.split('-')[1] - 1].toLowerCase()}</small>
-          <div className="big">{R(c.saldo)}</div>
-        </>
-      )}
-      <div className="g4">
-        <div style={{ cursor: 'pointer' }} onClick={() => irPara('sec-in')}><b>{R(c.ent)}</b><span>Entradas</span></div>
-        <div style={{ cursor: 'pointer' }} onClick={() => irPara('sec-fat')}><b>{R(c.out)}</b><span>Saídas pagas</span></div>
-        <div style={{ cursor: 'pointer' }} onClick={() => irPara('sec-inv')}><b>{R(c.inv)}</b><span>Investido</span></div>
-        <div style={{ cursor: 'pointer' }} onClick={() => irPara('sec-rec')}><b>{R(c.rec)}</b><span>Recebidos</span></div>
+    <section className="hero heroi" aria-label="Resumo do mês">
+      <div>
+        <small>{comFaturas ? 'Sobra do mês, depois de pagar as faturas' : 'Saldo do mês'}</small>
+        <div className="big" style={proj < 0 ? { color: 'var(--rd)' } : undefined}>{R(proj)}</div>
+        {comFaturas && (
+          <p className="apoio">
+            Hoje na conta: <b>{R(c.saldo)}</b> · faturas em aberto: <button type="button" className="lnk" onClick={() => irPara('sec-fat')}>{R(c.emAberto)}</button>
+          </p>
+        )}
       </div>
-      {c.prev > 0.004 && (
-        <p style={{ margin: '10px 0 0', cursor: 'pointer' }} onClick={() => irPara('sec-in')}>
-          Entradas previstas ainda não confirmadas: <b>{R(c.prev)}</b> ({c.prevLst.map((p) => p.d).join(', ')}). Contando com elas, o mês fecha com <b>{R(proj + c.prev)}</b>
-          {c.emAberto > 0.004 ? ' depois de pagar as faturas' : ''}.
-        </p>
-      )}
-      {proj < 0 && c.emAberto > 0.004 && (
-        <p style={{ margin: '10px 0 0' }}><b>Atenção:</b> contando as faturas em aberto, o saldo fica negativo{c.prev > 0.004 ? ' até as entradas previstas chegarem' : ''}.</p>
-      )}
-      {comparacao}
-    </div>
-  );
-}
-
-function Vencimentos({ c }) {
-  const { ym } = useUI();
-  if (mesAtual() !== ym) return null;
-  const t0 = new Date();
-  t0.setHours(0, 0, 0, 0);
-  const venc = [];
-  S.cards.forEach((cd) => {
-    if (!cd.vc || S.cp[ym + '|' + cd.n] || !(c.ct[cd.n] > 0)) return;
-    const py = ym.split('-').map(Number);
-    const dd = Math.min(cd.vc, new Date(py[0], py[1], 0).getDate());
-    const due = new Date(py[0], py[1] - 1, dd);
-    const dias = Math.round((due - t0) / 864e5);
-    if (dias <= 7) venc.push({ n: cd.n, cor: cd.c, v: c.ct[cd.n], dias, dia: dd });
-  });
-  if (!venc.length) return null;
-  venc.sort((a, b) => a.dias - b.dias);
-  return (
-    <div className="sec" id="sec-venc">
-      <h2>Próximos vencimentos</h2>
-      {venc.map((x) => (
-        <div key={x.n} className="row c" style={{ '--c': x.cor }}>
-          <div className="d">
-            <b>{x.n}</b>
-            <div className="m">
-              <span>
-                {x.dias < 0 ? 'venceu há ' + -x.dias + (x.dias === -1 ? ' dia' : ' dias') : x.dias === 0 ? 'vence hoje' : 'vence em ' + x.dias + (x.dias === 1 ? ' dia' : ' dias')} (dia {x.dia})
-              </span>
-            </div>
-          </div>
-          <span className="v" style={{ color: x.dias <= 3 ? 'var(--rd)' : 'var(--tx)' }}>{R(x.v)}</span>
+      <div className="h-lado">
+        <div className="g3">
+          <button type="button" onClick={() => irPara('sec-in')}><b style={{ color: 'var(--entrada)' }}>{R(c.ent)}</b><span>Entrou</span></button>
+          <button type="button" onClick={() => irPara('sec-gas')}><b>{R(gAtual)}</b><span>{ym === atual ? 'Gastou até agora' : 'Gastou'}</span></button>
+          {c.inv > 0.004 && <button type="button" onClick={() => irPara('sec-inv')}><b>{R(c.inv)}</b><span>Guardou</span></button>}
         </div>
-      ))}
-    </div>
+        {comparacao}
+        {c.prev > 0.004 && (
+          <p>
+            Previstas ainda não confirmadas: <b>{R(c.prev)}</b> ({c.prevLst.map((p) => p.d).join(', ')}). Com elas, o mês fecha com <b>{R(proj + c.prev)}</b>.
+          </p>
+        )}
+        {proj < 0 && comFaturas && (
+          <p><b>Atenção:</b> contando as faturas em aberto, o saldo fica negativo{c.prev > 0.004 ? ' até as entradas previstas chegarem' : ''}.</p>
+        )}
+      </div>
+    </section>
   );
 }
 
+/** Faturas dos cartões: uma linha por cartão, com vencimento e a sua parte quando há divisão */
 function Faturas({ c }) {
   const { ym, setTab } = useUI();
-  const dosOutros = (n) => sum(c.sp.filter((s) => s.pay === n).map((s) => ({ v: ovs(s) })));
-  let total = 0;
-  let pagas = 0;
-  let outros = 0;
-  S.cards.forEach((x) => {
-    const v = c.ct[x.n] || 0;
-    total += v;
-    if (S.cp[ym + '|' + x.n]) pagas += v;
-    outros += dosOutros(x.n);
-  });
+  if (!S.cards.length) return null;
+  const atual = mesAtual() === ym;
+  const t0 = new Date();
+  t0.setHours(0, 0, 0, 0);
+  const [ano, mes] = ym.split('-').map(Number);
+  let falta = 0;
   const definir = <button type="button" className="lnk" onClick={() => setTab('cfg')}>definir</button>;
+
+  const linhas = S.cards.map((cd) => {
+    const n = cd.n;
+    const v = c.ct[n] || 0;
+    const paga = !!S.cp[ym + '|' + n];
+    if (!paga) falta += v;
+    const doCartao = c.sp.filter((x) => x.pay === n);
+    const outros = sum(doCartao.map((x) => ({ v: ovs(x) })));
+    const nomes = [...new Set(doCartao.flatMap((x) => ofs(x).map((q) => q.w)))];
+    let venc;
+    let urgente = false;
+    if (paga) venc = 'paga';
+    else if (!cd.vc) venc = <>sem vencimento · {definir}</>;
+    else {
+      const dia = Math.min(cd.vc, new Date(ano, mes, 0).getDate());
+      if (atual) {
+        const dias = Math.round((new Date(ano, mes - 1, dia) - t0) / 864e5);
+        urgente = dias <= 3 && v > 0.004;
+        venc = dias < 0 ? 'venceu há ' + -dias + (dias === -1 ? ' dia' : ' dias') + ' (dia ' + dia + ')' : dias === 0 ? 'vence hoje' : 'vence em ' + dias + (dias === 1 ? ' dia' : ' dias') + ' (dia ' + dia + ')';
+      } else venc = 'vence dia ' + dia;
+    }
+    return (
+      <div key={n} className={'fatura' + (paga ? ' paga' : '')} style={{ '--c': cd.c }}>
+        <input
+          className="chk"
+          type="checkbox"
+          aria-label={'Fatura do ' + n + ' paga'}
+          checked={paga}
+          onChange={() => {
+            S.cp[ym + '|' + n] = !S.cp[ym + '|' + n];
+            commit();
+          }}
+        />
+        <div className="fat-d">
+          <div className="fat-l1"><b>{n}</b><span className="v">{R(v)}</span></div>
+          <span className={'fat-sub' + (urgente ? ' urg' : '')}>{venc}</span>
+          {outros > 0.004 && (
+            <span className="fat-sub">Sua parte: <b>{R(v - outros)}</b>. {R(outros)} é de {nomes.join(', ')}.</span>
+          )}
+        </div>
+      </div>
+    );
+  });
 
   return (
     <div className="sec" id="sec-fat">
-      <h2>Faturas dos cartões</h2>
-      {S.cards.map((cd) => {
-        const n = cd.n;
-        const o = dosOutros(n);
-        const paga = !!S.cp[ym + '|' + n];
-        return (
-          <div key={n} className="row fat" style={{ '--c': cd.c }}>
-            <input
-              className="chk"
-              type="checkbox"
-              aria-label="Fatura paga"
-              checked={paga}
-              onChange={() => {
-                S.cp[ym + '|' + n] = !S.cp[ym + '|' + n];
-                commit();
-              }}
-            />
-            <div className="d"><b>{n}</b><span className="fs">{paga ? 'paga' : 'em aberto'}</span></div>
-            <div className="mt">
-              <span className="fc">{cd.cl ? 'fecha dia ' + cd.cl : <>fecha: {definir}</>}</span>
-              <span className="fc">{cd.vc ? 'vence dia ' + cd.vc : <>vence: {definir}</>}</span>
-              <span className="fc">{o > 0 ? 'sua parte ' + R(c.ct[n] - o) : ''}</span>
-            </div>
-            <span className="v">{R(c.ct[n])}</span>
-          </div>
-        );
-      })}
-      <div className="row" style={{ borderTop: '3px solid var(--tx)' }}>
-        <div className="d"><b>Total das faturas</b><div className="m"><span>pagas {R(pagas)}</span><span>em aberto {R(total - pagas)}</span></div></div>
-        <span className="v">{R(total)}</span>
-      </div>
-      <div className="row">
-        <div className="d"><b>Só a sua parte (sem o que é de outras pessoas)</b><div className="m"><span>o resto, {R(outros)}, é de quem dividiu com você</span></div></div>
-        <span className="v">{R(total - outros)}</span>
+      <div className="sec-top"><h2>Faturas</h2><span className="mu">marque quando pagar</span></div>
+      {linhas}
+      <div className="fat-tot">
+        {falta > 0.004 ? <><b>Falta pagar</b><span className="v">{R(falta)}</span></> : <><b>Tudo pago</b><span className="mu">nenhuma fatura em aberto</span></>}
       </div>
     </div>
   );
 }
 
-function Entradas({ c, doTipo }) {
+function Entradas({ c, total, doTipo }) {
   const { sort } = useUI();
   // Entradas lançadas e valores recebidos de outras pessoas, todos na mesma lista (e na mesma ordenação).
   const itens = doTipo('in')
@@ -274,14 +290,14 @@ function Entradas({ c, doTipo }) {
     .concat((c.prevLst || []).map((p) => ({ id: 'prev' + p.id, p, d: p.d, date: p.date, v: p.v })));
   return (
     <div className="sec" id="sec-in">
-      <h2>Entradas</h2>
+      <div className="sec-top"><h2>Entradas</h2><span className="tot" style={{ color: 'var(--entrada)' }}>{R(total)}</span></div>
       {itens.length ? (
         <>
           <CabecalhoLista pb={1} />
           {ordenar(itens, sort).map((x) => (x.t ? <Linha key={x.id} t={x.t} s={1} /> : x.p ? <LinhaPrevista key={x.id} p={x.p} /> : <LinhaRecebido key={x.id} g={x.g} />))}
         </>
       ) : (
-        <Vazio>Nenhuma entrada neste mês ainda. Lance o salário ou outro valor recebido em Novo lançamento.</Vazio>
+        <Vazio>Nenhuma entrada neste mês ainda. Use + Novo lançamento para anotar o salário ou outro valor recebido.</Vazio>
       )}
     </div>
   );
@@ -297,14 +313,17 @@ function LinhaPrevista({ p }) {
   };
   return (
     <div className="row t2 prev">
-      <span className="n"><b>{p.d}</b><small>previsto · todo dia {p.dia} · ainda não confirmado</small></span>
+      <span className="n">
+        <b>{p.d}<span className="tag">prevista</span></b>
+        <small>todo dia {p.dia} · não entra no saldo até chegar</small>
+        <span className="prev-acoes">
+          <button type="button" className="btn sm" onClick={confirmar}><Icone n="ok" tam={16} /> Chegou</button>
+          <button type="button" className="btn sm" onClick={() => abrir(<PularPrevista p={p} />)}><Icone n="pular" tam={16} /> Pular</button>
+        </span>
+      </span>
       <div className="mt"><span className="dt">{br(p.date)}</span></div>
       <span className="v mu">{R(p.v)}</span>
-      <span className="ac">
-        <button className="x ed" aria-label="Confirmar recebimento" title="Confirmar que recebeu" onClick={confirmar}><Icone n="ok" /></button>
-        <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
-        <button className="x ed" aria-label="Pular ou parar de repetir" title="Não recebi / parar de repetir" onClick={() => abrir(<PularPrevista p={p} />)}><Icone n="pular" /></button>
-      </span>
+      <span className="ac" />
     </div>
   );
 }
@@ -371,9 +390,7 @@ function LinhaRecebido({ g }) {
 
 function PagamentosDividas({ c }) {
   const { sort } = useUI();
-  if (!c.dpx.length && !c.dvPag.length) {
-    return <div className="sec" style={{ padding: '8px 14px' }}><span className="mu">Pagamentos de dívidas: nenhum neste mês</span></div>;
-  }
+  if (!c.dpx.length && !c.dvPag.length) return null;
   // Lançamentos do tipo "pagamento de dívida" e pagamentos registrados na página Dívidas, na mesma lista.
   const itens = c.dpx
     .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
@@ -407,22 +424,6 @@ function LinhaPagamentoDivida({ x }) {
         {vazio('×', 'x vz')}
       </span>
     </div>
-  );
-}
-
-function Parcelados({ c, aberta }) {
-  const pa = c.t.filter((x) => x.par && (x.k === 'fixo' || x.k === 'var'));
-  let falta = 0;
-  pa.forEach((x) => {
-    const q = x.par.split('/');
-    falta += (q[1] - q[0]) * x.v;
-  });
-  return (
-    <Recolhivel chave="parc" aberta={aberta} titulo={<>Gastos parcelados <span className="mu">{R(sum(pa))} neste mês</span></>}>
-      <p className="mu hd">Compras divididas em parcelas no cartão. A parcela do mês aparece aqui e as próximas entram nos meses seguintes.</p>
-      <ListaLancamentos arr={pa} pb={0} vazio="Nenhuma parcela neste mês. Para parcelar uma compra, use Mais opções no Novo lançamento." />
-      {pa.length > 0 && <p className="mu" style={{ margin: '8px 0 0' }}>Ainda faltam {R(falta)} em parcelas depois deste mês.</p>}
-    </Recolhivel>
   );
 }
 
@@ -460,6 +461,15 @@ function Variacao({ agora, antes, nomeAnt }) {
   );
 }
 
+// Tipos de gráfico do cartão de categorias. A escolha fica em S.grafCat
+// ('barras' | 'rosca' | 'comparar'; ausente = barras) e vale para todos os meses.
+const GRAFICOS = [
+  ['barras', 'Barras'],
+  ['rosca', 'Rosca'],
+  ['comparar', 'Comparar'],
+];
+const MAX_FATIAS = 5; // a rosca mostra as 5 maiores; o resto vira "Outras"
+
 function PorCategoria({ c }) {
   const { ym } = useUI();
   const { cat, catm } = totaisPorCategoria(c);
@@ -470,6 +480,9 @@ function PorCategoria({ c }) {
   const ck = Object.keys(cat).sort((a, b) => cat[b] - cat[a]);
   const renda = c.ent > 0 ? c.ent : 1;
   const todas = !!(S.cl && S.cl.catall);
+  const tipo = GRAFICOS.some(([k]) => k === S.grafCat) ? S.grafCat : 'barras';
+  const total = gastosDoMes(c);
+
   const linha = (k) => (
     <div key={k} className="row cat">
       <div className="d">
@@ -486,32 +499,145 @@ function PorCategoria({ c }) {
       <span className="v">{R(cat[k])}</span>
     </div>
   );
+  const verTodas = ck.length > 5 && (
+    <button
+      className="btn sm"
+      style={{ marginTop: 8 }}
+      onClick={() => {
+        S.cl = S.cl || {};
+        S.cl.catall = !S.cl.catall;
+        commit();
+      }}
+    >
+      {todas ? 'Ver só as 5 maiores' : 'Ver todas (' + ck.length + ')'}
+    </button>
+  );
+  const visiveis = todas ? ck : ck.slice(0, 5);
+
+  let corpo;
+  if (!ck.length) corpo = <Vazio>Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</Vazio>;
+  else if (tipo === 'rosca') corpo = <Rosca cat={cat} ck={ck} total={total} />;
+  else if (tipo === 'comparar') {
+    const maior = Math.max(...visiveis.map((k) => Math.max(cat[k], (ant && ant[k]) || 0)), 1);
+    corpo = (
+      <>
+        <div className="comp-leg">
+          <span className="leg"><i className="este" />{MN[+ym.split('-')[1] - 1].toLowerCase()}</span>
+          <span className="leg"><i className="ant" />{MN[+mesAnt.split('-')[1] - 1].toLowerCase()}{mesAnt < mesAtual() ? ' (fechado)' : ''}</span>
+        </div>
+        {!ant && <p className="mu" style={{ margin: '0 0 6px' }}>Não há gastos em {MN[+mesAnt.split('-')[1] - 1].toLowerCase()} para comparar.</p>}
+        {visiveis.map((k) => (
+          <div key={k} className="comp" title={k + ': ' + R(cat[k]) + (ant ? ' · antes ' + R(ant[k] || 0) : '')}>
+            <div className="comp-l1"><b>{k}</b><span className="v">{R(cat[k])}</span></div>
+            <div className="comp-barras">
+              <i className="este" style={{ width: (cat[k] / maior) * 100 + '%' }} />
+              <i className="ant" style={{ width: (((ant && ant[k]) || 0) / maior) * 100 + '%' }} />
+            </div>
+            {ant && <small><Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} /></small>}
+          </div>
+        ))}
+        {verTodas}
+      </>
+    );
+  } else
+    corpo = (
+      <>
+        <p className="mu hd">A barra mostra quanto do que entrou no mês foi para cada categoria.</p>
+        {visiveis.map(linha)}
+        {verTodas}
+      </>
+    );
+
   return (
-    <Recolhivel chave="cat" titulo={<>Gastos por categoria / local <span className="mu">{R(gastosDoMes(c))}</span></>}>
-      <p className="mu hd">A barra mostra quanto da sua renda do mês foi parar em cada categoria.</p>
-      {ck.length ? (
-        <>
-          {ck.slice(0, 5).map(linha)}
-          {ck.length > 5 && (
+    <Recolhivel chave="cat" titulo={<>Gastos por categoria / local <span className="mu">{R(total)}</span></>}>
+      {ck.length > 0 && (
+        <div className="segc" role="group" aria-label="Tipo de gráfico">
+          {GRAFICOS.map(([k, rotulo]) => (
+            <button
+              key={k}
+              type="button"
+              className={tipo === k ? 'on' : ''}
+              aria-pressed={tipo === k}
+              onClick={() => {
+                S.grafCat = k;
+                commit();
+              }}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+      {corpo}
+    </Recolhivel>
+  );
+}
+
+/** Rosca: o peso de cada categoria no total gasto. Passar o mouse mostra o valor no meio. */
+function Rosca({ cat, ck, total }) {
+  const [foco, setFoco] = useState(-1);
+  const fatias = ck.slice(0, MAX_FATIAS).map((k) => ({ k, v: cat[k] }));
+  if (ck.length > MAX_FATIAS) {
+    const resto = ck.slice(MAX_FATIAS);
+    fatias.push({ k: 'Outras (' + resto.length + ')', v: sum(resto.map((k) => ({ v: cat[k] }))) });
+  }
+  const r = 70;
+  const C = 2 * Math.PI * r;
+  const fol = fatias.length > 1 ? 3 : 0; // espaço entre as fatias
+  let acc = 0;
+  const pct = (v) => (total > 0 ? Math.round((v / total) * 100) : 0);
+  const f = fatias[foco];
+  return (
+    <div className="rosca">
+      <div className="rosca-g">
+        <svg width="180" height="180" viewBox="0 0 200 200" role="img" aria-label={'Rosca dos gastos: ' + fatias.map((x) => x.k + ' ' + pct(x.v) + '%').join(', ')}>
+          {fatias.map((x, i) => {
+            const len = total > 0 ? (x.v / total) * C : 0;
+            const el = (
+              <circle
+                key={x.k}
+                cx="100"
+                cy="100"
+                r={r}
+                fill="none"
+                stroke={'var(--s' + (i + 1) + ')'}
+                strokeWidth={foco === i ? 34 : 28}
+                strokeDasharray={Math.max(0, len - fol) + ' ' + (C - Math.max(0, len - fol))}
+                strokeDashoffset={-acc}
+                transform="rotate(-90 100 100)"
+                opacity={foco >= 0 && foco !== i ? 0.45 : 1}
+                onMouseEnter={() => setFoco(i)}
+                onMouseLeave={() => setFoco(-1)}
+              />
+            );
+            acc += len;
+            return el;
+          })}
+        </svg>
+        <div className="rosca-meio" aria-live="polite">
+          {f ? (
             <>
-              {todas && <div>{ck.slice(5).map(linha)}</div>}
-              <button
-                className="btn sm"
-                style={{ marginTop: 8 }}
-                onClick={() => {
-                  S.cl = S.cl || {};
-                  S.cl.catall = !S.cl.catall;
-                  commit();
-                }}
-              >
-                {todas ? 'Ver só as 5 maiores' : 'Ver todas (' + ck.length + ')'}
-              </button>
+              <span>{f.k}</span>
+              <b>{R(f.v)}</b>
+              <span>{pct(f.v)}% dos gastos</span>
+            </>
+          ) : (
+            <>
+              <span>gastou</span>
+              <b>{R(total)}</b>
             </>
           )}
-        </>
-      ) : (
-        <Vazio>Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</Vazio>
-      )}
-    </Recolhivel>
+        </div>
+      </div>
+      <ul className="rosca-leg">
+        {fatias.map((x, i) => (
+          <li key={x.k} className={foco === i ? 'on' : ''} onMouseEnter={() => setFoco(i)} onMouseLeave={() => setFoco(-1)}>
+            <i style={{ background: 'var(--s' + (i + 1) + ')' }} />
+            <span className="nm">{x.k}</span>
+            <span className="pc">{pct(x.v)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

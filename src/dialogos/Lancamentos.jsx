@@ -15,7 +15,7 @@ function acharLancamento(id) {
 }
 
 export function EditarLancamento({ id }) {
-  const { fechar, toast } = useUI();
+  const { fechar, toast, abrir } = useUI();
   const t = acharLancamento(id);
   const [d, setD] = useState(t ? t.d : '');
   const [dt, setDt] = useState(t ? t.date : '');
@@ -32,15 +32,16 @@ export function EditarLancamento({ id }) {
   const gasto = t.k === 'fixo' || t.k === 'var';
   const invOuDivida = t.k === 'inv' || t.k === 'divpag';
 
-  const salvar = (aplicar) => {
+  // Passa o que está nos campos para o lançamento. Devolve false se algo estiver errado.
+  const aplicarCampos = () => {
     const valor = ev(v) || 0;
     if (!d.trim() || !(valor > 0)) {
       toast('Preencha a descrição e um valor maior que zero.');
-      return;
+      return false;
     }
     if (ovs(t) > valor + 0.004) {
-      toast('A soma das partes das outras pessoas passa do novo valor. Ajuste primeiro em ÷.');
-      return;
+      toast('A soma das partes das outras pessoas passa do novo valor. Ajuste primeiro a divisão.');
+      return false;
     }
     t.d = d.trim();
     t.date = dt || t.date;
@@ -52,6 +53,11 @@ export function EditarLancamento({ id }) {
       t.pay = pay;
     }
     if (t.k === 'in' && (repetir || t.ef)) definirRepeticao(t, repetir);
+    return true;
+  };
+
+  const salvar = (aplicar) => {
+    if (!aplicarCampos()) return;
     aplicar = aplicar === true && prox.length > 0;
     if (aplicar) copiarParaProximas(t, prox, { dados: true, divisao: true });
     commit();
@@ -109,6 +115,24 @@ export function EditarLancamento({ id }) {
               {pays.map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
+          <div className="fl">
+            Divisão
+            <button
+              type="button"
+              className="btn"
+              style={{ display: 'flex', width: '100%', marginTop: 4 }}
+              onClick={() => {
+                if (!aplicarCampos()) return;
+                commit();
+                abrir(<DividirGasto id={t.id} />);
+              }}
+            >
+              {ofs(t).length ? 'Mudar divisão' : 'Dividir com alguém…'}
+            </button>
+            <small className="mu" style={{ display: 'block', marginTop: 4 }}>
+              {ofs(t).length ? 'Com ' + ofs(t).map((q) => q.w + ' ' + R(q.v)).join(', ') + ' (sua parte ' + R(t.v - ovs(t)) + ').' : 'Não dividido.'} O que você mudou acima é salvo antes.
+            </small>
+          </div>
           {prox.length > 0 && <NotaParcelas t={t} prox={prox} oQue="descrição, valor, tipo, categoria, pagamento e divisão" />}
         </>
       )}

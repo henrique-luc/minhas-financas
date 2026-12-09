@@ -411,3 +411,39 @@ export function mensagemCobrarTudo(w) {
     '. Total: ' + R(x.tot) + '.' + msgPix()
   );
 }
+
+// ---------------------------------------------------------------------------
+// Jornada (design system Coffree): em qual fase a pessoa está no mês "m".
+//   1. Apagar o fogo: o mês fica no vermelho (contando as faturas em aberto)
+//      ou ainda há dívida em aberto.
+//   2. Coar o mês: no azul, mas ainda sem 3 meses fechados seguidos no azul.
+//   3. Encher o pote: 3 ou mais meses fechados seguidos no azul. A meta é
+//      guardar/investir 10% das entradas do mês.
+// "No azul" = saldo do mês menos as faturas em aberto >= 0. Só conta meses com
+// algum lançamento; o mês atual só entra na contagem depois que fecha.
+// ---------------------------------------------------------------------------
+
+export const JORNADA_MESES = 3;
+export const JORNADA_META = 0.1;
+
+export function jornada(m) {
+  const c = calc(m);
+  const proj = c.saldo - c.emAberto;
+  const divida = sum((S.dividas || []).map((dv) => Math.max(0, dividaSaldo(dv))));
+  const fechado = m < mesAtual();
+
+  let seguidos = 0;
+  let mm = fechado ? m : addM(m, -1);
+  for (let i = 0; i < 60; i++, mm = addM(mm, -1)) {
+    const x = mm === m ? c : calc(mm);
+    if (x.ent < 0.005 && x.out < 0.005 && x.inv < 0.005) break; // mês sem dados
+    if (x.saldo - x.emAberto < -0.004) break;
+    seguidos++;
+  }
+
+  const meta = c.ent * JORNADA_META;
+  let fase = 2;
+  if (proj < -0.004 || divida > 0.004) fase = 1;
+  else if (seguidos >= JORNADA_MESES) fase = 3;
+  return { fase, proj, divida, seguidos, guardado: c.inv, meta, ent: c.ent };
+}

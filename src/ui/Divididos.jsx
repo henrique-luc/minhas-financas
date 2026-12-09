@@ -23,7 +23,7 @@ export function Divididos({ c }) {
   c.atrasados.forEach((g) => pessoa(g.w).grupos.push(g));
 
   if (!pessoas.length) {
-    return <div className="sec" id="sec-rec" style={{ padding: '8px 14px' }}><span className="mu">Divididos com outras pessoas: nada neste mês</span></div>;
+    return null; // só aparece quando alguém te deve
   }
   const doMes = soma(c.grupos);
   const emAtraso = soma(c.atrasados.filter((g) => !g.recebido));
