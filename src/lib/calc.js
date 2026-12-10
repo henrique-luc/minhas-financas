@@ -107,8 +107,8 @@ export function calc(m) {
 
   const dvPag = [];
   (S.dividas || []).forEach((dv) => {
-    dv.pagamentos.forEach((pg) => {
-      if (pg.m === m) dvPag.push({ pessoa: dv.pessoa, v: pg.v, dt: pg.dt, id: pg.id, dividaId: dv.id });
+    pagamentosDivida(dv).forEach((pg) => {
+      if (pg.m === m && !pg.ac) dvPag.push({ pessoa: dv.pessoa, v: pg.v, dt: pg.dt, id: pg.id, dividaId: dv.id, auto: pg.auto, parc: !!dv.parc });
     });
   });
   const dpx = t.filter((x) => x.k === 'divpag');
@@ -204,7 +204,57 @@ export function gruposAReceber(m, sp) {
 // Dívidas
 // ---------------------------------------------------------------------------
 
+// S.dividas: [{id, pessoa, itens, pagamentos, tipo?, mensal?, dia?, parc?}]
+//   tipo: 'emp' (alguém emprestou; padrão quando ausente), 'parc' (parcelado), 'pagou' (pagou por você)
+//   itens: [{id, d, v, dt}] o que aumenta a dívida (emp/pagou)
+//   pagamentos: [{id, v, dt, m, ps?, ac?}]  ps = meses das parcelas que o pagamento cobre (parc);
+//     ac = acerto (abatido do que a pessoa te devia: não sai dinheiro, não entra no Mês)
+//   mensal/dia: valor combinado por mês e dia (emp, opcional)
+//   parc: {n, v, ini 'AAAA-MM', dia, antes, auto, autoDesde, pegou?}
+//     antes = parcelas já pagas antes de cadastrar; auto = lança sozinha a parcela de cada mês
+//     (a partir de autoDesde) em "Pagamentos de dívidas".
+
+/** Situação de cada parcela: [{i, m, v, pago: 'antes' | 'auto' | id do pagamento | null}] */
+export function parcelas(dv) {
+  const p = dv.parc;
+  if (!p) return [];
+  const l = [];
+  for (let i = 0; i < p.n; i++) l.push({ i: i + 1, m: addM(p.ini, i), v: p.v, pago: i < (p.antes || 0) ? 'antes' : null });
+  const porMes = {};
+  l.forEach((x) => (porMes[x.m] = x));
+  dv.pagamentos.forEach((pg) => (pg.ps || []).forEach((m) => porMes[m] && !porMes[m].pago && (porMes[m].pago = pg.id)));
+  if (p.auto) {
+    const cur = mesAtual();
+    l.forEach((x) => {
+      if (!x.pago && x.m >= (p.autoDesde || '') && x.m <= cur) x.pago = 'auto';
+    });
+  }
+  return l;
+}
+
+const diaNo = (m, dia) => {
+  const [y, mo] = m.split('-').map(Number);
+  return m + '-' + String(Math.min(dia || 1, new Date(y, mo, 0).getDate())).padStart(2, '0');
+};
+
+/** Pagamentos da dívida, com as parcelas lançadas sozinhas (auto) */
+export function pagamentosDivida(dv) {
+  const l = dv.pagamentos.slice();
+  if (dv.parc && dv.parc.auto) {
+    parcelas(dv).forEach((x) => {
+      if (x.pago === 'auto') l.push({ id: 'auto' + x.m, v: x.v, dt: diaNo(x.m, dv.parc.dia), m: x.m, ps: [x.m], auto: 1 });
+    });
+  }
+  return l;
+}
+
+/** Quanto a dívida soma no total */
+export function dividaTotal(dv) {
+  return dv.parc ? dv.parc.n * dv.parc.v : sum(dv.itens);
+}
+
 export function dividaSaldo(dv) {
+  if (dv.parc) return parcelas(dv).filter((x) => !x.pago).length * dv.parc.v;
   return sum(dv.itens) - sum(dv.pagamentos);
 }
 

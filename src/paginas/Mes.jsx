@@ -34,7 +34,7 @@ export default function Mes() {
     t: c.t.filter((x) => acha(x.d, x.c, x.pay)),
     recLst: c.recLst.filter((g) => acha(nomeRecebido(g), g.w, (g.nomes || []).join(' '))),
     dpx: c.dpx.filter((x) => acha(x.d)),
-    dvPag: c.dvPag.filter((x) => acha('Pagamento para ' + x.pessoa)),
+    dvPag: c.dvPag.filter((x) => acha((x.parc ? '' : 'Pagamento para ') + x.pessoa)),
     prevLst: (c.prevLst || []).filter((p) => acha(p.d)),
   };
   const doTipo = (k) => cf.t.filter((x) => x.k === k && !x.par);
@@ -395,7 +395,7 @@ function PagamentosDividas({ c }) {
   // Lançamentos do tipo "pagamento de dívida" e pagamentos registrados na página Dívidas, na mesma lista.
   const itens = c.dpx
     .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
-    .concat(c.dvPag.map((x) => ({ id: 'dv' + x.id, x, d: 'Pagamento para ' + x.pessoa, date: x.dt || '', v: x.v })));
+    .concat(c.dvPag.map((x) => ({ id: 'dv' + x.id, x, d: (x.parc ? '' : 'Pagamento para ') + x.pessoa, date: x.dt || '', v: x.v })));
   return (
     <div className="sec">
       <h2>Pagamentos de dívidas <span className="mu">{R(c.dvOut)} neste mês</span></h2>
@@ -412,7 +412,7 @@ function LinhaPagamentoDivida({ x }) {
   const vazio = (txt, cls = 'x ed vz') => <button className={cls} aria-hidden="true" tabIndex={-1} disabled>{txt}</button>;
   return (
     <div className="row t2">
-      <span className="n"><b>Pagamento para {x.pessoa}</b><small>registrado em Dívidas</small></span>
+      <span className="n"><b>{x.parc ? x.pessoa : 'Pagamento para ' + x.pessoa}</b><small>{x.auto ? 'parcela lançada sozinha' : 'registrado em Dívidas'}</small></span>
       <div className="mt"><span className="dt">{x.dt ? br(x.dt) : '—'}</span></div>
       <span className="v">{R(x.v)}</span>
       <span className="ac">
