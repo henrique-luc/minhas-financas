@@ -174,15 +174,46 @@ export function acertar(dv, m) {
   return v;
 }
 
-/** Linhas do extrato (empréstimo / pagou por você), com o saldo depois de cada uma */
-export function extrato(dv) {
-  const l = dv.itens.map((x) => ({ id: x.id, dt: x.dt || '', d: x.d, v: x.v, mais: true, item: true }))
-    .concat(dv.pagamentos.map((p) => ({ id: p.id, dt: p.dt || '', d: p.ac ? 'Acerto (' + dv.pessoa + ' te devia)' : 'Pagamento', v: p.v, mais: false })))
-    .sort((a, b) => (a.dt < b.dt ? -1 : a.dt > b.dt ? 1 : a.mais === b.mais ? 0 : a.mais ? -1 : 1));
-  let s = 0;
-  l.forEach((x) => {
-    s = r2(s + (x.mais ? x.v : -x.v));
-    x.s = s;
+/**
+ * Situação de cada item (empréstimo / pagou por você).
+ * Pagamento com `it` vai para aquele item; pagamento sem item (avulso, acerto)
+ * quita os itens mais antigos primeiro.
+ * Devolve {itens: [{x, pago, falta, quitadoEm, proprio, avulso}], avulsos: [pagamentos sem item]}
+ */
+export function situacaoItens(dv) {
+  const ord = dv.itens.map((x, i) => ({ x, i })).sort((a, b) => ((a.x.dt || '') < (b.x.dt || '') ? -1 : (a.x.dt || '') > (b.x.dt || '') ? 1 : a.i - b.i));
+  const l = ord.map(({ x }) => {
+    const meus = dv.pagamentos.filter((p) => p.it === x.id).sort((a, b) => ((a.dt || '') < (b.dt || '') ? -1 : 1));
+    const pago = r2(Math.min(x.v, sum(meus)));
+    const quitadoEm = pago >= x.v - 0.004 && meus.length ? meus[meus.length - 1].dt || '' : '';
+    return { x, pago, proprio: pago, avulso: 0, quitadoEm };
   });
-  return l;
+  const ids = new Set(dv.itens.map((x) => x.id));
+  const avulsos = dv.pagamentos.filter((p) => !p.it || !ids.has(p.it)).sort((a, b) => ((a.dt || '') < (b.dt || '') ? -1 : 1));
+  // Sobra de pagamentos com item (pagou mais que o item) também vira avulso.
+  let sobraItens = 0;
+  l.forEach((s) => {
+    sobraItens += Math.max(0, sum(dv.pagamentos.filter((p) => p.it === s.x.id)) - s.x.v);
+  });
+  const fila = avulsos.map((p) => ({ v: p.v, dt: p.dt || '' }));
+  if (sobraItens > 0.004) fila.push({ v: r2(sobraItens), dt: '' });
+  let k = 0;
+  l.forEach((s) => {
+    while (s.x.v - s.pago > 0.004 && k < fila.length) {
+      const usa = r2(Math.min(fila[k].v, s.x.v - s.pago));
+      s.pago = r2(s.pago + usa);
+      s.avulso = r2(s.avulso + usa);
+      fila[k].v = r2(fila[k].v - usa);
+      if (s.x.v - s.pago <= 0.004) s.quitadoEm = [s.quitadoEm, fila[k].dt].sort().pop() || '';
+      if (fila[k].v <= 0.004) k++;
+    }
+  });
+  l.forEach((s) => (s.falta = r2(Math.max(0, s.x.v - s.pago))));
+  return { itens: l, avulsos };
+}
+
+/** Quanto ainda falta pagar de um item */
+export function faltaItem(dv, item) {
+  const s = situacaoItens(dv).itens.find((y) => y.x.id === item.id);
+  return s ? s.falta : 0;
 }

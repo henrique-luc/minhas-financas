@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { S, commit, useDados } from '../lib/store.js';
 import { parcelas } from '../lib/calc.js';
 import {
-  TIPOS, acertar, agendaMes, alternarAuto, antecipar, extrato, pagar, pagarProxima, quitada, quitadaEm, resumo, tipoDe, valorAcerto,
+  TIPOS, acertar, agendaMes, alternarAuto, antecipar, faltaItem, pagar, pagarProxima, quitada, quitadaEm, resumo, situacaoItens, tipoDe, valorAcerto,
 } from '../lib/dividas.js';
 import { corPessoa, nomesPessoas } from '../lib/ajustes.js';
 import { MN, R, addM, br, ev, hoje, lbl, mesAtual, sum, uid } from '../lib/util.js';
@@ -90,7 +90,7 @@ export default function Dividas() {
                   <span />
                 </div>
                 {abertas.map((dv) => <LinhaDivida key={dv.id} dv={dv} />)}
-                <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Clique numa dívida para ver o extrato, as parcelas e registrar pagamentos.</p>
+                <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Clique numa dívida para ver os itens, as parcelas e registrar pagamentos.</p>
               </>
             ) : (
               <Vazio titulo={todas.length ? 'Nenhuma dívida em aberto. Bora passar um café?' : 'Nada por aqui. Bora passar um café?'}>
@@ -328,17 +328,40 @@ function Numeros({ itens }) {
 
 function DetalheEmprestimo({ dv }) {
   const { abrir, ask } = useUI();
+  const [ordem, setOrdem] = useState('data');
+  const [verPagos, setVerPagos] = useState(false);
   const r = resumo(dv);
   const volta = () => abrir(<DetalheDivida id={dv.id} />);
-  const ext = extrato(dv);
-  const remover = (x) =>
-    ask(x.item ? 'Tirar "' + x.d + '" desta dívida?' : 'Excluir este pagamento? Ele sai do Mês também.', () => {
-      if (x.item) dv.itens = dv.itens.filter((i) => i.id !== x.id);
-      else dv.pagamentos = dv.pagamentos.filter((p) => p.id !== x.id);
+  const sit = situacaoItens(dv);
+  const abertos = sit.itens.filter((s) => s.falta > 0.004);
+  if (ordem === 'menor') abertos.sort((a, b) => a.falta - b.falta);
+  if (ordem === 'maior') abertos.sort((a, b) => b.falta - a.falta);
+  const pagos = sit.itens.filter((s) => s.falta <= 0.004).reverse();
+  const editar = (x) => abrir(<MaisItem dv={dv} volta={volta} item={x} />);
+  const tirarItem = (x) =>
+    ask('Tirar "' + x.d + '" desta dívida?', () => {
+      dv.itens = dv.itens.filter((i) => i.id !== x.id);
+      dv.pagamentos.forEach((p) => {
+        if (p.it === x.id) delete p.it; // o que já foi pago dele vira pagamento avulso
+      });
+      commit();
+      volta();
+    });
+  const pagar = (id) => abrir(<NovoPagamento dv={dv} volta={volta} item={id} />);
+  const desfazer = (s) =>
+    ask('Desfazer o pagamento de "' + s.x.d + '"? Ele volta para Falta pagar e o pagamento sai do Mês.', () => {
+      dv.pagamentos = dv.pagamentos.filter((p) => p.it !== s.x.id);
+      commit();
+      volta();
+    });
+  const excluirAvulso = (p) =>
+    ask('Excluir este pagamento de ' + R(p.v) + '? Ele sai do Mês também.', () => {
+      dv.pagamentos = dv.pagamentos.filter((x) => x.id !== p.id);
       commit();
       volta();
     });
   const pagou = r.tipo === 'pagou';
+  const totalPagos = sum(pagos.map((s) => ({ v: s.x.v })));
   return (
     <Dialogo
       titulo={dv.pessoa}
@@ -347,7 +370,7 @@ function DetalheEmprestimo({ dv }) {
         ['Registrar pagamento', () => abrir(<NovoPagamento dv={dv} volta={volta} />)],
         [pagou ? 'Pagou mais uma' : 'Pegou mais', () => abrir(<MaisItem dv={dv} volta={volta} />)],
       ]}
-      extra={['Editar', () => abrir(<FormDivida id={dv.id} volta={volta} />)]}
+      extra={['Editar dívida', () => abrir(<FormDivida id={dv.id} volta={volta} />)]}
     >
       <div className="dv-det" style={{ '--c': corPessoa(dv.pessoa) }}>
         <span className="dv-tipo" style={{ marginLeft: 0 }}>{TIPOS[r.tipo]}</span>
@@ -358,37 +381,103 @@ function DetalheEmprestimo({ dv }) {
             {dv.mensal > 0 ? (
               <>Combinado: <b>{R(dv.mensal)} por mês{dv.dia ? ', todo dia ' + dv.dia : ''}</b>.{r.quita ? ' Nesse ritmo, quita em ' + mesAno(r.quita) + '.' : ''}</>
             ) : r.saldo > 0.004 ? (
-              pagou ? 'Devolva quando puder.' : 'Sem valor combinado por mês. Em "Editar" dá para combinar um e ver quando quita.'
+              pagou ? 'Devolva quando puder.' : 'Sem valor combinado por mês. Em "Editar dívida" dá para combinar um e ver quando quita.'
             ) : (
               'Quitada. Parabéns!'
             )}
           </span>
         </div>
-        <div className="det-h">Extrato</div>
-        {ext.length ? (
-          <div className="dv-ext">
-            <span className="h1">Data</span><span className="h1">O quê</span><span className="h1 v">Valor</span><span className="h1 v">Falta</span><span className="h1" />
-            {ext.map((x) => (
-              <Linha key={x.id} x={x} remover={remover} />
-            ))}
+        <div className="dv-caixa">
+          <div className="dv-caixa-top">
+            <h3>Falta pagar <span className="tot-mu">{R(r.saldo)}</span></h3>
+            {abertos.length > 1 && (
+              <label className="dv-ordem">
+                Ordenar
+                <select value={ordem} onChange={(e) => setOrdem(e.target.value)}>
+                  <option value="data">na ordem em que anotei</option>
+                  <option value="menor">menor valor primeiro</option>
+                  <option value="maior">maior valor primeiro</option>
+                </select>
+              </label>
+            )}
           </div>
-        ) : (
-          <div className="empty">Nada anotado ainda.</div>
+          {abertos.length ? (
+            abertos.map((s) => (
+              <div key={s.x.id} className="dv-it">
+                <span className="dv-it-d">
+                  <b>{s.x.d}</b>
+                  {s.pago > 0.004 ? (
+                    <span className="dv-it-parte">
+                      <span className="dv-barra"><i style={{ width: Math.round((s.pago / s.x.v) * 100) + '%' }} /></span>
+                      <small>falta {R(s.falta)} de {R(s.x.v)}</small>
+                    </span>
+                  ) : (
+                    <small>{s.x.dt ? 'anotado em ' + br(s.x.dt) : ''}</small>
+                  )}
+                </span>
+                <span className="v">{R(s.falta)}</span>
+                <button className="btn sm" title={'Registrar que você pagou ' + s.x.d} onClick={() => pagar(s.x.id)}>Paguei</button>
+                <span className="ac">
+                  <button className="x ed" aria-label={'Editar ' + s.x.d} title="Editar" onClick={() => editar(s.x)}><Icone n="editar" tam={16} /></button>
+                  <button className="x del" aria-label={'Tirar ' + s.x.d} title="Tirar da dívida" onClick={() => tirarItem(s.x)}><Icone n="excluir" tam={16} /></button>
+                </span>
+              </div>
+            ))
+          ) : (
+            <div className="empty">{dv.itens.length ? 'Tudo pago!' : 'Nada anotado ainda.'}</div>
+          )}
+        </div>
+
+        {(pagos.length > 0 || sit.avulsos.length > 0) && (
+          <div className="dv-caixa pagos">
+            <button type="button" className="dv-caixa-top lnk-forte" aria-expanded={verPagos} onClick={() => setVerPagos((x) => !x)}>
+              <Icone n="abaixo" tam={16} className={'ico' + (verPagos ? ' gira-180' : '')} />
+              <h3>
+                Pagos <span className="tot-mu">{pagos.length === 1 ? '1 item' : pagos.length + ' itens'} · {R(totalPagos)}</span>
+              </h3>
+            </button>
+            {verPagos && (
+              <>
+                {pagos.map((s) => (
+                  <div key={s.x.id} className="dv-it pago">
+                    <span className="dv-selo"><Icone n="ok" tam={14} /></span>
+                    <span className="dv-it-d">
+                      <b>{s.x.d}</b>
+                      <small>
+                        {s.quitadoEm ? 'pago em ' + br(s.quitadoEm) : 'pago'}
+                        {s.avulso > 0.004 ? (s.proprio > 0.004 ? ' · parte com pagamento avulso' : ' · com pagamento avulso') : ''}
+                      </small>
+                    </span>
+                    <span className="v">{R(s.x.v)}</span>
+                    {s.proprio > 0.004 ? (
+                      <button className="btn sm" title="Volta para Falta pagar" onClick={() => desfazer(s)}>Desfazer</button>
+                    ) : (
+                      <span />
+                    )}
+                    <span className="ac">
+                      <button className="x ed" aria-label={'Editar ' + s.x.d} title="Editar" onClick={() => editar(s.x)}><Icone n="editar" tam={16} /></button>
+                    </span>
+                  </div>
+                ))}
+                {sit.avulsos.length > 0 && (
+                  <div className="dv-avulsos">
+                    <small className="mu">Pagamentos sem item escolhido (quitam os itens mais antigos primeiro):</small>
+                    {sit.avulsos.map((p) => (
+                      <div key={p.id} className="dv-pgl">
+                        <span>{p.dt ? br(p.dt) : '—'}</span>
+                        <span className="mu">{p.ac ? 'Acerto (' + dv.pessoa + ' te devia)' : 'Pagamento avulso'}</span>
+                        <span className="v">{R(p.v)}</span>
+                        <button className="x del" aria-label="Excluir" title="Excluir" onClick={() => excluirAvulso(p)}><Icone n="excluir" tam={16} /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         )}
       </div>
     </Dialogo>
-  );
-}
-
-function Linha({ x, remover }) {
-  return (
-    <>
-      <span>{x.dt ? br(x.dt).slice(0, 5) : '—'}</span>
-      <span className="dv-ext-d">{x.d}</span>
-      <span className={'v ' + (x.mais ? 'mais' : 'menos')}>{x.mais ? '+ ' : '− '}{R(x.v)}</span>
-      <span className="v mu">{rs(x.s)}</span>
-      <span><button className="x del" aria-label="Excluir" title="Excluir" onClick={() => remover(x)}><Icone n="excluir" tam={16} /></button></span>
-    </>
   );
 }
 
@@ -412,7 +501,7 @@ function DetalheParcelado({ dv }) {
       ]
     : [];
   return (
-    <Dialogo titulo={dv.pessoa} cancelar="Fechar" botoes={botoes} extra={['Editar', () => abrir(<FormDivida id={dv.id} volta={volta} />)]}>
+    <Dialogo titulo={dv.pessoa} cancelar="Fechar" botoes={botoes} extra={['Editar dívida', () => abrir(<FormDivida id={dv.id} volta={volta} />)]}>
       <div className="dv-det" style={{ '--c': corPessoa(dv.pessoa) }}>
         <span className="dv-tipo" style={{ marginLeft: 0 }}>parcelado</span>
         <Numeros
@@ -485,11 +574,17 @@ function DetalheParcelado({ dv }) {
 // Janelas menores
 // ---------------------------------------------------------------------------
 
-function NovoPagamento({ dv, volta }) {
+function NovoPagamento({ dv, volta, item = '' }) {
   const { ym, toast } = useUI();
   const r = resumo(dv);
-  const sug = dv.mensal > 0 ? Math.min(dv.mensal, r.saldo) : r.saldo;
-  const [v, setV] = useState(sug > 0 ? String(sug.toFixed(2)).replace('.', ',') : '');
+  const abertos = dv.itens.filter((i) => faltaItem(dv, i) > 0.004 || i.id === item);
+  const valorDe = (id) => {
+    const i = dv.itens.find((x) => x.id === id);
+    const sug = i ? faltaItem(dv, i) : dv.mensal > 0 ? Math.min(dv.mensal, r.saldo) : r.saldo;
+    return sug > 0 ? String(sug.toFixed(2)).replace('.', ',') : '';
+  };
+  const [it, setIt] = useState(item);
+  const [v, setV] = useState(valorDe(item));
   const [dt, setDt] = useState(ym === mesAtual() ? hoje() : ym + '-01');
   const registrar = () => {
     const valor = ev(v);
@@ -497,12 +592,31 @@ function NovoPagamento({ dv, volta }) {
       toast('Informe um valor maior que zero.');
       return;
     }
-    dv.pagamentos.push({ id: uid(), v: valor, dt: dt || hoje(), m: (dt || hoje()).slice(0, 7) });
+    const pg = { id: uid(), v: valor, dt: dt || hoje(), m: (dt || hoje()).slice(0, 7) };
+    if (it) pg.it = it;
+    dv.pagamentos.push(pg);
     commit();
     volta();
   };
   return (
     <Dialogo titulo={'Pagamento para ' + dv.pessoa} botoes={[['Registrar', registrar]]}>
+      {abertos.length > 0 && (
+        <label className="fl">
+          Pagou o quê
+          <select
+            value={it}
+            onChange={(e) => {
+              setIt(e.target.value);
+              setV(valorDe(e.target.value));
+            }}
+          >
+            <option value="">Um pouco da dívida (nenhum item em especial)</option>
+            {abertos.map((i) => (
+              <option key={i.id} value={i.id}>{i.d} (falta {R(faltaItem(dv, i))})</option>
+            ))}
+          </select>
+        </label>
+      )}
       <Campo rotulo="Valor pago (R$)" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} autoFocus />
       <Campo rotulo="Data" type="date" value={dt} onChange={(e) => setDt(e.target.value)} />
       <p className="mu" style={{ margin: 0 }}>Entra em Pagamentos de dívidas no Mês da data.</p>
@@ -510,24 +624,30 @@ function NovoPagamento({ dv, volta }) {
   );
 }
 
-function MaisItem({ dv, volta }) {
+/** Novo item da dívida ("Pegou mais") ou edição de um item que já existe */
+function MaisItem({ dv, volta, item }) {
   const { toast } = useUI();
   const pagou = tipoDe(dv) === 'pagou';
-  const [d, setD] = useState('');
-  const [v, setV] = useState('');
-  const [dt, setDt] = useState(hoje());
+  const [d, setD] = useState(item ? item.d || '' : '');
+  const [v, setV] = useState(item ? String(item.v.toFixed(2)).replace('.', ',') : '');
+  const [dt, setDt] = useState(item ? item.dt || hoje() : hoje());
   const adicionar = () => {
     const valor = ev(v);
     if (!(valor > 0)) {
       toast('Informe um valor maior que zero.');
       return;
     }
-    dv.itens.push({ id: uid(), d: d.trim() || (pagou ? 'Conta' : 'Empréstimo'), v: valor, dt: dt || hoje() });
+    const novo = { d: d.trim() || (pagou ? 'Conta' : 'Empréstimo'), v: valor, dt: dt || hoje() };
+    if (item) Object.assign(item, novo);
+    else dv.itens.push({ id: uid(), ...novo });
     commit();
     volta();
   };
   return (
-    <Dialogo titulo={pagou ? dv.pessoa + ' pagou mais uma' : 'Pegou mais com ' + dv.pessoa} botoes={[['Adicionar', adicionar]]}>
+    <Dialogo
+      titulo={item ? 'Editar item' : pagou ? dv.pessoa + ' pagou mais uma' : 'Pegou mais com ' + dv.pessoa}
+      botoes={[[item ? 'Salvar' : 'Adicionar', adicionar]]}
+    >
       <Campo rotulo="Quanto (R$)" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} autoFocus />
       <Campo rotulo={pagou ? 'O quê' : 'Para quê (opcional)'} value={d} onChange={(e) => setD(e.target.value)} placeholder={pagou ? 'Ex.: ingresso do show' : 'Ex.: conserto do carro'} />
       <Campo rotulo="Quando" type="date" value={dt} onChange={(e) => setDt(e.target.value)} />
