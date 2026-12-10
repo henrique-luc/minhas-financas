@@ -137,6 +137,8 @@ main.pg-mes{max-width:1520px} /* o Mês usa duas colunas na janela larga */
 .h-lado p{margin:10px 0 0;font-size:14px}
 .g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .g3 button{text-align:left;font:inherit;color:var(--tinta);background:var(--superficie);border:2px solid var(--tinta);border-radius:14px;padding:8px 12px;cursor:pointer}
+.g3.q4{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:1600px){.g3.q4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .g3 b{display:block;font-size:18px;font-weight:700}.g3 span{font-size:13px;color:var(--tinta-suave)}
 @media (max-width:980px){.hero.heroi{grid-template-columns:minmax(0,1fr)}}
 .g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
@@ -493,6 +495,7 @@ main.pg-cfg{max-width:1520px}
 .aj-pes-n b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aj-pes-n small{display:block;font-size:13px}
 .aj-pes .v{font-weight:700}
+.aj-pes .v .aj-vd{display:block;font-size:13px;font-weight:600;color:var(--saida);text-align:right}
 .aj-pes .aj-nada{font-weight:500;font-size:14px}
 .aj-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px}
 .aj-cat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;min-height:48px;border-top:2px dashed var(--tracejado)}

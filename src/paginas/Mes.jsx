@@ -197,10 +197,13 @@ function Resumo({ c }) {
         )}
       </div>
       <div className="h-lado">
-        <div className="g3">
+        <div className={'g3' + (c.dvOut > 0.004 ? ' q4' : '')}>
           <button type="button" onClick={() => irPara('sec-in')}><b style={{ color: 'var(--entrada)' }}>{R(c.ent)}</b><span>Entrou</span></button>
           <button type="button" onClick={() => irPara('sec-gas')}><b>{R(gAtual)}</b><span>{ym === atual ? 'Gastou até agora' : 'Gastou'}</span></button>
           <button type="button" title={c.inv > 0.004 ? 'Ver o que você guardou' : 'Anotar algo guardado'} onClick={() => (c.inv > 0.004 ? irPara('sec-inv') : abrir(<NovoLancamento tipo="inv" />))}><b>{R(c.inv)}</b><span>Guardou</span></button>
+          {c.dvOut > 0.004 && (
+            <button type="button" title="Pagamentos de dívidas também saem do saldo" onClick={() => irPara('sec-dv')}><b>{R(c.dvOut)}</b><span>Pagou de dívidas</span></button>
+          )}
         </div>
         {comparacao}
         {c.prev > 0.004 && (
@@ -397,7 +400,7 @@ function PagamentosDividas({ c }) {
     .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
     .concat(c.dvPag.map((x) => ({ id: 'dv' + x.id, x, d: (x.parc ? '' : 'Pagamento para ') + x.pessoa, date: x.dt || '', v: x.v })));
   return (
-    <div className="sec">
+    <div className="sec" id="sec-dv">
       <h2>Pagamentos de dívidas <span className="mu">{R(c.dvOut)} neste mês</span></h2>
       <p className="mu hd">Quanto você devolveu neste mês a quem te emprestou dinheiro.</p>
       <CabecalhoLista pb={1} />
@@ -479,10 +482,13 @@ function PorCategoria({ c }) {
   const ant = gastosDoMes(cAnt) > 0.004 ? totaisPorCategoria(cAnt).cat : null;
   const nomeAnt = MN[+mesAnt.split('-')[1] - 1].slice(0, 3).toLowerCase();
   const ck = Object.keys(cat).sort((a, b) => cat[b] - cat[a]);
-  const renda = c.ent > 0 ? c.ent : 1;
   const todas = !!(S.cl && S.cl.catall);
   const tipo = GRAFICOS.some(([k]) => k === S.grafCat) ? S.grafCat : 'barras';
   const total = gastosDoMes(c);
+  // Base da porcentagem: o que entrou no mês. Se ainda não entrou nada, ou se os gastos
+  // passaram do que entrou, usa o total de gastos (assim nunca passa de 100%).
+  const peloQueEntrou = c.ent > 0.004 && c.ent >= total;
+  const base = (peloQueEntrou ? c.ent : total) || 1;
 
   const linha = (k) => (
     <div key={k} className="row cat">
@@ -495,8 +501,8 @@ function PorCategoria({ c }) {
           </div>
         )}
       </div>
-      <div className="bar cb"><i style={{ width: Math.min(100, (cat[k] / renda) * 100) + '%' }} /></div>
-      <span className="pcn">{Math.round((cat[k] / renda) * 100)}%</span>
+      <div className="bar cb"><i style={{ width: Math.min(100, (cat[k] / base) * 100) + '%' }} /></div>
+      <span className="pcn">{Math.round((cat[k] / base) * 100)}%</span>
       <span className="v">{R(cat[k])}</span>
     </div>
   );
@@ -543,7 +549,13 @@ function PorCategoria({ c }) {
   } else
     corpo = (
       <>
-        <p className="mu hd">A barra mostra quanto do que entrou no mês foi para cada categoria.</p>
+        <p className="mu hd">
+          {peloQueEntrou
+            ? 'A barra mostra quanto do que entrou no mês foi para cada categoria.'
+            : c.ent > 0.004
+              ? 'Os gastos passaram do que entrou no mês, então a barra mostra a parte de cada categoria nos gastos.'
+              : 'Ainda não entrou nada neste mês, então a barra mostra a parte de cada categoria nos gastos.'}
+        </p>
         {visiveis.map(linha)}
         {verTodas}
       </>

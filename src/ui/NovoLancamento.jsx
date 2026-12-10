@@ -7,7 +7,8 @@
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { formasPagamento } from '../lib/calc.js';
+import { formasPagamento, parcelas } from '../lib/calc.js';
+import { faltaItem, quitada, resumo, situacaoItens } from '../lib/dividas.js';
 import { R, addM, ev, hoje, lbl, resolverConta, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from './contexto.jsx';
 import Icone from './Icone.jsx';
@@ -17,6 +18,60 @@ import { definirRepeticao } from '../lib/entradasFixas.js';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
 
 let rascunho = null; // { ym, f }
+
+const dividasAbertas = () => (S.dividas || []).filter((d) => !quitada(d));
+
+/** Valor sugerido ao escolher a dívida (e o item) que foi paga */
+function sugestaoDivida(id, it) {
+  const dv = (S.dividas || []).find((d) => d.id === id);
+  if (!dv) return '';
+  let v;
+  if (dv.parc) v = dv.parc.v;
+  else if (it) v = faltaItem(dv, dv.itens.find((i) => i.id === it) || { id: it, v: 0 });
+  else v = dv.mensal > 0 ? Math.min(dv.mensal, resumo(dv).saldo) : resumo(dv).saldo;
+  return v > 0 ? String(v.toFixed(2)).replace('.', ',') : '';
+}
+
+/** Escolha de qual dívida (e qual item) foi paga, no tipo "Dívida" */
+function EscolherDivida({ f, setF, irParaDividas }) {
+  const l = dividasAbertas();
+  if (!l.length) {
+    return (
+      <p className="mu" style={{ margin: '0 0 10px' }}>
+        Você não tem nenhuma dívida em aberto.{' '}
+        <button type="button" className="lnk" onClick={irParaDividas}>Cadastrar em Dívidas</button>
+      </p>
+    );
+  }
+  const atual = l.some((d) => d.id === f.dv) ? f.dv : l[0].id;
+  const dv = l.find((d) => d.id === atual);
+  const itens = dv && !dv.parc ? situacaoItens(dv).itens.filter((s) => s.falta > 0.004) : [];
+  const prox = dv && dv.parc ? parcelas(dv).find((x) => !x.pago) : null;
+  return (
+    <div className="dupla">
+      <label className="fl">
+        Pagou para quem
+        <select value={atual} onChange={(e) => setF((x) => ({ ...x, dv: e.target.value, it: '', v: sugestaoDivida(e.target.value, '') }))}>
+          {l.map((d) => <option key={d.id} value={d.id}>{d.pessoa} (falta {R(resumo(d).saldo)})</option>)}
+        </select>
+      </label>
+      {itens.length > 0 && (
+        <label className="fl">
+          Pagou o quê
+          <select value={f.it} onChange={(e) => setF((x) => ({ ...x, dv: atual, it: e.target.value, v: sugestaoDivida(atual, e.target.value) }))}>
+            <option value="">Um pouco da dívida</option>
+            {itens.map((s) => <option key={s.x.id} value={s.x.id}>{s.x.d} (falta {R(s.falta)})</option>)}
+          </select>
+        </label>
+      )}
+      {prox && (
+        <p className="mu" style={{ margin: '22px 0 0' }}>
+          Parcela {prox.i} de {dv.parc.n} ({lbl(prox.m)})
+        </p>
+      )}
+    </div>
+  );
+}
 
 const TIPOS = [
   ['var', 'Dia a dia'],
@@ -80,7 +135,15 @@ export function NovoLancamento({ tipo } = {}) {
         n.parcelas = '';
         n.divisao = [];
       }
-      if (k === 'divpag') n.d = '';
+      if (k === 'divpag') {
+        n.d = '';
+        const l = dividasAbertas();
+        if (!l.some((d) => d.id === x.dv)) {
+          n.dv = l.length ? l[0].id : '';
+          n.it = '';
+          n.v = sugestaoDivida(n.dv, '');
+        }
+      }
       return n;
     });
   };
@@ -106,9 +169,21 @@ export function NovoLancamento({ tipo } = {}) {
         toast('Informe um valor maior que zero.');
         return;
       }
-      S.tx.push({ id: uid(), k: 'divpag', date: dt, m: ym, d: 'Pagamento de dívida', c: '', pay: '', par: '', v, paid: false });
+      const abertas = dividasAbertas();
+      const dv = abertas.find((d) => d.id === f.dv) || abertas[0]; // o mesmo que aparece escolhido
+      if (!dv) {
+        toast('Escolha para quem foi o pagamento.');
+        return;
+      }
+      // O pagamento vai para a dívida escolhida (aparece no Mês em Pagamentos de dívidas).
+      const pg = { id: uid(), v, dt, m: dt.slice(0, 7) };
+      if (dv.parc) {
+        const prox = parcelas(dv).find((x) => !x.pago);
+        if (prox) pg.ps = [prox.m];
+      } else if (f.it) pg.it = f.it;
+      dv.pagamentos.push(pg);
       commit();
-      concluir('Anotado!');
+      concluir('Pagamento para ' + dv.pessoa + ' anotado. Já abateu na página Dívidas.');
       return;
     }
     if (!f.d.trim() || !(v > 0)) {
@@ -162,6 +237,7 @@ export function NovoLancamento({ tipo } = {}) {
             <button key={k} type="button" className={'seg' + (f.k === k ? ' on' : '')} aria-pressed={f.k === k} onClick={() => mudarTipo(k)}>{rotulo}</button>
           ))}
         </div>
+        {f.k === 'divpag' && <EscolherDivida f={f} setF={setF} irParaDividas={() => { rascunho = null; fechar(); setTab('mae'); }} />}
         {f.k !== 'divpag' && (
           <label className="fl">
             Descrição
@@ -228,7 +304,7 @@ export function NovoLancamento({ tipo } = {}) {
           </div>
         )}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-        <p className="mu" style={{ margin: '4px 0 0' }}>
+        <p className="mu" style={{ margin: '4px 0 0' }} hidden={f.k === 'divpag'}>
           Faltando um cartão ou categoria? <button type="button" className="lnk" onClick={() => { fechar(); setTab('cfg'); }}>Gerenciar em Ajustes</button>
         </p>
       </form>

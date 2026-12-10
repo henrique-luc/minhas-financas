@@ -3,7 +3,7 @@
 // exportação para planilha. Quem chama faz o commit().
 
 import { S } from './store.js';
-import { MESES_ATRASO, abatimentos, devidos, gruposAReceber, isMe, ofs } from './calc.js';
+import { MESES_ATRASO, abatimentos, devidos, dividaSaldo, gruposAReceber, isMe, ofs } from './calc.js';
 import { addM, lbl, mesAtual, norm, sum } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -38,7 +38,7 @@ export function pessoas() {
   const P = {};
   const pega = (w) => {
     if (!w || w === 'Eu' || isMe(w)) return null;
-    return (P[w] = P[w] || { n: w, assin: new Set(), div: 0, desde: '', ultimo: '', deve: 0 });
+    return (P[w] = P[w] || { n: w, assin: new Set(), div: 0, desde: '', ultimo: '', deve: 0, dividas: 0, voceDeve: 0 });
   };
   const mes = (p, m) => {
     if (!m) return;
@@ -66,6 +66,16 @@ export function pessoas() {
   });
   (S.pessoas || []).forEach((w) => pega(w));
 
+  // Quem te emprestou ou pagou algo por você (dívidas parceladas são de bancos/lojas: ficam de fora).
+  (S.dividas || []).forEach((d) => {
+    if (d.parc || d.tipo === 'parc') return;
+    const p = pega(d.pessoa);
+    if (!p) return;
+    p.dividas++;
+    p.voceDeve += Math.max(0, dividaSaldo(d));
+    d.itens.forEach((i) => mes(p, (i.dt || '').slice(0, 7)));
+  });
+
   // Quanto deve: repasses de assinaturas + divididos dos últimos meses ainda não recebidos.
   const dv = devidos();
   Object.keys(dv).forEach((w) => {
@@ -82,7 +92,7 @@ export function pessoas() {
   }
 
   return Object.values(P)
-    .map((p) => ({ ...p, assin: p.assin.size, deve: r2(p.deve) }))
+    .map((p) => ({ ...p, assin: p.assin.size, deve: r2(p.deve), voceDeve: r2(p.voceDeve) }))
     .sort((a, b) => b.deve - a.deve || (b.ultimo > a.ultimo ? 1 : b.ultimo < a.ultimo ? -1 : 0) || a.n.localeCompare(b.n, 'pt-BR'));
 }
 
@@ -92,6 +102,7 @@ export function nomesPessoas() {
   S.tx.forEach((t) => ofs(t).forEach((o) => n.add(o.w)));
   (S.assin || []).forEach((a) => (a.parts || []).forEach((q) => n.add(q)));
   (S.pessoas || []).forEach((q) => n.add(q));
+  (S.dividas || []).forEach((d) => !d.parc && d.tipo !== 'parc' && n.add(d.pessoa));
   return [...n].filter((w) => w && w !== 'Eu' && !isMe(w)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 

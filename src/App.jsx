@@ -134,7 +134,7 @@ function Cabecalho() {
   return (
     <div className="cab">
       <h1>{TITULOS[tab]}</h1>
-      {['mes', 'ano', 'str'].includes(tab) && (
+      {['mes', 'ano', 'str', 'mae'].includes(tab) && (
         <div className="mn">
           <button className="btn" aria-label={ano ? 'Ano anterior' : 'Mês anterior'} onClick={() => mv(ano ? -12 : -1)}><Icone n="anterior" /></button>
           <span className="rot">{!ano ? MN[+p[1] - 1] + ' ' : ''}{p[0]}</span>

@@ -296,6 +296,7 @@ function infoPessoa(p) {
   const l = [];
   if (p.assin) l.push(plural(p.assin, 'assinatura', 'assinaturas'));
   if (p.div) l.push(plural(p.div, 'dividido', 'divididos'));
+  if (p.dividas) l.push(plural(p.dividas, 'dívida', 'dívidas'));
   if (p.desde) l.push(!p.assin && p.desde === p.ultimo ? lbl(p.desde) : 'desde ' + lbl(p.desde));
   return l.join(' · ') || 'cadastrada aqui, ainda sem divisões';
 }
@@ -320,7 +321,7 @@ function Pessoas() {
 
   return (
     <section className="sec">
-      <Cabeca titulo="Pessoas" sub="quem divide gastos e assinaturas com você">
+      <Cabeca titulo="Pessoas" sub="quem divide gastos e assinaturas com você, ou te emprestou">
         {nova === null && (
           <button className="btn" onClick={() => setNova('')}>
             <Icone n="mais" /> Nova pessoa
@@ -379,7 +380,10 @@ function Pessoas() {
             <b>{p.n}</b>
             <small className="mu">{infoPessoa(p)}</small>
           </span>
-          <span className={'v' + (p.deve ? '' : ' mu aj-nada')}>{p.deve ? 'deve ' + R(p.deve) : 'nada pendente'}</span>
+          <span className={'v' + (p.deve || p.voceDeve ? '' : ' mu aj-nada')}>
+            {p.deve ? 'deve ' + R(p.deve) : p.voceDeve ? '' : 'nada pendente'}
+            {p.voceDeve > 0.004 && <small className="aj-vd">você deve {R(p.voceDeve)}</small>}
+          </span>
           <span className="ac">
             <button className="x" title="Renomear" aria-label={'Renomear ' + p.n} onClick={() => abrir(<RenomearPessoa nome={p.n} />)}>
               <Icone n="editar" />
