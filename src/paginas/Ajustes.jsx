@@ -667,7 +667,7 @@ function SeusDados() {
             ) : (
               <b>Cópias automáticas</b>
             )}
-            <small className="mu">O app guarda uma cópia ao abrir, a cada 6 horas e ao fechar, e mantém as dos últimos 30 dias.</small>
+            <small className="mu">O app guarda uma cópia ao abrir, a cada 6 horas, ao fechar e antes de atualizar. Ficam a última, a primeira de cada dia (30 dias) e as das 10 últimas atualizações.</small>
             <button className="lnk-forte" onClick={() => app.abrirPastaCopias()}>
               <Icone n="pasta" tam={16} /> Abrir pasta das cópias
             </button>

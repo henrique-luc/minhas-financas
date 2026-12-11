@@ -39,7 +39,7 @@ export default function Atualizacao() {
 
   const reiniciar = () => {
     setReiniciando(true);
-    if (window.coffree) window.coffree.instalarAgora();
+    if (window.coffree) window.coffree.instalarAgora().then((ok) => ok || setReiniciando(false), () => setReiniciando(false));
     else setTimeout(() => setReiniciando(false), 1200); // simulação
   };
 

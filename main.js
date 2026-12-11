@@ -47,6 +47,13 @@ function iniciar() {
   // O app não precisa de câmera, microfone, localização etc.
   session.defaultSession.setPermissionRequestHandler((_wc, _permissao, resposta) => resposta(false));
 
+  // Antes de qualquer cópia nova: guarda a da versão anterior.
+  try {
+    guardarCopiaDaVersaoAnterior();
+  } catch (erro) {
+    console.error("Cópia da versão anterior falhou:", erro);
+  }
+
   criarJanela();
   Menu.setApplicationMenu(montarMenu());
   iniciarAtualizacoes();
@@ -54,6 +61,10 @@ function iniciar() {
   // Cópia de segurança: pouco depois de abrir e a cada 6 horas.
   setTimeout(() => backupAutomatico().catch(console.error), 15000);
   setInterval(() => backupAutomatico().catch(console.error), 6 * 60 * 60 * 1000);
+
+  // O Chromium pode demorar minutos para gravar o localStorage no disco. Se o
+  // programa for encerrado à força nesse meio-tempo, o que foi anotado se perde.
+  setInterval(() => session.defaultSession.flushStorageData(), 10000);
 }
 
 function criarJanela() {
@@ -103,6 +114,7 @@ function criarJanela() {
     } catch (erro) {
       console.error("Backup ao fechar falhou:", erro);
     }
+    session.defaultSession.flushStorageData();
     janela.__podeFechar = true;
     janela.close();
   });
@@ -154,6 +166,35 @@ async function backupAutomatico() {
     .filter((nome) => /^financas-\d{4}-\d{2}-\d{2}\.json$/.test(nome))
     .sort();
   while (antigos.length > 30) fs.unlinkSync(path.join(pasta, antigos.shift()));
+}
+
+// Cópia de antes de atualizar. Ao fechar ou clicar em "Reiniciar agora", a versão
+// antiga grava financas-ultimo.json; só que a nova o troca 15 s depois de abrir.
+// Por isso, na primeira vez que uma versão abre, ele é guardado com outro nome:
+//  - financas-antes-da-X.Y.Z-AAAA-MM-DD.json (guardamos as 10 mais recentes).
+function guardarCopiaDaVersaoAnterior() {
+  const versao = app.getVersion();
+  const marca = path.join(app.getPath("userData"), "ultima-versao.txt");
+  let anterior = "";
+  try {
+    anterior = fs.readFileSync(marca, "utf8").trim();
+  } catch {
+    // primeira vez que o app anota a versão
+  }
+  if (anterior === versao) return;
+
+  const pasta = pastaBackups();
+  const ultimo = path.join(pasta, "financas-ultimo.json");
+  if (fs.existsSync(ultimo)) {
+    fs.copyFileSync(ultimo, path.join(pasta, `financas-antes-da-${versao}-${dataHoje()}.json`));
+    const antigas = fs
+      .readdirSync(pasta)
+      .filter((nome) => /^financas-antes-da-.+\.json$/.test(nome))
+      .map((nome) => ({ nome, t: fs.statSync(path.join(pasta, nome)).mtimeMs }))
+      .sort((a, b) => a.t - b.t);
+    while (antigas.length > 10) fs.unlinkSync(path.join(pasta, antigas.shift().nome));
+  }
+  fs.writeFileSync(marca, versao, "utf8"); // por último: se a cópia falhar, tenta de novo
 }
 
 async function exportarBackup() {
@@ -329,8 +370,16 @@ ipcMain.handle("instalar-agora", async () => {
   try {
     await backupAutomatico();
   } catch (erro) {
+    // Sem cópia, não atualiza.
     console.error(erro);
+    dialog.showMessageBox(janela, {
+      type: "error",
+      message: "Não consegui guardar a cópia dos seus dados, então não atualizei.",
+      detail: "Confira se há espaço no disco e tente de novo.",
+    });
+    return false;
   }
+  session.defaultSession.flushStorageData();
   if (janela) janela.__podeFechar = true;
   autoUpdater.quitAndInstall();
   return true;
