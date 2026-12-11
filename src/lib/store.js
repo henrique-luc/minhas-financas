@@ -8,7 +8,7 @@
 // chamam `commit()`, que salva e avisa o React para redesenhar a tela.
 
 import { useSyncExternalStore } from 'react';
-import { PALETA, uid, fd, sum, mesAtual, norm } from './util.js';
+import { PALETA, arrumarData, uid, fd, sum, mesAtual, norm } from './util.js';
 
 // Mesma chave usada no main.js (constante CHAVE). Se mudar aqui, mude lá.
 export const CHAVE = 'fin_v1';
@@ -66,6 +66,10 @@ export function substituirDados(novo) {
 // versão antiga para que dados antigos continuem abrindo do mesmo jeito.
 function migrar(S) {
   S.tx = S.tx || [];
+  // Datas com o ano digitado pela metade (0026 em vez de 2026) saíam fora de ordem.
+  S.tx.forEach((t) => {
+    if (/^00\d\d-/.test(t.date || '')) t.date = arrumarData(t.date) || t.date;
+  });
   S.goals = S.goals || [];
   S.ig = S.ig || {};
   if (!S.seeded) {
@@ -97,6 +101,21 @@ function migrar(S) {
         }]
       : [];
   }
+  // O mesmo acerto do ano nas dívidas (itens, pagamentos e primeira parcela).
+  const ano = (o, k) => {
+    if (!/^00\d\d-/.test(o[k] || '')) return;
+    const c = arrumarData((o[k] + '-01').slice(0, 10));
+    if (c) o[k] = c.slice(0, o[k].length);
+  };
+  S.dividas.forEach((dv) => {
+    (dv.itens || []).forEach((i) => ano(i, 'dt'));
+    (dv.pagamentos || []).forEach((p) => {
+      ano(p, 'dt');
+      ano(p, 'm');
+      (p.ps || []).forEach((_, i) => ano(p.ps, i));
+    });
+    if (dv.parc) ano(dv.parc, 'ini');
+  });
   S.lista = S.lista || [];
   S.str = S.str || [];
   if (!S.assin) {

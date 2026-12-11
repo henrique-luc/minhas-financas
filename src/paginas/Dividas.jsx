@@ -10,7 +10,7 @@ import {
   TIPOS, acertar, agendaMes, alternarAuto, antecipar, faltaItem, pagar, pagarProxima, quitada, quitadaEm, resumo, situacaoItens, tipoDe, valorAcerto,
 } from '../lib/dividas.js';
 import { corPessoa, nomesPessoas } from '../lib/ajustes.js';
-import { MN, R, addM, br, ev, hoje, lbl, mesAtual, sum, uid } from '../lib/util.js';
+import { MN, R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, Vazio } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -592,7 +592,12 @@ function NovoPagamento({ dv, volta, item = '' }) {
       toast('Informe um valor maior que zero.');
       return;
     }
-    const pg = { id: uid(), v: valor, dt: dt || hoje(), m: (dt || hoje()).slice(0, 7) };
+    const data = dt ? arrumarData(dt) : hoje();
+    if (!data) {
+      toast('Confira o ano da data.');
+      return;
+    }
+    const pg = { id: uid(), v: valor, dt: data, m: data.slice(0, 7) };
     if (it) pg.it = it;
     dv.pagamentos.push(pg);
     commit();
@@ -637,7 +642,12 @@ function MaisItem({ dv, volta, item }) {
       toast('Informe um valor maior que zero.');
       return;
     }
-    const novo = { d: d.trim() || (pagou ? 'Conta' : 'Empréstimo'), v: valor, dt: dt || hoje() };
+    const data = !dt ? hoje() : item && dt === item.dt ? dt : arrumarData(dt);
+    if (!data) {
+      toast('Confira o ano da data.');
+      return;
+    }
+    const novo = { d: d.trim() || (pagou ? 'Conta' : 'Empréstimo'), v: valor, dt: data };
     if (item) Object.assign(item, novo);
     else dv.itens.push({ id: uid(), ...novo });
     commit();
@@ -716,13 +726,14 @@ function FormDivida({ id, volta }) {
   const [dia, setDia] = useState(dv ? String((dv.parc ? p0.dia : dv.dia) || '') : '');
   const [pv, setPv] = useState(num(p0.v || 0));
   const [pn, setPn] = useState(p0.n ? String(p0.n) : '');
-  const [ini, setIni] = useState(p0.ini || mesAtual());
+  const [iniCampo, setIni] = useState(p0.ini || mesAtual());
+  const ini = arrumarData(iniCampo + '-01').slice(0, 7); // '' se o ano não fizer sentido
   const [antes, setAntes] = useState(p0.antes != null ? String(p0.antes) : '');
   const [pegou, setPegou] = useState(num(p0.pegou || 0));
   const [auto, setAuto] = useState(dv ? !!p0.auto : true);
   const nomes = nomesPessoas();
   const nParc = Math.floor(+pn) || 0;
-  const sugAntes = jaPassaram(ini, nParc);
+  const sugAntes = ini ? jaPassaram(ini, nParc) : 0;
 
   const salvar = () => {
     const n = nome.trim();
@@ -738,7 +749,7 @@ function FormDivida({ id, volta }) {
         return;
       }
       if (!/^\d{4}-\d{2}$/.test(ini)) {
-        toast('Informe o mês da primeira parcela.');
+        toast(iniCampo ? 'Confira o ano da primeira parcela.' : 'Informe o mês da primeira parcela.');
         return;
       }
       const ant = Math.max(0, Math.min(nParc, antes.trim() === '' ? sugAntes : Math.floor(+antes) || 0));
@@ -768,7 +779,12 @@ function FormDivida({ id, volta }) {
           toast('Informe quanto foi.');
           return;
         }
-        const novo = { id: uid(), pessoa: n, tipo, itens: [{ id: uid(), d: oque.trim() || (tipo === 'pagou' ? 'Conta' : 'Empréstimo'), v, dt: quando || hoje() }], pagamentos: [] };
+        const data = quando ? arrumarData(quando) : hoje();
+        if (!data) {
+          toast('Confira o ano da data.');
+          return;
+        }
+        const novo = { id: uid(), pessoa: n, tipo, itens: [{ id: uid(), d: oque.trim() || (tipo === 'pagou' ? 'Conta' : 'Empréstimo'), v, dt: data }], pagamentos: [] };
         if (tipo === 'emp' && m > 0) {
           novo.mensal = m;
           if (d) novo.dia = d;
@@ -804,7 +820,7 @@ function FormDivida({ id, volta }) {
             <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Empréstimo Nubank" autoFocus={!dv} />
             <Campo rotulo="Valor da parcela (R$)" inputMode="decimal" value={pv} onChange={(e) => setPv(e.target.value)} />
             <Campo rotulo="Quantas parcelas" type="number" min="1" value={pn} onChange={(e) => setPn(e.target.value)} />
-            <Campo rotulo="Primeira parcela" type="month" value={ini} onChange={(e) => setIni(e.target.value)} />
+            <Campo rotulo="Primeira parcela" type="month" value={iniCampo} onChange={(e) => setIni(e.target.value)} />
             <Campo rotulo="Dia do pagamento" type="number" min="1" max="31" value={dia} onChange={(e) => setDia(e.target.value)} />
             <Campo rotulo="Quantas já pagou" type="number" min="0" value={antes} onChange={(e) => setAntes(e.target.value)} placeholder={String(sugAntes)} />
             <Campo rotulo="Quanto pegou (opcional, para ver os juros)" inputMode="decimal" value={pegou} onChange={(e) => setPegou(e.target.value)} />

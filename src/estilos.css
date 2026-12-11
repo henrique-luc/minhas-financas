@@ -190,7 +190,7 @@ input:disabled,select:disabled{opacity:.4;cursor:not-allowed}
 .mt{display:contents}
 .n b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .n small{display:block;color:var(--tinta-suave);font-size:12px}
-.dt,.pa{font-size:13px;color:var(--tinta-suave)}.pa{text-align:center}
+.dt,.pa{font-size:13px;color:var(--tinta-suave)}.dt small{display:block;font-size:12px}.pa{text-align:center}
 .ct{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pg .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .ac{display:flex;justify-content:flex-end}

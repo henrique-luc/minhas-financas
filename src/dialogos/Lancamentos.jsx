@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { ofs, ovs, formasPagamento, proximasParcelas } from '../lib/calc.js';
-import { R, ev, hoje, lbl, sum, uid, valorCampo } from '../lib/util.js';
+import { R, arrumarData, ev, hoje, lbl, sum, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
 import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
@@ -39,12 +39,17 @@ export function EditarLancamento({ id }) {
       toast('Preencha a descrição e um valor maior que zero.');
       return false;
     }
+    const data = dt && dt !== t.date ? arrumarData(dt) : t.date;
+    if (!data) {
+      toast('Confira o ano da data.');
+      return false;
+    }
     if (ovs(t) > valor + 0.004) {
       toast('A soma das partes das outras pessoas passa do novo valor. Ajuste primeiro a divisão.');
       return false;
     }
     t.d = d.trim();
-    t.date = dt || t.date;
+    t.date = data;
     t.v = valor;
     if (invOuDivida) t.k = k;
     if (gasto) {

@@ -37,6 +37,18 @@ export function br(s) {
   return p[2] + '/' + p[1];
 }
 
+/**
+ * Confere o ano de uma data "AAAA-MM-DD" digitada. O campo de data aceita "26"
+ * e grava o ano 0026: vira 2026. Devolve '' se o ano não fizer sentido.
+ */
+export function arrumarData(s) {
+  const m = /^(\d{4,6})(-\d\d-\d\d)$/.exec(s || '');
+  if (!m) return '';
+  let a = +m[1];
+  if (a >= 20 && a < 100) a += 2000;
+  return a >= 2000 && a <= 2100 ? a + m[2] : '';
+}
+
 export function sum(a) {
   return a.reduce((x, t) => x + t.v, 0);
 }

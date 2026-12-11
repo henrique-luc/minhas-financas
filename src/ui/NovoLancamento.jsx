@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento, parcelas } from '../lib/calc.js';
 import { faltaItem, quitada, resumo, situacaoItens } from '../lib/dividas.js';
-import { R, addM, ev, hoje, lbl, resolverConta, sum, uid } from '../lib/util.js';
+import { R, addM, arrumarData, ev, hoje, lbl, resolverConta, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from './contexto.jsx';
 import Icone from './Icone.jsx';
 import { SelectCategoria } from './comuns.jsx';
@@ -162,7 +162,11 @@ export function NovoLancamento({ tipo } = {}) {
 
   const adicionar = () => {
     const v = ev(f.v);
-    const dt = f.dt || ym + '-01';
+    const dt = f.dt ? arrumarData(f.dt) : ym + '-01';
+    if (!dt) {
+      toast('Confira o ano da data.');
+      return;
+    }
     const k = f.k;
     if (k === 'divpag') {
       if (!(v > 0)) {

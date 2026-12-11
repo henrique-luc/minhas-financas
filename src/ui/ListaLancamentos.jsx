@@ -90,7 +90,11 @@ export function Linha({ t, s, etiqueta = '' }) {
         {t.x && t.x.length > 0 && <small>inclui extras: {t.x.map((v) => '+' + R(v)).join(' ')}</small>}
       </span>
       <div className="mt">
-        <span className="dt">{br(t.date)}</span>
+        <span className="dt">
+          {br(t.date)}
+          {/* Ano diferente do mês em que o lançamento está: mostra, porque muda a ordem */}
+          {t.m && t.date.slice(0, 4) !== t.m.slice(0, 4) && <small>{t.date.slice(0, 4)}</small>}
+        </span>
         {s !== 1 && (
           <>
             <span className="ct">{t.c}</span>
