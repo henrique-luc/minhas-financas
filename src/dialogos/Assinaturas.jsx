@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { CFGK, aPeople, cfgFor, meNorm, respAuto } from '../lib/calc.js';
-import { MN, R, addM, ev, lbl, mIdx, mkm, norm, uid, valorCampo } from '../lib/util.js';
+import { CASH, MN, R, addM, ev, lbl, mIdx, mkm, norm, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, copiarTexto } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -212,7 +212,7 @@ export function FormAssinatura({ id }) {
         <label className="fl note">
           <b className="ft">Valer a partir de</b>
           <span className="hint">
-            Mudanças de valor, cartão, dia, divisão e participantes valem a partir deste mês, e os meses anteriores não mudam. Apague a data para valer em todos os meses, inclusive os passados.
+            Mudanças de valor, pagamento, dia, divisão e participantes valem a partir deste mês, e os meses anteriores não mudam. Apague a data para valer em todos os meses, inclusive os passados.
           </span>
           <input type="month" value={aPartir} onChange={(e) => setAPartir(e.target.value)} />
         </label>
@@ -226,14 +226,15 @@ export function FormAssinatura({ id }) {
           <input inputMode="text" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
         </CampoAssin>
         <label className="fl">
-          <b className="ft">Cartão</b>
+          <b className="ft">Pagamento</b>
           <select value={cartao} onChange={(e) => escolherCartao(e.target.value)}>
             <option value="">(definir depois)</option>
+            {CASH.map((x) => <option key={x}>{x}</option>)}
             {S.cards.filter((c) => !c.arq || c.n === cartao).map((c) => <option key={c.n}>{c.n}</option>)}
           </select>
         </label>
       </div>
-      <CampoAssin titulo="Dia da cobrança" dica="Preenchido com o vencimento do cartão; você pode mudar.">
+      <CampoAssin titulo="Dia da cobrança" dica={CASH.includes(cartao) ? 'O dia em que você paga.' : 'Preenchido com o vencimento do cartão; você pode mudar.'}>
         <input inputMode="numeric" placeholder="1 a 31" value={dia} onChange={(e) => setDia(e.target.value)} />
       </CampoAssin>
 

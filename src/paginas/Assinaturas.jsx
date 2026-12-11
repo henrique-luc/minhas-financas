@@ -8,7 +8,7 @@ import { S, commit, useDados } from '../lib/store.js';
 import {
   aPeople, abatimentos, asCalc, cfgFor, chaveReceber, contrato, devidos, mensagemCobranca, mensagemCobrarTudo, mesesTxt, mudancasPreco, nextCharge, pc, pnome, respDe,
 } from '../lib/calc.js';
-import { MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
+import { CASH, MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Chip, Vazio } from '../ui/comuns.jsx';
 import { FormAssinatura, EscolherResponsavel, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
@@ -29,7 +29,7 @@ function quando(A, ym) {
   if (!a.dia || ym !== mesAtual()) return null;
   const d = diaNoMes(a.dia, ym);
   const h = +hoje().slice(8);
-  if (d < h) return { txt: a.cartao ? 'já caiu no ' + a.cartao : 'já passou', passou: true };
+  if (d < h) return a.cartao && !CASH.includes(a.cartao) ? { txt: 'já caiu no ' + a.cartao, curto: 'já caiu no cartão', passou: true } : { txt: 'já passou', passou: true };
   const n = nextCharge(a);
   if (!n) return null;
   if (n.dias === 0) return { txt: 'hoje', urg: true };
@@ -220,7 +220,7 @@ function LinhaAssinatura({ A }) {
       </span>
       <span className="n">
         <b className="dia-c">{a.dia ? 'dia ' + a.dia : '—'}</b>
-        {q && <small className={q.urg ? 'urg' : ''}>{q.passou ? 'já caiu no cartão' : q.txt}</small>}
+        {q && <small className={q.urg ? 'urg' : ''}>{q.curto || q.txt}</small>}
       </span>
       <span className="v sua">
         {enc ? '—' : R(r.sua)}
@@ -253,7 +253,7 @@ function Cobrancas({ A }) {
       {l.map(({ A: a, c }) => {
         const q = quando(a, ym);
         const r = asCalc(a, ym);
-        const sub = [q && (q.urg ? <b key="q" className="urg">{q.txt}</b> : q.txt), !q?.passou && c.cartao, c.modo === 'rodizio' && r.resp === 'Eu' ? 'você paga' : null].filter(Boolean);
+        const sub = [q && (q.urg ? <b key="q" className="urg">{q.txt}</b> : q.txt), !q?.curto && c.cartao, c.modo === 'rodizio' && r.resp === 'Eu' ? 'você paga' : null].filter(Boolean);
         return (
           <div key={a.id} className={'cob' + (q && q.passou ? ' feito' : '')}>
             <span className="cob-d">{c.dia ? diaNoMes(c.dia, ym) : '—'}<small>{mes3(ym)}</small></span>
@@ -345,7 +345,7 @@ function DetalheAssinatura({ id }) {
       <div className="det-as">
         <p style={{ margin: '0 0 12px' }}><b>{R(a.v)}</b> por mês</p>
         <div className="dg">
-          <div><small className="lb">Cartão</small>{a.cartao ? <Chip n={a.cartao} /> : <span className="mu">definir em Editar</span>}</div>
+          <div><small className="lb">Pagamento</small>{a.cartao ? <Chip n={a.cartao} /> : <span className="mu">definir em Editar</span>}</div>
           <div><small className="lb">Cobra</small><div>{a.dia ? 'dia ' + a.dia : '—'}</div></div>
           <div><small className="lb">Divisão</small><div>{a.modo === 'rodizio' ? 'Rodízio' : a.modo === 'igual' ? 'Dividir igual' : 'Só eu pago'}</div></div>
           <div>
