@@ -32,6 +32,7 @@ export default function Ajustes() {
       <div className="col-lado">
         <div className="lado-fim">
           <Aparencia />
+          <Lembrete />
           <SeusDados />
           <Sobre />
         </div>
@@ -622,6 +623,34 @@ function useInfoApp() {
     };
   }, []);
   return info;
+}
+
+// Aviso do Windows para quem está há dias sem abrir o programa (veja main.js).
+function Lembrete() {
+  const { toast } = useUI();
+  const info = useInfoApp();
+  const [novo, setNovo] = useState(null);
+  if (!info || info.lembrete == null) return null; // Mac e navegador
+  const mudar = async (dias) => {
+    if (!(await app.mudarLembrete(dias))) return;
+    setNovo(dias);
+    toast(dias ? 'Lembrete: ' + dias + ' dias sem abrir.' : 'Lembrete desligado.');
+  };
+  return (
+    <section className="sec">
+      <h2>Lembrete</h2>
+      <div className="aj-opc">
+        <b>Avisar quando eu ficar sem abrir</b>
+        <small className="mu">Ao ligar o computador, o Windows mostra uma notificação se faz tempo que você não abre o Coffree.</small>
+        <div className="aj-linha">
+          <select aria-label="Avisar quando eu ficar sem abrir" value={novo ?? info.lembrete} onChange={(e) => mudar(+e.target.value)}>
+            <option value={0}>Não avisar</option>
+            {[3, 7, 15, 30].map((d) => <option key={d} value={d}>Depois de {d} dias</option>)}
+          </select>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function SeusDados() {

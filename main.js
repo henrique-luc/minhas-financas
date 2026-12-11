@@ -5,9 +5,10 @@
 //  - guarda os dados no próprio computador (o localStorage do programa fica na
 //    pasta de dados do usuário, que NÃO é apagada quando o programa é atualizado);
 //  - faz uma cópia de segurança automática por dia;
-//  - verifica e instala atualizações sozinho (electron-updater).
+//  - verifica e instala atualizações sozinho (electron-updater);
+//  - no Windows, lembra quem está há dias sem abrir o programa.
 
-const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain } = require("electron");
+const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, Notification } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
@@ -15,7 +16,11 @@ const fs = require("fs");
 // Mesma chave usada em app/index.html (variável K). Se mudar lá, mude aqui.
 const CHAVE = "fin_v1";
 
+// Como o Windows abre o programa ao ligar, só para ver se precisa lembrar.
+const ARG_LEMBRETE = "--lembrete";
+
 let janela = null;
+let aviso = null; // a notificação, guardada para não se perder antes do clique
 let verificacaoManual = false;
 
 // PASTA DE DADOS: o Electron escolhe a pasta pelo nome do programa. Até a 1.5 o
@@ -33,17 +38,31 @@ app.setAppUserModelId("com.minhasfinancas.app");
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (janela) {
-      if (janela.isMinimized()) janela.restore();
-      janela.focus();
-    }
+  app.on("second-instance", (_e, argumentos) => {
+    // O Windows abriu o programa só para o lembrete, mas ele já está aberto.
+    if (argumentos.includes(ARG_LEMBRETE)) return;
+    abrirOuFocar();
   });
-  app.whenReady().then(iniciar);
+  app.whenReady().then(() => (process.argv.includes(ARG_LEMBRETE) ? lembrar() : iniciar()));
   app.on("window-all-closed", () => app.quit());
 }
 
+let iniciado = false;
+
+function abrirOuFocar() {
+  if (!janela) {
+    if (app.isReady()) iniciar();
+    return;
+  }
+  if (janela.isMinimized()) janela.restore();
+  janela.focus();
+}
+
 function iniciar() {
+  if (iniciado) return;
+  iniciado = true;
+  if (aviso) aviso.close();
+
   // O app não precisa de câmera, microfone, localização etc.
   session.defaultSession.setPermissionRequestHandler((_wc, _permissao, resposta) => resposta(false));
 
@@ -55,6 +74,9 @@ function iniciar() {
   }
 
   criarJanela();
+  anotarUso();
+  janela.on("focus", anotarUso);
+  ligarLembreteNaPrimeiraVez();
   Menu.setApplicationMenu(montarMenu());
   iniciarAtualizacoes();
 
@@ -115,6 +137,7 @@ function criarJanela() {
       console.error("Backup ao fechar falhou:", erro);
     }
     session.defaultSession.flushStorageData();
+    anotarUso();
     janela.__podeFechar = true;
     janela.close();
   });
@@ -247,6 +270,96 @@ async function importarBackup() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Lembrete de quem está há dias sem abrir o programa (só no Windows)
+//
+// Fechado, o programa não avisa nada. Por isso o Windows o abre com "--lembrete"
+// ao ligar o computador: ele confere a última vez de uso, sem abrir janela, e
+// fecha sozinho (ou mostra a notificação, se passou do prazo).
+//
+// lembrete.json: { dias (0 = desligado), uso, aviso, exe (já registrado) }
+// ---------------------------------------------------------------------------
+function lerLembrete() {
+  try {
+    const l = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "lembrete.json"), "utf8"));
+    return { dias: 7, ...l };
+  } catch {
+    return { dias: 7 };
+  }
+}
+
+function mudarLembrete(mudancas) {
+  try {
+    const l = { ...lerLembrete(), ...mudancas };
+    fs.writeFileSync(path.join(app.getPath("userData"), "lembrete.json"), JSON.stringify(l), "utf8");
+  } catch (erro) {
+    console.error("Lembrete:", erro);
+  }
+}
+
+function anotarUso() {
+  mudarLembrete({ uso: Date.now() });
+}
+
+// Dias de calendário, para "ontem à noite" contar como 1.
+function diasDesde(ms) {
+  const dia = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((dia(new Date()) - dia(new Date(ms))) / 864e5);
+}
+
+function registrarLembrete(ligado) {
+  if (process.platform !== "win32" || !app.isPackaged) return;
+  app.setLoginItemSettings({ openAtLogin: ligado, name: "Coffree", path: process.execPath, args: [ARG_LEMBRETE] });
+  mudarLembrete({ exe: process.execPath });
+}
+
+// Só uma vez: se a pessoa desligar o Coffree nos aplicativos de inicialização do
+// Windows, o programa não o liga de novo.
+function ligarLembreteNaPrimeiraVez() {
+  const l = lerLembrete();
+  if (l.dias && l.exe !== process.execPath) registrarLembrete(true);
+}
+
+function lembrar() {
+  const l = lerLembrete();
+  const passou = () => {
+    const dias = l.dias && l.uso ? diasDesde(l.uso) : 0;
+    return dias >= l.dias && dias > 0 && !(l.aviso > l.uso && diasDesde(l.aviso) < 3);
+  };
+  if (!passou() || !Notification.isSupported()) {
+    app.quit();
+    return;
+  }
+  // Espera o Windows terminar de ligar. Se a pessoa abrir o programa antes, não avisa.
+  setTimeout(() => {
+    if (iniciado) return;
+    const dias = diasDesde(l.uso);
+    aviso = new Notification({
+      title: `Faz ${dias} ${dias === 1 ? "dia" : "dias"} que você não abre o Coffree`,
+      body: "Quer anotar os gastos desse tempo? Clique para abrir.",
+      icon: path.join(__dirname, "build", "icon.png"),
+    });
+    aviso.on("click", abrirOuFocar);
+    aviso.show();
+    mudarLembrete({ aviso: Date.now() });
+    // Continua em segundo plano por 1 hora, para o clique na notificação funcionar.
+    // Depois disso ela sai da central de notificações, onde não abriria mais nada.
+    setTimeout(() => {
+      if (iniciado) return;
+      aviso.close();
+      setTimeout(() => iniciado || app.quit(), 2000);
+    }, 60 * 60 * 1000);
+  }, 20000);
+}
+
+ipcMain.handle("mudar-lembrete", (_e, dias) => {
+  if (![0, 3, 7, 15, 30].includes(dias)) return false;
+  const antes = lerLembrete().dias;
+  mudarLembrete({ dias });
+  if (!antes !== !dias) registrarLembrete(dias > 0);
+  return true;
+});
+
 // Pedidos da página Ajustes (veja preload.js). Nenhum deles recebe caminho
 // de arquivo da tela: quem escolhe onde salvar ou o que abrir é sempre a
 // janela do sistema.
@@ -261,7 +374,7 @@ ipcMain.handle("info-app", () => {
   } catch {
     // sem pasta ainda
   }
-  return { versao: app.getVersion(), instalado: app.isPackaged, ultimaCopia, copias };
+  return { versao: app.getVersion(), instalado: app.isPackaged, ultimaCopia, copias, lembrete: process.platform === "win32" ? lerLembrete().dias : null };
 });
 ipcMain.handle("salvar-copia", async () => {
   await backupAutomatico();

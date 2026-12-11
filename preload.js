@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("coffree", {
   salvarCopia: () => ipcRenderer.invoke("salvar-copia"),
   restaurarCopia: () => ipcRenderer.invoke("restaurar-copia"),
   abrirPastaCopias: () => ipcRenderer.invoke("abrir-pasta-copias"),
+  mudarLembrete: (dias) => ipcRenderer.invoke("mudar-lembrete", dias),
   verificarAtualizacoes: () => ipcRenderer.invoke("verificar-atualizacoes"),
   salvarPlanilha: (nome, texto) => ipcRenderer.invoke("salvar-planilha", nome, texto),
 });
