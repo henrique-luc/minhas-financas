@@ -9,6 +9,7 @@ import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
 import Icone, { GraoCofre } from './ui/Icone.jsx';
 import Abertura from './ui/Abertura.jsx';
 import Atualizacao from './ui/Atualizacao.jsx';
+import AvisoCopia from './ui/AvisoCopia.jsx';
 import Mes from './paginas/Mes.jsx';
 import Ano from './paginas/Ano.jsx';
 import Metas from './paginas/Metas.jsx';
@@ -65,7 +66,10 @@ function Tela() {
       <div id="dlg">{dialogo}</div>
       <div id="toast" hidden={!aviso} role="status">{aviso}</div>
       <ListaPessoas />
-      <Atualizacao />
+      <div className="cantinho">
+        <AvisoCopia />
+        <Atualizacao />
+      </div>
       <Abertura />
     </div>
   );

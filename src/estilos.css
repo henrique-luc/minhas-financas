@@ -284,8 +284,9 @@ input:disabled,select:disabled{opacity:.4;cursor:not-allowed}
 @keyframes ab-tremor{0%{transform:scale(1)}40%{transform:scale(1.05,.95)}70%{transform:scale(.98,1.02)}100%{transform:scale(1)}}
 @keyframes ab-aparece{to{opacity:1}}
 @keyframes ab-letra{0%{opacity:0;transform:translateY(18px)}100%{opacity:1;transform:translateY(0)}}
-/* ---------- Aviso de atualização (canto inferior direito) ---------- */
-.atualiza{position:fixed;right:20px;bottom:20px;z-index:70;display:flex;align-items:flex-start;gap:12px;width:340px;max-width:calc(100vw - 40px);background:var(--superficie);color:var(--tinta);border:2.5px solid var(--tinta);border-radius:18px;padding:12px 8px 12px 14px;box-shadow:4px 4px 0 var(--sombra);animation:at-entra .35s cubic-bezier(.2,1.4,.4,1) both}
+/* ---------- Avisos no canto inferior direito (atualização e cópia que falhou) ---------- */
+.cantinho{position:fixed;right:20px;bottom:20px;z-index:70;display:flex;flex-direction:column;align-items:flex-end;gap:12px;max-width:calc(100vw - 40px)}
+.atualiza{position:relative;display:flex;align-items:flex-start;gap:12px;width:340px;max-width:calc(100vw - 40px);background:var(--superficie);color:var(--tinta);border:2.5px solid var(--tinta);border-radius:18px;padding:12px 8px 12px 14px;box-shadow:4px 4px 0 var(--sombra);animation:at-entra .35s cubic-bezier(.2,1.4,.4,1) both}
 .atualiza .xicara{flex:none;margin-top:2px}
 .atualiza-txt{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
 .atualiza-txt b{font:600 16px var(--f-titulo)}
@@ -298,7 +299,7 @@ input:disabled,select:disabled{opacity:.4;cursor:not-allowed}
 /* ---------- Novo lançamento: botão flutuante e diálogo ---------- */
 .fab{position:fixed;right:28px;bottom:28px;z-index:40;min-height:58px;padding:0 24px 0 18px;border-radius:99px;font-size:18px;box-shadow:5px 5px 0 var(--sombra);gap:10px}
 main.pg-mes{padding-bottom:120px} /* o botão não tampa o fim da lista */
-.app:has(.fab) .atualiza{bottom:104px}
+.app:has(.fab) .cantinho{bottom:104px}
 .box:has(.novo){max-width:580px}
 .tipos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:14px}
 .tipos .seg{text-align:center;font:600 14px var(--f-titulo);padding:8px 4px;box-shadow:2px 2px 0 var(--sombra)}
@@ -620,3 +621,11 @@ main.pg-cfg{max-width:1520px}
 /* Mês: pagamentos de dívidas que ainda faltam (2.8.1) */
 .dv-apagar{border:2px dashed var(--tracejado);border-radius:14px;padding:8px 12px;margin:0 0 12px}
 .dv-apagar-t{display:block;font-size:13px;margin-bottom:2px}
+
+/* ---------- Aviso de cópia automática que falhou ---------- */
+.aviso-copia{position:relative;display:flex;align-items:flex-start;gap:12px;width:340px;max-width:calc(100vw - 40px);background:var(--saida-suave);color:var(--tinta);border:2.5px solid var(--tinta);border-radius:18px;padding:12px 8px 12px 16px;box-shadow:4px 4px 0 var(--sombra);animation:at-entra .35s cubic-bezier(.2,1.4,.4,1) both}
+.aviso-copia .atualiza-txt span{color:var(--tinta)}
+.aviso-copia .x{color:var(--tinta-suave);margin:-4px 0 0}
+.aj-falha{display:flex;flex-direction:column;gap:3px;background:var(--saida-suave);border:2px solid var(--tinta);border-radius:14px;padding:10px 12px;margin-bottom:4px}
+.aj-falha span{font-size:13px}
+.aj-ok.velha{color:var(--tinta-suave)}

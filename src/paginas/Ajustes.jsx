@@ -11,6 +11,7 @@ import {
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { copiarTexto } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
+import { useFalhaCopia } from '../ui/AvisoCopia.jsx';
 
 // Ponte com o programa instalado (preload.js). No navegador (npm run dev) não existe.
 const app = typeof window !== 'undefined' && window.coffree && window.coffree.infoApp ? window.coffree : null;
@@ -656,6 +657,7 @@ function Lembrete() {
 function SeusDados() {
   const { abrir, toast } = useUI();
   const info = useInfoApp();
+  const falha = useFalhaCopia();
   const anos = anosComDados();
   const [ano, setAno] = useState(anos[0]);
   const meses = S.tx.map((t) => t.m || (t.date || '').slice(0, 7)).filter(Boolean).sort();
@@ -691,8 +693,14 @@ function SeusDados() {
       {app ? (
         <>
           <div className="aj-copia">
+            {falha ? (
+              <div className="aj-falha" role="alert">
+                <b>A última cópia automática falhou ({horaCopia(falha.quando).replace(/^de /, '')})</b>
+                <span>{falha.motivo} Enquanto isso, salve uma cópia em arquivo abaixo. O app tenta de novo a cada 6 horas e ao fechar.</span>
+              </div>
+            ) : null}
             {info && info.ultimaCopia ? (
-              <span className="aj-ok"><Icone n="ok" tam={16} /> Cópia automática {horaCopia(info.ultimaCopia)}</span>
+              <span className={falha ? 'aj-ok velha' : 'aj-ok'}>{falha ? null : <Icone n="ok" tam={16} />} {falha ? 'Última cópia que deu certo' : 'Cópia automática'} {horaCopia(info.ultimaCopia)}</span>
             ) : (
               <b>Cópias automáticas</b>
             )}

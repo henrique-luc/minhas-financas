@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld("coffree", {
   // Estado atual (caso a tela abra depois que o download começou).
   estadoAtualizacao: () => ipcRenderer.invoke("estado-atualizacao"),
   instalarAgora: () => ipcRenderer.invoke("instalar-agora"),
+  // Recebe { quando, motivo } quando a cópia automática falha, e null quando volta a funcionar.
+  aoFalharCopia: (cb) => {
+    const ouvinte = (_e, dados) => cb(dados);
+    ipcRenderer.on("falha-copia", ouvinte);
+    return () => ipcRenderer.removeListener("falha-copia", ouvinte);
+  },
   // Página Ajustes
   infoApp: () => ipcRenderer.invoke("info-app"),
   salvarCopia: () => ipcRenderer.invoke("salvar-copia"),

@@ -30,6 +30,9 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      - name: Testar as contas (se falhar, não publica)
+        run: npm test
+
       - name: Gerar o app (React)
         run: npm run build
 

@@ -48,6 +48,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 let iniciado = false;
+let falhaCopia = null; // { quando, motivo } da última cópia automática que deu erro
 
 function abrirOuFocar() {
   if (!janela) {
@@ -177,18 +178,39 @@ async function lerDados() {
 async function backupAutomatico() {
   const dados = await lerDados();
   if (!dados) return;
-  const pasta = pastaBackups();
+  try {
+    const pasta = pastaBackups();
 
-  fs.writeFileSync(path.join(pasta, "financas-ultimo.json"), dados, "utf8");
+    fs.writeFileSync(path.join(pasta, "financas-ultimo.json"), dados, "utf8");
 
-  const doDia = path.join(pasta, `financas-${dataHoje()}.json`);
-  if (!fs.existsSync(doDia)) fs.writeFileSync(doDia, dados, "utf8");
+    const doDia = path.join(pasta, `financas-${dataHoje()}.json`);
+    if (!fs.existsSync(doDia)) fs.writeFileSync(doDia, dados, "utf8");
 
-  const antigos = fs
-    .readdirSync(pasta)
-    .filter((nome) => /^financas-\d{4}-\d{2}-\d{2}\.json$/.test(nome))
-    .sort();
-  while (antigos.length > 30) fs.unlinkSync(path.join(pasta, antigos.shift()));
+    const antigos = fs
+      .readdirSync(pasta)
+      .filter((nome) => /^financas-\d{4}-\d{2}-\d{2}\.json$/.test(nome))
+      .sort();
+    while (antigos.length > 30) fs.unlinkSync(path.join(pasta, antigos.shift()));
+  } catch (erro) {
+    mudarFalhaCopia({ quando: Date.now(), motivo: motivoDoErro(erro) });
+    throw erro;
+  }
+  mudarFalhaCopia(null);
+}
+
+// Avisa a tela (canto do app e Ajustes) quando a cópia automática falha ou volta a funcionar.
+function mudarFalhaCopia(falha) {
+  if (!falha && !falhaCopia) return;
+  falhaCopia = falha;
+  if (janela && !janela.isDestroyed()) janela.webContents.send("falha-copia", falhaCopia);
+}
+
+function motivoDoErro(erro) {
+  const codigo = erro && erro.code;
+  if (codigo === "ENOSPC") return "O disco está cheio.";
+  if (codigo === "EACCES" || codigo === "EPERM" || codigo === "EROFS") return "O computador não deixou gravar na pasta das cópias.";
+  if (codigo === "EBUSY") return "Outro programa está usando a pasta das cópias.";
+  return "Erro ao gravar o arquivo" + (codigo ? " (" + codigo + ")" : "") + ".";
 }
 
 // Cópia de antes de atualizar. Ao fechar ou clicar em "Reiniciar agora", a versão
@@ -374,10 +396,14 @@ ipcMain.handle("info-app", () => {
   } catch {
     // sem pasta ainda
   }
-  return { versao: app.getVersion(), instalado: app.isPackaged, ultimaCopia, copias, lembrete: process.platform === "win32" ? lerLembrete().dias : null };
+  return { versao: app.getVersion(), instalado: app.isPackaged, ultimaCopia, copias, falhaCopia, lembrete: process.platform === "win32" ? lerLembrete().dias : null };
 });
 ipcMain.handle("salvar-copia", async () => {
-  await backupAutomatico();
+  try {
+    await backupAutomatico();
+  } catch {
+    // a falha já aparece na tela; o arquivo escolhido pela pessoa ainda pode dar certo
+  }
   return exportarBackup();
 });
 ipcMain.handle("restaurar-copia", () => importarBackup());
