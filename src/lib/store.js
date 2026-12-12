@@ -116,6 +116,8 @@ function migrar(S) {
     });
     if (dv.parc) ano(dv.parc, 'ini');
   });
+  // E nas datas de recebimento dos divididos.
+  Object.keys(S.rc || {}).forEach((k) => typeof S.rc[k] === 'string' && ano(S.rc, k));
   S.lista = S.lista || [];
   S.str = S.str || [];
   if (!S.assin) {

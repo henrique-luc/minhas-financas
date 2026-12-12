@@ -2,7 +2,7 @@
 // Tudo aqui só LÊ os dados (S); nada é alterado.
 
 import { S } from './store.js';
-import { CASH, CORES_PAGAMENTO, MN, R, addM, az, sum, lbl, mIdx, mkm, norm, mesAtual } from './util.js';
+import { CASH, CORES_PAGAMENTO, MN, R, addM, az, sum, lbl, mIdx, mkm, norm, mesAtual, hoje } from './util.js';
 import { previstas } from './entradasFixas.js';
 
 // ---------------------------------------------------------------------------
@@ -224,9 +224,11 @@ export function parcelas(dv) {
   l.forEach((x) => (porMes[x.m] = x));
   dv.pagamentos.forEach((pg) => (pg.ps || []).forEach((m) => porMes[m] && !porMes[m].pago && (porMes[m].pago = pg.id)));
   if (p.auto) {
+    // A parcela do mês só conta como paga a partir do dia dela.
     const cur = mesAtual();
+    const hj = hoje();
     l.forEach((x) => {
-      if (!x.pago && x.m >= (p.autoDesde || '') && x.m <= cur) x.pago = 'auto';
+      if (!x.pago && x.m >= (p.autoDesde || '') && (x.m < cur || (x.m === cur && diaNo(cur, p.dia) <= hj))) x.pago = 'auto';
     });
   }
   return l;

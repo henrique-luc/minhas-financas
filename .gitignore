@@ -6,3 +6,6 @@ dist/
 # Arquivos antigos com dados pessoais: NUNCA suba para o GitHub.
 /financas.html
 *.json.bak
+
+# Lista de tarefas pessoal (fica só neste computador)
+/TAREFAS.md

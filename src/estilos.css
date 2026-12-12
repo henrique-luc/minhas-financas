@@ -616,3 +616,7 @@ main.pg-cfg{max-width:1520px}
   .dv-parcs{grid-template-columns:repeat(4,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.ab-nome span,.ab-frase,.ab-xicara .espuma{opacity:1}.ab-grao,.ab-onda{display:none}}
+
+/* Mês: pagamentos de dívidas que ainda faltam (2.8.1) */
+.dv-apagar{border:2px dashed var(--tracejado);border-radius:14px;padding:8px 12px;margin:0 0 12px}
+.dv-apagar-t{display:block;font-size:13px;margin-bottom:2px}

@@ -178,7 +178,12 @@ export function EditarDataRecebimento({ chave }) {
       toast('Escolha a data.');
       return;
     }
-    S.rc[chave] = d;
+    const data = arrumarData(d);
+    if (!data) {
+      toast('Confira o ano da data.');
+      return;
+    }
+    S.rc[chave] = data;
     commit();
     fechar();
   };

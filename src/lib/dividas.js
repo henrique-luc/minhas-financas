@@ -56,7 +56,9 @@ export const quitada = (dv) => dividaTotal(dv) > 0.004 && dividaSaldo(dv) <= 0.0
 
 /**
  * O que pagar no mês m, em ordem de dia:
- * [{dv, dia, v, feito, parcela}]. Empréstimo sem valor combinado não entra (é "quando puder").
+ * [{dv, dia, v, feito, parcela, livre}]. Empréstimo sem valor combinado não entra.
+ * livre = "quando puder" (alguém pagou por você, sem combinado): aparece na
+ * lista, mas não soma no "Para pagar" do mês.
  */
 export function agendaMes(m) {
   const l = [];
@@ -72,7 +74,7 @@ export function agendaMes(m) {
       if (pagoMes > 0.004) l.push({ dv, dia: dv.dia || null, v: r2(pagoMes), feito: true });
       else if (saldo > 0.004) l.push({ dv, dia: dv.dia || null, v: r2(Math.min(dv.mensal, saldo)), feito: false });
     } else if (saldo > 0.004) {
-      l.push({ dv, dia: null, v: r2(saldo), feito: false });
+      l.push({ dv, dia: null, v: r2(saldo), feito: false, livre: true });
     }
   });
   return l.sort((a, b) => (a.dia || 99) - (b.dia || 99));

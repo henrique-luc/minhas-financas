@@ -4,7 +4,8 @@
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { calc, ofs, ovs } from '../lib/calc.js';
-import { MN, R, addM, br, lbl, mesAtual, norm, sum, uid } from '../lib/util.js';
+import { MN, R, addM, br, hoje, lbl, mesAtual, norm, sum, uid } from '../lib/util.js';
+import { agendaMes, pagar } from '../lib/dividas.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { Recolhivel, Vazio } from '../ui/comuns.jsx';
@@ -59,7 +60,7 @@ export default function Mes() {
               <ListaLancamentos arr={doTipo('inv')} pb={1} />
             </div>
           )}
-          {cf.dpx.length + cf.dvPag.length > 0 && <PagamentosDividas c={cf} />}
+          {(cf.dpx.length + cf.dvPag.length > 0 || (!buscando && dividasAPagar(ym).length > 0)) && <PagamentosDividas c={cf} buscando={buscando} />}
         </div>
         <div className="col-lado">
           <div className="lado-topo">
@@ -206,6 +207,7 @@ function Resumo({ c }) {
           )}
         </div>
         {comparacao}
+        <AvisoDividasAtrasadas />
         {c.prev > 0.004 && (
           <p>
             Previstas ainda não confirmadas: <b>{R(c.prev)}</b> ({c.prevLst.map((p) => p.d).join(', ')}). Com elas, o mês fecha com <b>{R(proj + c.prev)}</b>.
@@ -392,9 +394,40 @@ function LinhaRecebido({ g }) {
   );
 }
 
-function PagamentosDividas({ c }) {
-  const { sort } = useUI();
-  if (!c.dpx.length && !c.dvPag.length) return null;
+/**
+ * Pagamentos combinados em Dívidas (valor por mês ou parcela) que ainda não
+ * foram feitos no mês m. Só do mês atual em diante: num mês que já passou, o
+ * pagamento pode ter sido feito junto com o do mês seguinte.
+ * [{dv, dia, v, parcela, atrasado}]
+ */
+function dividasAPagar(m) {
+  const cur = mesAtual();
+  if (m < cur) return [];
+  const hj = +hoje().slice(8);
+  return agendaMes(m)
+    .filter((it) => !it.feito && !it.livre) // "quando puder" fica só em Dívidas
+    .map((it) => ({ ...it, atrasado: m === cur && !!it.dia && it.dia < hj }));
+}
+
+/** No resumo: pagamento de dívida que já venceu neste mês */
+function AvisoDividasAtrasadas() {
+  const { ym } = useUI();
+  const l = dividasAPagar(ym).filter((it) => it.atrasado);
+  if (!l.length) return null;
+  return (
+    <p>
+      <b>Atrasado:</b> {l.map((it) => it.dv.pessoa + ' (' + R(it.v) + ', venceu dia ' + it.dia + ')').join(', ')}.{' '}
+      <button type="button" className="lnk" onClick={() => irPara('sec-dv')}>Ver</button>
+    </p>
+  );
+}
+
+function PagamentosDividas({ c, buscando }) {
+  const { ym, sort, toast } = useUI();
+  const aPagar = buscando ? [] : dividasAPagar(ym);
+  if (!c.dpx.length && !c.dvPag.length && !aPagar.length) return null;
+  const hj = +hoje().slice(8);
+  const atual = ym === mesAtual();
   // Lançamentos do tipo "pagamento de dívida" e pagamentos registrados na página Dívidas, na mesma lista.
   const itens = c.dpx
     .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
@@ -402,8 +435,40 @@ function PagamentosDividas({ c }) {
   return (
     <div className="sec" id="sec-dv">
       <h2>Pagamentos de dívidas <span className="mu">{R(c.dvOut)} neste mês</span></h2>
-      <p className="mu hd">Quanto você devolveu neste mês a quem te emprestou dinheiro.</p>
-      <CabecalhoLista pb={1} />
+      <p className="mu hd">Quanto você pagou neste mês de empréstimos e parcelas.</p>
+      {aPagar.length > 0 && (
+        <div className="dv-apagar" aria-label="Ainda a pagar">
+          <b className="dv-apagar-t">Ainda a pagar</b>
+          {aPagar.map((it) => {
+            const n = it.dia - hj;
+            const quando = !it.dia ? 'sem dia combinado' : !atual ? 'dia ' + it.dia : it.atrasado ? 'venceu dia ' + it.dia : n === 0 ? 'vence hoje' : n === 1 ? 'vence amanhã' : 'vence em ' + n + ' dias';
+            return (
+              <div key={it.dv.id} className="cob dv-pg">
+                {it.dia ? <span className="cob-d">{it.dia}<small>{MN[+ym.slice(5) - 1].slice(0, 3).toLowerCase()}</small></span> : <span className="cob-d sem">sem<small>data</small></span>}
+                <span className="cob-n">
+                  <b>{it.dv.pessoa}</b>
+                  <small>
+                    <span className={it.atrasado || (atual && it.dia && n <= 1) ? 'urg' : ''}>{quando}</span>
+                    {' · ' + (it.parcela ? 'parcela ' + it.parcela + ' de ' + it.dv.parc.n : 'combinado')}
+                  </small>
+                </span>
+                <span className="v">{R(it.v)}</span>
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    pagar(it, ym);
+                    commit();
+                    toast('Pagamento de ' + R(it.v) + ' registrado.');
+                  }}
+                >
+                  Paguei
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {itens.length > 0 && <CabecalhoLista pb={1} />}
       {ordenar(itens, sort).map((i) => (i.t ? <Linha key={i.id} t={i.t} s={1} /> : <LinhaPagamentoDivida key={i.id} x={i.x} />))}
     </div>
   );

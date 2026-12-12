@@ -30,7 +30,9 @@ export default function Dividas() {
   const pago = Math.max(0, total - deve);
   const pct = total > 0 ? Math.round((pago / total) * 100) : 0;
   const agenda = agendaMes(ym);
-  const aPagar = sum(agenda.filter((x) => !x.feito));
+  const combinados = agenda.filter((x) => !x.livre);
+  const aPagar = sum(combinados.filter((x) => !x.feito));
+  const livres = sum(agenda.filter((x) => x.livre));
   const nomeMes = MN[+ym.slice(5) - 1].toLowerCase();
   const prev = rr.map((r) => r.quita).filter(Boolean).sort();
   const semPrevL = abertas.filter((dv, i) => !rr[i].quita).map((dv) => dv.pessoa);
@@ -55,7 +57,10 @@ export default function Dividas() {
               <div className="caixa">
                 <b>{R(aPagar)}</b>
                 <span>Para pagar em {nomeMes}</span>
-                <small>{agenda.length ? agenda.filter((x) => x.feito).length + ' de ' + agenda.length + (agenda.length === 1 ? ' pagamento' : ' pagamentos') : 'nada marcado'}</small>
+                <small>
+                  {combinados.length ? combinados.filter((x) => x.feito).length + ' de ' + combinados.length + (combinados.length === 1 ? ' pagamento' : ' pagamentos') : 'nada marcado'}
+                  {livres > 0.004 && <> · fora {R(livres)} quando puder</>}
+                </small>
               </div>
               <div className="caixa">
                 <b>{abertas.length ? (prev.length ? mesAno(prev[prev.length - 1]) : '—') : 'Tudo quitado'}</b>
