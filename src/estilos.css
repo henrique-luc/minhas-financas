@@ -629,3 +629,26 @@ main.pg-cfg{max-width:1520px}
 .aj-falha{display:flex;flex-direction:column;gap:3px;background:var(--saida-suave);border:2px solid var(--tinta);border-radius:14px;padding:10px 12px;margin-bottom:4px}
 .aj-falha span{font-size:13px}
 .aj-ok.velha{color:var(--tinta-suave)}
+
+/* ---------- Cartões estreitos ----------
+   Cada cartão (.sec) mede a própria largura: na coluna da direita do Mês ou com a
+   janela média, as listas usam a mesma arrumação das telas estreitas (nome
+   inteiro na 1ª linha, detalhes na 2ª) em vez de cortar o nome com "…". */
+.sec{container-type:inline-size}
+@container (max-width:820px){
+  .row.t,.row.t2,.row.t3{grid-template-columns:minmax(0,1fr) auto auto;row-gap:2px}
+  .row.t>.mt,.row.t2>.mt,.row.t3>.mt{display:flex;gap:10px;flex-wrap:wrap;grid-column:1/-1;grid-row:2;font-size:13px;align-items:center}
+  .row.t>.v,.row.t2>.v,.row.t3>.v{grid-column:2;grid-row:1}.row.t>.ac,.row.t2>.ac,.row.t3>.ac{grid-column:3;grid-row:1}
+  .row.th{display:none}
+}
+@container (max-width:560px){
+  .row.cat{grid-template-columns:minmax(0,1fr) 42px auto;row-gap:6px}.row.cat .pcn{grid-column:2;grid-row:1}.row.cat .v{grid-column:3;grid-row:1}.row.cat .bar{grid-column:1/-1;grid-row:2}
+}
+/* Divididos: quando não cabe, os botões descem para a linha de baixo. */
+.row.dvp{flex-wrap:wrap;row-gap:8px}
+.row.dvp>.d{flex:1 1 180px}
+.row.dvp>span:has(.btn){margin-left:auto}
+/* A coluna da direita do Mês rola sozinha: sobra espaço no fim para o botão "Novo lançamento". */
+@media (min-width:1440px){.app:has(.fab) .col-lado{padding-bottom:96px}}
+/* O valor ao lado do título não quebra no meio ("R$ 235,00 no / mês"). */
+.sec h2>.mu{white-space:nowrap}

@@ -1,7 +1,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dividaSaldo, dividaTotal, pagamentosDivida, parcelas } from '../src/lib/calc.js';
-import { agendaMes, pagar, quitada } from '../src/lib/dividas.js';
+import { agendaMes, pagar, quitada, quitadaEm } from '../src/lib/dividas.js';
 import { dados, hojeE, voltarRelogio } from './ajuda.mjs';
 
 afterEach(voltarRelogio);
@@ -73,4 +73,17 @@ test('empréstimo sem valor combinado não entra na agenda', () => {
   hojeE('2026-12-12');
   dados({ dividas: [{ id: 'e', pessoa: 'Tio', itens: [{ id: 'i', v: 300, dt: '2026-11-01' }], pagamentos: [] }] });
   assert.equal(agendaMes('2026-12').length, 0);
+});
+
+test('data de quitação: último pagamento, ou a última parcela se já estava tudo pago', () => {
+  hojeE('2026-12-12');
+  const S = dados({
+    dividas: [
+      parcelado({ n: 4, v: 100, ini: '2026-05', auto: false, antes: 4 }),
+      { id: 'e', pessoa: 'Júlia', itens: [{ id: 'i', v: 200, dt: '2026-08-01' }], pagamentos: [{ id: 'p1', v: 50, dt: '2026-08-20', m: '2026-08' }, { id: 'p2', v: 150, dt: '2026-09-15', m: '2026-09' }] },
+    ],
+  });
+  assert.equal(quitada(S.dividas[0]), true);
+  assert.equal(quitadaEm(S.dividas[0]), '2026-08');
+  assert.equal(quitadaEm(S.dividas[1]), '2026-09');
 });

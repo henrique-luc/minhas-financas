@@ -42,7 +42,9 @@ export function previsao(dv) {
 /** Mês em que foi quitada (último pagamento) */
 export function quitadaEm(dv) {
   const ms = pagamentosDivida(dv).map((p) => p.m).filter(Boolean).sort();
-  return ms[ms.length - 1] || '';
+  if (ms.length) return ms[ms.length - 1];
+  // Parcelado cadastrado com todas as parcelas já pagas: acabou no mês da última.
+  return dv.parc && dv.parc.ini ? addM(dv.parc.ini, dv.parc.n - 1) : '';
 }
 
 export function resumo(dv) {
