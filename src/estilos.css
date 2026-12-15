@@ -332,6 +332,7 @@ main.pg-mes{padding-bottom:120px} /* o botão não tampa o fim da lista */
 .filtro.on{background:var(--caramelo);color:#2A1A12;border-color:#2A1A12;box-shadow:2px 2px 0 var(--sombra)}
 .filtro.on small{color:#2A1A12}
 .filtro:disabled{opacity:.45;cursor:default}
+.tag.tag-par{display:none} /* só aparece na lista em duas linhas (ver "Cartões estreitos") */
 .tag{display:inline-block;font:600 11.5px var(--f-texto);color:var(--tinta-suave);border:1.5px solid var(--tracejado);border-radius:8px;padding:0 6px;margin-left:8px;vertical-align:1px;white-space:nowrap}
 .prev-acoes{display:flex;gap:8px;margin-top:6px}
 .prev-acoes .btn{box-shadow:2px 2px 0 var(--sombra)}
@@ -663,8 +664,11 @@ main.pg-cfg{max-width:1520px}
   .row .ac .vz{display:none}
   /* Data, categoria e cartão em colunas, para ficarem um embaixo do outro em todas as linhas.
      A coluna da data só alarga quando alguma linha do cartão mostra o ano. */
-  .row.t>.mt,.row.t3>.mt{display:grid;grid-template-columns:44px minmax(0,200px) auto auto;justify-content:start;align-items:center}
-  .sec:has(.dt small) .row.t>.mt,.sec:has(.dt small) .row.t3>.mt{grid-template-columns:86px minmax(0,200px) auto auto}
+  .row.t>.mt,.row.t3>.mt{display:grid;grid-template-columns:44px minmax(0,min(var(--ctw,200px),200px)) auto auto;justify-content:start;align-items:center}
+  /* Parcelados: a parcela vai para junto do nome (como em Todos) em vez de uma 4ª coluna solta */
+  .row.t .tag-par{display:inline-block}
+  .row.t .pa{display:none}
+  .sec:has(.dt small) .row.t>.mt,.sec:has(.dt small) .row.t3>.mt{grid-template-columns:86px minmax(0,min(var(--ctw,200px),200px)) auto auto}
   .row .dt{white-space:nowrap}
   .row .pg{min-width:0}
 }

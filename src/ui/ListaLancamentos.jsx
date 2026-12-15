@@ -83,7 +83,7 @@ export function Linha({ t, s, etiqueta = '' }) {
   return (
     <div className={'row ' + (s === 1 ? 't2' : s === 2 ? 't3' : 't')} style={cor ? { '--c': cor } : undefined}>
       <span className="n">
-        <b>{t.d}{etiqueta && <span className="tag">{etiqueta}</span>}</b>
+        <b>{t.d}{etiqueta && <span className="tag">{etiqueta}</span>}{s === 0 && t.par && <span className="tag tag-par">parcela {t.par}</span>}</b>
         {outros.length > 0 && (
           <small>com {outros.map((q) => q.w + ' ' + R(q.v)).join(', ')} (sua parte {R(t.v - ovs(t))})</small>
         )}

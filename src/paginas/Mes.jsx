@@ -118,7 +118,9 @@ function Gastos({ c, buscando, achados }) {
   const etiqueta = (t) => (filtro !== 'todos' ? '' : t.par ? 'parcela ' + t.par : t.k === 'fixo' ? 'fixo' : '');
 
   return (
-    <div className="sec" id="sec-gas">
+    // Largura da coluna da categoria (lista em duas linhas): a do nome mais comprido da lista,
+    // para o cartão não ficar longe de categorias curtas
+    <div className="sec" id="sec-gas" style={{ '--ctw': Math.max(6, ...lista.map((t) => (t.c || '').length)) + 2 + 'ch' }}>
       <div className="sec-top">
         <h2>Gastos <span className="tot-mu">{R(sum(gastos))}</span></h2>
         <input
