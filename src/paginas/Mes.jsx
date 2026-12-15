@@ -659,7 +659,7 @@ function Rosca({ cat, ck, total }) {
     const resto = ck.slice(MAX_FATIAS);
     fatias.push({ k: 'Outras (' + resto.length + ')', v: sum(resto.map((k) => ({ v: cat[k] }))) });
   }
-  const r = 70;
+  const r = 74; // anel mais fino que antes, para o valor caber no meio
   const C = 2 * Math.PI * r;
   const fol = fatias.length > 1 ? 3 : 0; // espaço entre as fatias
   let acc = 0;
@@ -679,7 +679,7 @@ function Rosca({ cat, ck, total }) {
                 r={r}
                 fill="none"
                 stroke={'var(--s' + (i + 1) + ')'}
-                strokeWidth={foco === i ? 34 : 28}
+                strokeWidth={foco === i ? 28 : 22}
                 strokeDasharray={Math.max(0, len - fol) + ' ' + (C - Math.max(0, len - fol))}
                 strokeDashoffset={-acc}
                 transform="rotate(-90 100 100)"
@@ -696,13 +696,13 @@ function Rosca({ cat, ck, total }) {
           {f ? (
             <>
               <span>{f.k}</span>
-              <b>{R(f.v)}</b>
+              <b className={R(f.v).length > 11 ? 'longo' : undefined}>{R(f.v)}</b>
               <span>{pct(f.v)}% dos gastos</span>
             </>
           ) : (
             <>
               <span>gastou</span>
-              <b>{R(total)}</b>
+              <b className={R(total).length > 11 ? 'longo' : undefined}>{R(total)}</b>
             </>
           )}
         </div>
