@@ -527,3 +527,59 @@ export function mudancasPreco(a) {
   const h = historicoPreco(a);
   return h.slice(1).map((x, i) => ({ m: x.de, de: h[i].v, para: x.v }));
 }
+
+// ---------------------------------------------------------------------------
+// Ano: os 12 meses lado a lado, para a página Ano.
+//   estado de cada mês: 'azul' / 'vermelho' (fechado, contando as faturas em aberto),
+//   'aberto' (mês atual), 'vazio' (sem lançamentos) ou 'futuro'.
+//   meta de guardar: S.ig[mês] quando definida; senão 10% das entradas (a da Jornada).
+// ---------------------------------------------------------------------------
+
+export function resumoAno(y) {
+  const atual = mesAtual();
+  const meses = [];
+  const cat = {};
+  for (let i = 1; i <= 12; i++) {
+    const m = y + '-' + String(i).padStart(2, '0');
+    const c = calc(m);
+    const gastos = sum(c.sp) + sum(c.abg);
+    const tem = c.ent > 0.004 || c.out > 0.004 || c.inv > 0.004 || gastos > 0.004;
+    const res = c.saldo - c.emAberto;
+    let estado = 'futuro';
+    if (m <= atual) estado = !tem ? 'vazio' : m === atual ? 'aberto' : res < -0.004 ? 'vermelho' : 'azul';
+    const metaPropria = S.ig && S.ig[m] > 0 ? S.ig[m] : 0;
+    const meta = metaPropria || c.ent * JORNADA_META;
+    meses.push({ m, ent: c.ent, gastos, inv: c.inv, dvOut: c.dvOut, res, tem, estado, meta, metaPropria: !!metaPropria });
+    if (m <= atual) {
+      c.sp.forEach((x) => {
+        const k = x.c || 'Sem categoria';
+        cat[k] = (cat[k] || 0) + x.v;
+      });
+      c.abg.forEach((x) => {
+        const k = x.c || 'Sem categoria';
+        cat[k] = (cat[k] || 0) + x.v;
+      });
+    }
+  }
+  const ate = meses.filter((x) => x.estado !== 'futuro');
+  const tot = (k) => ate.reduce((s, x) => s + x[k], 0);
+  let seq = 0;
+  let melhorSeq = 0;
+  meses.forEach((x) => {
+    seq = x.estado === 'azul' ? seq + 1 : 0;
+    melhorSeq = Math.max(melhorSeq, seq);
+  });
+  return {
+    meses,
+    ent: tot('ent'),
+    gastos: tot('gastos'),
+    inv: tot('inv'),
+    dvOut: tot('dvOut'),
+    sobra: ate.filter((x) => x.tem).reduce((s, x) => s + x.res, 0),
+    fechados: meses.filter((x) => x.estado === 'azul' || x.estado === 'vermelho').length,
+    noAzul: meses.filter((x) => x.estado === 'azul').length,
+    melhorSeq,
+    comDados: ate.filter((x) => x.tem).length,
+    cat,
+  };
+}

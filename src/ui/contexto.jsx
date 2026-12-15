@@ -46,6 +46,11 @@ export function ProvedorUI({ children }) {
       setTab,
       ym,
       mv: (d) => setYm((m) => addM(m, d)),
+      /** Abre um mês na página Mês (usado pela página Ano) */
+      irMes: (m) => {
+        setYm(m);
+        setTabBruto('mes');
+      },
       busca,
       setBusca,
       sort,

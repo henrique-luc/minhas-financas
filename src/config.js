@@ -4,7 +4,7 @@
 //
 // Nomes possíveis: "ano" (Ano), "metas" (Metas), "mae" (Dívidas), "lista" (Compras),
 // "str" (Assinaturas), "cfg" (Ajustes).
-const PAGINAS_BLOQUEADAS_NA_VERSAO = ['ano', 'metas', 'lista'];
+const PAGINAS_BLOQUEADAS_NA_VERSAO = ['metas', 'lista'];
 
 // Para testar as páginas trancadas sem publicar: rode com VITE_LIBERAR_TUDO=1.
 export const PAGINAS_BLOQUEADAS = import.meta.env.VITE_LIBERAR_TUDO ? [] : PAGINAS_BLOQUEADAS_NA_VERSAO;

@@ -3,7 +3,9 @@
 Programa de finanças pessoais instalado no computador, feito com **React** (a interface) e **Electron** (o programa em volta). Ele:
 
 - guarda tudo **no próprio computador** (nada vai para a internet);
-- faz **uma cópia de segurança automática por dia**;
+- faz **cópias de segurança automáticas** (pouco depois de abrir, a cada 6 horas e ao fechar) e **avisa se uma cópia falhar**;
+- guarda **uma cópia dos dados antes de cada atualização**;
+- no Windows, pode **lembrar você de abrir o programa** se passar alguns dias sem usar (Ajustes → Seus dados);
 - **se atualiza sozinho no Windows** e **avisa quando há versão nova no Mac**.
 
 No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execução de scripts desabilitada").
@@ -15,14 +17,15 @@ No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execu�
 | Arquivo / pasta | O que é |
 | --- | --- |
 | `src/` | **O código do app em React.** É aqui que você mexe para mudar o app. |
-| `src/paginas/` | Uma página por arquivo: `Mes.jsx`, `Assinaturas.jsx`, `Ano.jsx`, `Metas.jsx`, `Dividas.jsx`, `Compras.jsx`, `Ajustes.jsx`. |
+| `src/paginas/` | Uma página por arquivo: `Mes.jsx`, `Ano.jsx`, `Dividas.jsx`, `Assinaturas.jsx`, `Ajustes.jsx` e as que ainda estão trancadas (`Metas.jsx`, `Compras.jsx`). |
 | `src/dialogos/` | As janelas que abrem por cima (editar lançamento, dividir gasto, assinatura…). |
 | `src/ui/` | Peças da tela usadas em vários lugares (lista de lançamentos, formulário de novo lançamento…). |
-| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês e das assinaturas), `util.js` (datas, dinheiro). |
+| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês, do ano, das assinaturas e das dívidas), `dividas.js`, `entradasFixas.js`, `ajustes.js` (renomear/juntar pessoas e categorias), `util.js` (datas, dinheiro). |
 | `src/config.js` | **Páginas trancadas** ("em breve") e a lista de abas. |
 | `src/estilos.css` | O visual (cores, botões, quadros). |
-| `src/assets/fonts/` | A fonte Fredoka, embutida para funcionar sem internet. |
-| `main.js` | O "programa" em volta do app: janela, menus, backups e atualizações. |
+| `src/assets/fonts/` | As fontes Fredoka e Inter, embutidas para funcionar sem internet. |
+| `testes/` | Testes automáticos das contas (saldo, faturas, divididos, dívidas, ano, dados antigos). |
+| `main.js` | O "programa" em volta do app: janela, menus, backups, lembrete e atualizações. |
 | `vite.config.mjs` | Configuração do Vite, que transforma o código de `src/` na pasta `app/`. |
 | `app/` | **Gerada automaticamente** pelo `npm.cmd run build`. Não edite (e ela não vai para o GitHub). |
 | `.github/workflows/release.yml` | Gera os instaladores de Windows e Mac no GitHub e publica a Release. |
@@ -48,6 +51,14 @@ npm.cmd start
 
 Isso gera a pasta `app/` e abre o programa numa janela. A atualização automática não roda neste modo; só no programa instalado.
 
+### Testes automáticos
+
+```
+npm.cmd test
+```
+
+Confere as contas do app com dados de mentira. Rode antes de lançar uma versão: o GitHub também roda e **não publica** se algum teste falhar.
+
 ### Liberar uma página trancada
 
 Abra `src/config.js` e tire o nome da página da lista `PAGINAS_BLOQUEADAS_NA_VERSAO`. Depois lance uma versão nova.
@@ -70,7 +81,7 @@ Quem gera e publica os instaladores é o **GitHub**, para Windows e Mac ao mesmo
    git tag v1.3.1
    git push origin main --tags
    ```
-3. Acompanhe em **GitHub → Actions**. Em poucos minutos a Release aparece em **GitHub → Releases**.
+3. Acompanhe em **GitHub → Actions**. Primeiro rodam os testes; depois saem os instaladores. Em poucos minutos a Release aparece em **GitHub → Releases**.
 
 > Não use o `npm.cmd run publicar` para lançar versões: ele só gera a versão de Windows e pode publicar em duplicidade com o GitHub. Ele continua no `package.json` só como alternativa de emergência.
 
@@ -92,7 +103,7 @@ Para gerar um instalador só para testar no seu computador: `npm.cmd run dist` (
 
 - **Windows:** `%APPDATA%\Minhas Finanças` · **Mac:** `~/Library/Application Support/Minhas Finanças`. Atualizar o programa **não** apaga isso. Desde a 2.0 o programa se chama Coffree, mas a pasta continua com o nome antigo de propósito (veja `PASTA_DADOS` no `main.js`).
 - O formato dos dados é o mesmo desde a versão 1.0 (chave `fin_v1`). Se um dia mudar, ajuste também `src/lib/store.js` e `main.js`.
-- Cópias automáticas: **Arquivo → Abrir pasta dos backups automáticos**. O programa guarda o primeiro backup de cada dia (os últimos 30 dias) e um `financas-ultimo.json`.
+- Cópias automáticas: **Arquivo → Abrir pasta dos backups automáticos**. O programa guarda o primeiro backup de cada dia (os últimos 30 dias), um `financas-ultimo.json` (sempre o mais recente) e um `financas-antes-da-X.Y.Z-….json` a cada atualização (os últimos 10). Se uma cópia falhar (disco cheio, sem permissão…), o app avisa no canto da tela e em **Ajustes → Seus dados**.
 - Backup manual: **Arquivo → Exportar backup…**
 - **Desinstalar** não apaga os dados (configurado assim de propósito).
 
