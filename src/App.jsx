@@ -1,8 +1,8 @@
 // Estrutura da tela: título, abas, navegação de mês e a página aberta.
 
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { S, commit, save, useDados, lancamentosMaeComoInvestimento } from './lib/store.js';
-import { MN, R, sum } from './lib/util.js';
+import { MN, R, mesAtual, sum } from './lib/util.js';
 import { nomesPessoas, temaAtivo } from './lib/ajustes.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
@@ -141,8 +141,61 @@ function Cabecalho() {
       {['mes', 'ano', 'str', 'mae'].includes(tab) && (
         <div className="mn">
           <button className="btn" aria-label={ano ? 'Ano anterior' : 'Mês anterior'} onClick={() => mv(ano ? -12 : -1)}><Icone n="anterior" /></button>
-          <span className="rot">{!ano ? MN[+p[1] - 1] + ' ' : ''}{p[0]}</span>
+          <EscolherMes ano={ano} />
           <button className="btn" aria-label={ano ? 'Próximo ano' : 'Próximo mês'} onClick={() => mv(ano ? 12 : 1)}><Icone n="proximo" /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Nome do mês (ou ano) que abre uma grade para escolher direto, sem as setas */
+function EscolherMes({ ano }) {
+  const { ym, irPara } = useUI();
+  const [aberto, setAberto] = useState(false);
+  const [y, setY] = useState(+ym.slice(0, 4));
+  const caixa = useRef(null);
+  const hoje = mesAtual();
+  const [ya, ma] = ym.split('-');
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e) => { if (caixa.current && !caixa.current.contains(e.target)) setAberto(false); };
+    const tecla = (e) => { if (e.key === 'Escape') { setAberto(false); caixa.current?.querySelector('.rot')?.focus(); } };
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', tecla); };
+  }, [aberto]);
+  const abrir = () => { setY(+ya); setAberto(!aberto); };
+  const ir = (m) => { irPara(m); setAberto(false); };
+  // No Ano a grade mostra 12 anos; no resto, os 12 meses do ano escolhido
+  const inicio = ano ? y - 6 : y;
+  return (
+    <div className="mn-esc" ref={caixa}>
+      <button type="button" className="rot" aria-haspopup="dialog" aria-expanded={aberto} aria-label={(!ano ? MN[+ma - 1] + ' ' : '') + ya + (ano ? ', escolher o ano' : ', escolher o mês')} title={ano ? 'Escolher o ano' : 'Escolher o mês'} onClick={abrir}>
+        {!ano ? MN[+ma - 1] + ' ' : ''}{ya}
+      </button>
+      {aberto && (
+        <div className="mn-pop" role="dialog" aria-label={ano ? 'Escolher o ano' : 'Escolher o mês'}>
+          <div className="mn-pop-top">
+            <button type="button" className="x" aria-label={ano ? 'Anos anteriores' : 'Ano anterior'} onClick={() => setY(y - (ano ? 12 : 1))}><Icone n="anterior" /></button>
+            <b>{ano ? inicio + ' a ' + (inicio + 11) : y}</b>
+            <button type="button" className="x" aria-label={ano ? 'Próximos anos' : 'Próximo ano'} onClick={() => setY(y + (ano ? 12 : 1))}><Icone n="proximo" /></button>
+          </div>
+          <div className="mn-grade">
+            {Array.from({ length: 12 }, (_, i) => {
+              const alvo = ano ? inicio + i + '-' + ma : y + '-' + String(i + 1).padStart(2, '0');
+              const atual = ano ? inicio + i === +ya : alvo === ym;
+              const eHoje = ano ? inicio + i === +hoje.slice(0, 4) : alvo === hoje;
+              return (
+                <button key={i} type="button" className={(atual ? 'on' : '') + (eHoje ? ' hoje' : '')} aria-current={atual ? 'true' : undefined} onClick={() => ir(alvo)}>
+                  {ano ? inicio + i : MN[i].slice(0, 3)}
+                </button>
+              );
+            })}
+          </div>
+          {ym !== hoje && (
+            <button type="button" className="lnk mn-hoje" onClick={() => ir(hoje)}>{ano ? 'Voltar para este ano' : 'Voltar para este mês'}</button>
+          )}
         </div>
       )}
     </div>

@@ -46,6 +46,8 @@ export function ProvedorUI({ children }) {
       setTab,
       ym,
       mv: (d) => setYm((m) => addM(m, d)),
+      /** Vai direto para um mês (AAAA-MM), sem trocar de página */
+      irPara: (m) => setYm(m),
       /** Abre um mês na página Mês (usado pela página Ano) */
       irMes: (m) => {
         setYm(m);
