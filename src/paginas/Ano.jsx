@@ -4,7 +4,7 @@
 // divididos; e o que já está comprometido para o ano que vem.
 // As contas ficam em painelAno() (src/lib/ano.js) e resumoAno() (calc.js).
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { jornada } from '../lib/calc.js';
 import { painelAno, variacao } from '../lib/ano.js';
@@ -441,13 +441,15 @@ function Cartoes({ p }) {
   return (
     <section className="sec" aria-label="Cartões no ano">
       <h2>Cartões no ano</h2>
-      {p.cartoes.map((c) => (
-        <div key={c.n} className="ano-cart">
-          <span className="bd" style={{ background: c.c, color: '#fff', borderColor: '#2A1A12' }}>{c.n}</span>
-          <div className="bar" aria-hidden="true"><i style={{ width: (c.v / maior) * 100 + '%', background: c.c }} /></div>
-          <b>{R(c.v)}</b>
-        </div>
-      ))}
+      <div className="ano-carts">
+        {p.cartoes.map((c) => (
+          <div key={c.n} className="ano-cart">
+            <span className="bd" style={{ background: c.c, color: '#fff', borderColor: '#2A1A12' }}>{c.n}</span>
+            <div className="bar" aria-hidden="true"><i style={{ width: (c.v / maior) * 100 + '%', background: c.c }} /></div>
+            <b>{R(c.v)}</b>
+          </div>
+        ))}
+      </div>
       <p className="mu ag-nota">
         {p.gastos > 0.004 && <>{pct0(p.noCartao / p.gastos)} dos gastos passaram no cartão. </>}
         {f && <>Fatura mais alta: {f.n} em {nome(f.m).toLowerCase()} ({R(f.v)}).</>}
@@ -460,11 +462,33 @@ function Cartoes({ p }) {
 function Categorias({ p, y }) {
   const [todas, setTodas] = useState(false);
   const [aberta, setAberta] = useState(null);
-  const lista = todas ? p.cats : p.cats.slice(0, 6);
+  // Quando a outra coluna é mais alta, este cartão estica: em vez de deixar um
+  // buraco entre a lista e o rodapé, mostra mais categorias que caibam ali.
+  const [extra, setExtra] = useState(0);
+  const [largura, setLargura] = useState(0);
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const aoMudar = () => setLargura(window.innerWidth);
+    window.addEventListener('resize', aoMudar);
+    return () => window.removeEventListener('resize', aoMudar);
+  }, []);
+  useLayoutEffect(() => { setExtra(0); }, [p, todas, aberta, largura]);
+  useLayoutEffect(() => {
+    if (extra !== 0 || todas || !ref.current) return;
+    const itens = ref.current.querySelectorAll('.ac-item:not(.ab)');
+    const pe = ref.current.querySelector('.ac-pe');
+    if (itens.length < 2 || !pe) return;
+    const ult = itens[itens.length - 1].getBoundingClientRect();
+    const passo = ult.top - itens[itens.length - 2].getBoundingClientRect().top || ult.height;
+    const livre = pe.getBoundingClientRect().top - ult.bottom;
+    const cabem = Math.floor(livre / passo);
+    if (cabem > 0) setExtra(cabem);
+  });
+  const lista = todas ? p.cats : p.cats.slice(0, 6 + extra);
   const maior = (p.cats[0] && p.cats[0].v) || 1;
   const ant = +y - 1;
   return (
-    <section className="sec ano-cats" aria-label="Onde mais gastou">
+    <section ref={ref} className={'sec ano-cats' + (todas ? ' todas' : '')} aria-label="Onde mais gastou">
       <div className="sec-top">
         <h2>Onde mais gastou</h2>
         {p.cats.length > 0 && <span className="mu" style={{ fontSize: 13 }}>média por mês</span>}
@@ -508,9 +532,9 @@ function Categorias({ p, y }) {
             );
           })}
           <div className="ac-pe">
-          {p.cats.length > 6 && (
+          {p.cats.length > 6 + extra && (
             <button type="button" className="btn sm" onClick={() => setTodas(!todas)}>
-              {todas ? 'Ver só as 6 maiores' : 'Ver todas (' + p.cats.length + ')'}
+              {todas ? 'Ver só as maiores' : 'Ver todas (' + p.cats.length + ')'}
             </button>
           )}
           <p className="mu ag-nota">
