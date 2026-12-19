@@ -74,7 +74,7 @@ function Var({ agora, antes, bomSubir }) {
 /** Topo laranja: quanto sobrou e a média por mês */
 function Heroi({ p, y }) {
   const anoAtual = y === mesAtual().slice(0, 4);
-  const ficou = p.sobra + p.inv;
+  const ficou = p.sobra + p.inv - p.ret; // o que foi tirado das metas já está na sobra
   return (
     <section className="hero heroi ano-heroi" aria-label="Resumo do ano">
       <div>
@@ -190,6 +190,7 @@ function Resumo({ p, y }) {
           linhas={[
             p.metaAno > 0.004 ? linha('Meta do ano', Rc(p.metaAno) + ' (' + pct0(p.inv / p.metaAno) + ')') : null,
             linha('Meta batida', p.batidas ? plural(p.batidas, 'mês', 'meses') : 'nenhum mês'),
+            linha('Tirou das metas', p.ret),
             p.melhorGuardar ? linha('Melhor mês', abrev(p.melhorGuardar.m) + ' · ' + Rc(p.melhorGuardar.inv)) : null,
           ]}
         />

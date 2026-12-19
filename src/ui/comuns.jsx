@@ -11,21 +11,6 @@ export function Chip({ n }) {
   return <span className="chip" style={{ background: pc(n) }}>{n}</span>;
 }
 
-/** Quadro amarelo do topo: título, valor grande e números menores */
-export function Hero({ titulo, valor, itens }) {
-  return (
-    <div className="hero">
-      <small>{titulo}</small>
-      <div className="big">{valor}</div>
-      <div className="g4">
-        {itens.map(([rotulo, v]) => (
-          <div key={rotulo}><b>{v}</b><span>{rotulo}</span></div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Campo com rótulo, usado nas janelas */
 export function Campo({ rotulo, ...props }) {
   return (

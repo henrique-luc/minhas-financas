@@ -14,11 +14,10 @@ import Mes from './paginas/Mes.jsx';
 import Ano from './paginas/Ano.jsx';
 import Metas from './paginas/Metas.jsx';
 import Dividas from './paginas/Dividas.jsx';
-import Compras from './paginas/Compras.jsx';
 import Assinaturas from './paginas/Assinaturas.jsx';
 import Ajustes from './paginas/Ajustes.jsx';
 
-const PAGINAS = { mes: Mes, ano: Ano, metas: Metas, mae: Dividas, lista: Compras, str: Assinaturas, cfg: Ajustes };
+const PAGINAS = { mes: Mes, ano: Ano, metas: Metas, mae: Dividas, str: Assinaturas, cfg: Ajustes };
 
 export default function App() {
   return (
@@ -128,7 +127,7 @@ function Lateral() {
   );
 }
 
-const TITULOS = { mes: 'Seu mês', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas', lista: 'Compras' };
+const TITULOS = { mes: 'Seu mês', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas' };
 
 /** Título da página e, quando faz sentido, a troca de mês/ano. */
 function Cabecalho() {

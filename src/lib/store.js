@@ -71,6 +71,9 @@ function migrar(S) {
     if (/^00\d\d-/.test(t.date || '')) t.date = arrumarData(t.date) || t.date;
   });
   S.goals = S.goals || [];
+  S.goals.forEach((g) => {
+    g.dep = g.dep || [];
+  });
   S.ig = S.ig || {};
   if (!S.seeded) {
     S.mae = SEED.mae;

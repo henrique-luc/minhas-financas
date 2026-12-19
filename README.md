@@ -17,7 +17,7 @@ No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execu�
 | Arquivo / pasta | O que é |
 | --- | --- |
 | `src/` | **O código do app em React.** É aqui que você mexe para mudar o app. |
-| `src/paginas/` | Uma página por arquivo: `Mes.jsx`, `Ano.jsx`, `Dividas.jsx`, `Assinaturas.jsx`, `Ajustes.jsx` e as que ainda estão trancadas (`Metas.jsx`, `Compras.jsx`). |
+| `src/paginas/` | Uma página por arquivo: `Mes.jsx`, `Ano.jsx`, `Dividas.jsx`, `Assinaturas.jsx`, `Ajustes.jsx` e `Metas.jsx` (com a lista "Quero comprar"). |
 | `src/dialogos/` | As janelas que abrem por cima (editar lançamento, dividir gasto, assinatura…). |
 | `src/ui/` | Peças da tela usadas em vários lugares (lista de lançamentos, formulário de novo lançamento…). |
 | `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês, do ano, das assinaturas e das dívidas), `dividas.js`, `entradasFixas.js`, `ajustes.js` (renomear/juntar pessoas e categorias), `util.js` (datas, dinheiro). |

@@ -7,6 +7,7 @@ import { ofs, ovs, formasPagamento, proximasParcelas } from '../lib/calc.js';
 import { R, arrumarData, ev, hoje, lbl, sum, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
+import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
 import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
 import Icone from '../ui/Icone.jsx';
 
@@ -19,7 +20,8 @@ export function EditarLancamento({ id }) {
   const t = acharLancamento(id);
   const [d, setD] = useState(t ? t.d : '');
   const [dt, setDt] = useState(t ? t.date : '');
-  const [v, setV] = useState(t ? valorCampo(t.v) : '');
+  const [v, setV] = useState(t ? valorCampo(Math.abs(t.v)) : '');
+  const [meta, setMeta] = useState(t && acharMeta(t.meta) ? t.meta : '');
   const [k, setK] = useState(t ? t.k : '');
   const [c, setC] = useState(t ? t.c || '' : '');
   const pays = formasPagamento();
@@ -30,7 +32,8 @@ export function EditarLancamento({ id }) {
   const prox = t.par ? proximasParcelas(t) : [];
 
   const gasto = t.k === 'fixo' || t.k === 'var';
-  const invOuDivida = t.k === 'inv' || t.k === 'divpag';
+  const tirou = t.k === 'inv' && t.v < 0; // dinheiro tirado de uma meta: valor negativo
+  const invOuDivida = !tirou && (t.k === 'inv' || t.k === 'divpag');
 
   // Passa o que está nos campos para o lançamento. Devolve false se algo estiver errado.
   const aplicarCampos = () => {
@@ -44,14 +47,23 @@ export function EditarLancamento({ id }) {
       toast('Confira o ano da data.');
       return false;
     }
+    const daMeta = tirou && acharMeta(t.meta);
+    if (daMeta && valor + t.v > guardado(daMeta) + 0.004) {
+      toast('A meta ' + daMeta.n + ' não tem tudo isso. Dá para tirar até ' + R(guardado(daMeta) - t.v) + '.');
+      return false;
+    }
     if (ovs(t) > valor + 0.004) {
       toast('A soma das partes das outras pessoas passa do novo valor. Ajuste primeiro a divisão.');
       return false;
     }
     t.d = d.trim();
     t.date = data;
-    t.v = valor;
-    if (invOuDivida) t.k = k;
+    t.v = tirou ? -valor : valor;
+    if (invOuDivida) {
+      t.k = k;
+      if (k === 'inv' && meta) t.meta = meta;
+      else delete t.meta;
+    }
     if (gasto) {
       t.k = k;
       t.c = c;
@@ -101,6 +113,16 @@ export function EditarLancamento({ id }) {
           </select>
         </label>
       )}
+      {invOuDivida && k === 'inv' && metasAbertas(meta).length > 0 && (
+        <label className="fl">
+          Meta
+          <select value={meta} onChange={(e) => setMeta(e.target.value)}>
+            <option value="">Nenhuma, só guardar</option>
+            {metasAbertas(meta).map((g) => <option key={g.id} value={g.id}>{g.n}</option>)}
+          </select>
+        </label>
+      )}
+      {tirou && <p className="mu">Dinheiro que saiu {acharMeta(t.meta) ? 'da meta ' + acharMeta(t.meta).n : 'de uma meta'} e voltou para o saldo do mês.</p>}
       {gasto && (
         <>
           <label className="fl">

@@ -56,7 +56,7 @@ export default function Mes() {
           <Gastos c={cf} buscando={buscando} achados={achados} />
           {doTipo('inv').length > 0 && (
             <div className="sec" id="sec-inv">
-              <div className="sec-top"><h2>Guardar e investir</h2><span className="tot">{R(sum(doTipo('inv')))}</span></div>
+              <div className="sec-top"><h2>Guardar e investir</h2><span className="tot">{R(sum(doTipo('inv').filter((x) => x.v > 0)))}</span></div>
               <ListaLancamentos arr={doTipo('inv')} pb={1} />
             </div>
           )}
@@ -203,12 +203,13 @@ function Resumo({ c }) {
         <div className={'g3' + (c.dvOut > 0.004 ? ' q4' : '')}>
           <button type="button" onClick={() => irPara('sec-in')}><b style={{ color: 'var(--entrada)' }}>{R(c.ent)}</b><span>Entrou</span></button>
           <button type="button" onClick={() => irPara('sec-gas')}><b>{R(gAtual)}</b><span>{ym === atual ? 'Gastou até agora' : 'Gastou'}</span></button>
-          <button type="button" title={c.inv > 0.004 ? 'Ver o que você guardou' : 'Anotar algo guardado'} onClick={() => (c.inv > 0.004 ? irPara('sec-inv') : abrir(<NovoLancamento tipo="inv" />))}><b>{R(c.inv)}</b><span>Guardou</span></button>
+          <button type="button" title={c.inv + c.ret > 0.004 ? 'Ver o que você guardou' : 'Anotar algo guardado'} onClick={() => (c.inv + c.ret > 0.004 ? irPara('sec-inv') : abrir(<NovoLancamento tipo="inv" />))}><b>{R(c.inv)}</b><span>Guardou</span></button>
           {c.dvOut > 0.004 && (
             <button type="button" title="Pagamentos de dívidas também saem do saldo" onClick={() => irPara('sec-dv')}><b>{R(c.dvOut)}</b><span>Pagou de dívidas</span></button>
           )}
         </div>
         {comparacao}
+        {c.ret > 0.004 && <p>Voltou das metas para o saldo: <b>{R(c.ret)}</b>.</p>}
         <AvisoDividasAtrasadas />
         {c.prev > 0.004 && (
           <p>

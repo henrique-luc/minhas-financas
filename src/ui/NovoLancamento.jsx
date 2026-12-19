@@ -9,11 +9,13 @@ import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento, parcelas } from '../lib/calc.js';
 import { faltaItem, quitada, resumo, situacaoItens } from '../lib/dividas.js';
-import { R, addM, arrumarData, ev, hoje, lbl, resolverConta, sum, uid } from '../lib/util.js';
+import { R, addM, arrumarData, ev, hoje, lbl, mesAtual, resolverConta, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from './contexto.jsx';
 import Icone from './Icone.jsx';
 import { SelectCategoria } from './comuns.jsx';
 import { DividirComPessoas } from '../dialogos/Lancamentos.jsx';
+import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
+import { EscolherMeta } from './MetaPecas.jsx';
 import { definirRepeticao } from '../lib/entradasFixas.js';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
 
@@ -105,12 +107,15 @@ function formInicial(ym) {
     parcelas: '',
     divisao: [],
     fixa: false,
+    meta: '',
   };
 }
 
-export function NovoLancamento({ tipo } = {}) {
-  const { ym, setTab, toast, abrir, fechar } = useUI();
-  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo ? rascunho.f : { ...formInicial(ym), ...(tipo ? { k: tipo } : {}) }));
+/** tipo: já abre nesse tipo. meta: id da meta escolhida em "Guardar" (da página Metas, sempre no mês atual). */
+export function NovoLancamento({ tipo, meta } = {}) {
+  const { ym: ymTela, setTab, toast, abrir, fechar } = useUI();
+  const ym = meta ? mesAtual() : ymTela;
+  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo ? rascunho.f : { ...formInicial(ym), ...(tipo ? { k: tipo } : {}), ...(meta ? { meta } : {}) }));
   const [maisOpcoes, setMaisOpcoes] = useState(() => !!(f.parcelas || f.divisao.length));
   const setF = (atualizar) =>
     setFBruto((x) => {
@@ -190,7 +195,9 @@ export function NovoLancamento({ tipo } = {}) {
       concluir('Pagamento para ' + dv.pessoa + ' anotado. Já abateu na página Dívidas.');
       return;
     }
-    if (!f.d.trim() || !(v > 0)) {
+    const g = k === 'inv' ? metasAbertas().find((x) => x.id === f.meta) : undefined;
+    const desc = f.d.trim() || (g ? g.n : '');
+    if (!desc || !(v > 0)) {
       toast('Preencha a descrição e um valor maior que zero.');
       return;
     }
@@ -215,15 +222,20 @@ export function NovoLancamento({ tipo } = {}) {
     }
     for (let i = 0; i < n; i++) {
       S.tx.push({
-        id: uid(), k, date: dt, m: addM(ym, i), d: f.d.trim(),
+        id: uid(), k, date: dt, m: addM(ym, i), d: desc,
         c: k === 'in' || k === 'inv' ? '' : f.c,
         pay: k === 'in' || k === 'inv' ? '' : f.pay,
         par: n > 1 ? i + 1 + '/' + n : '', v, paid: false,
         os: dvs.length ? dvs.map((q) => ({ w: q.w, v: q.v })) : undefined,
         grp,
+        meta: g ? g.id : undefined,
       });
     }
     commit();
+    if (g) {
+      concluir(guardado(g) >= g.t - 0.004 ? 'A meta ' + g.n + ' chegou! Parabéns!' : 'Anotado! Já soma em ' + g.n + '.');
+      return;
+    }
     concluir(n === 1 ? 'Anotado!' : 'Anotado! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(ym) + ' até ' + lbl(addM(ym, n - 1)) + '.');
   };
 
@@ -245,7 +257,7 @@ export function NovoLancamento({ tipo } = {}) {
         {f.k !== 'divpag' && (
           <label className="fl">
             Descrição
-            <input autoFocus placeholder={f.k === 'in' ? 'Ex.: salário' : f.k === 'inv' ? 'Ex.: reserva de emergência' : 'O que foi? Ex.: mercado'} value={f.d} onChange={(e) => mudar('d', e.target.value)} />
+            <input autoFocus placeholder={f.k === 'in' ? 'Ex.: salário' : f.k === 'inv' ? (acharMeta(f.meta) ? 'Onde guardou? Ex.: poupança' : 'Ex.: poupança, Tesouro Selic') : 'O que foi? Ex.: mercado'} value={f.d} onChange={(e) => mudar('d', e.target.value)} />
           </label>
         )}
         <div className="dupla">
@@ -280,6 +292,9 @@ export function NovoLancamento({ tipo } = {}) {
             </>
           )}
         </div>
+        {f.k === 'inv' && (
+          <EscolherMeta valor={f.meta || ''} onChange={(id) => mudar('meta', id)} soma={ym <= mesAtual() ? ev(f.v) || 0 : 0} />
+        )}
         {f.k === 'in' && (
           <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Entrada fixa (repete todo mês, aparece como prevista até você confirmar)
@@ -308,7 +323,7 @@ export function NovoLancamento({ tipo } = {}) {
           </div>
         )}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-        <p className="mu" style={{ margin: '4px 0 0' }} hidden={f.k === 'divpag'}>
+        <p className="mu" style={{ margin: '4px 0 0' }} hidden={semDetalhes}>
           Faltando um cartão ou categoria? <button type="button" className="lnk" onClick={() => { fechar(); setTab('cfg'); }}>Gerenciar em Ajustes</button>
         </p>
       </form>

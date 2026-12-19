@@ -63,7 +63,9 @@ export function proximasParcelas(t) {
 export function calc(m) {
   const t = inM(m).concat(asTx(m));
   const ent = sum(t.filter((x) => x.k === 'in'));
-  const inv = sum(t.filter((x) => x.k === 'inv'));
+  const inv = sum(t.filter((x) => x.k === 'inv' && x.v > 0));
+  // Dinheiro tirado de uma meta (lançamento negativo): volta para o saldo, sem diminuir o "guardou".
+  const ret = -sum(t.filter((x) => x.k === 'inv' && x.v < 0)) || 0;
   const sp = t.filter((x) => x.k === 'fixo' || x.k === 'var');
   const ct = {};
   S.cards.forEach((c) => {
@@ -134,7 +136,7 @@ export function calc(m) {
   });
 
   return {
-    ent: ent + rec, inv, out, saldo: ent + rec - out - inv, ct, sp, t, oth, rec, pen, dvPag, dpx, dvOut, emAberto,
+    ent: ent + rec, inv, out, ret, saldo: ent + rec - out - inv + ret, ct, sp, t, oth, rec, pen, dvPag, dpx, dvOut, emAberto,
     recLst, grupos, atrasados, abg, prevLst, prev,
   };
 }
@@ -549,7 +551,7 @@ export function resumoAno(y) {
     if (m <= atual) estado = !tem ? 'vazio' : m === atual ? 'aberto' : res < -0.004 ? 'vermelho' : 'azul';
     const metaPropria = S.ig && S.ig[m] > 0 ? S.ig[m] : 0;
     const meta = metaPropria || c.ent * JORNADA_META;
-    meses.push({ m, ent: c.ent, gastos, inv: c.inv, dvOut: c.dvOut, res, tem, estado, meta, metaPropria: !!metaPropria });
+    meses.push({ m, ent: c.ent, gastos, inv: c.inv, ret: c.ret, dvOut: c.dvOut, res, tem, estado, meta, metaPropria: !!metaPropria });
     if (m <= atual) {
       c.sp.forEach((x) => {
         const k = x.c || 'Sem categoria';
@@ -574,6 +576,7 @@ export function resumoAno(y) {
     ent: tot('ent'),
     gastos: tot('gastos'),
     inv: tot('inv'),
+    ret: tot('ret'),
     dvOut: tot('dvOut'),
     sobra: ate.filter((x) => x.tem).reduce((s, x) => s + x.res, 0),
     fechados: meses.filter((x) => x.estado === 'azul' || x.estado === 'vermelho').length,

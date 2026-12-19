@@ -10,6 +10,8 @@ import { ofs, ovs, pc } from '../lib/calc.js';
 import { R, br } from '../lib/util.js';
 import { useUI } from './contexto.jsx';
 import { Chip, Vazio } from './comuns.jsx';
+import { apagarGuardado } from '../lib/metas.js';
+import { TagMeta } from './MetaPecas.jsx';
 import { EditarLancamento, SomarValor } from '../dialogos/Lancamentos.jsx';
 import Icone from './Icone.jsx';
 
@@ -76,14 +78,17 @@ export function Linha({ t, s, etiqueta = '' }) {
   const { setTab, abrir } = useUI();
   const cor = t.pay ? pc(t.pay) : '';
   const outros = ofs(t);
+  const tirou = t.k === 'inv' && t.v < 0; // saiu de uma meta e voltou para o saldo
   const excluir = () => {
-    S.tx = S.tx.filter((x) => x.id !== t.id);
+    if (t.k === 'inv') apagarGuardado(t.id);
+    else S.tx = S.tx.filter((x) => x.id !== t.id);
     commit();
   };
   return (
     <div className={'row ' + (s === 1 ? 't2' : s === 2 ? 't3' : 't')} style={cor ? { '--c': cor } : undefined}>
       <span className="n">
         <b>{t.d}{etiqueta && <span className="tag">{etiqueta}</span>}{s === 0 && t.par && <span className="tag tag-par">parcela {t.par}</span>}</b>
+        {tirou ? <small>voltou para o saldo do mês</small> : t.k === 'inv' && t.meta && <TagMeta id={t.meta} />}
         {outros.length > 0 && (
           <small>com {outros.map((q) => q.w + ' ' + R(q.v)).join(', ')} (sua parte {R(t.v - ovs(t))})</small>
         )}
@@ -104,7 +109,7 @@ export function Linha({ t, s, etiqueta = '' }) {
         {s === 0 && <span className="pa" title="Parcela">{t.par || ''}</span>}
       </div>
       <span className="v">
-        {R(t.v)}
+        {tirou ? <span className="mt-bom">+ {R(-t.v)}</span> : R(t.v)}
         {s === 0 && t.par && <small className="tt">total {R(t.v * (+t.par.split('/')[1] || 1))}</small>}
       </span>
       <span className="ac">

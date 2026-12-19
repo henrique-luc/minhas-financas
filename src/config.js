@@ -2,9 +2,9 @@
 // e avisam "em breve" ao clicar. Para liberar uma página, REMOVA o nome dela da
 // lista e lance uma versão nova.
 //
-// Nomes possíveis: "ano" (Ano), "metas" (Metas), "mae" (Dívidas), "lista" (Compras),
+// Nomes possíveis: "ano" (Ano), "metas" (Metas), "mae" (Dívidas),
 // "str" (Assinaturas), "cfg" (Ajustes).
-const PAGINAS_BLOQUEADAS_NA_VERSAO = ['metas', 'lista'];
+const PAGINAS_BLOQUEADAS_NA_VERSAO = [];
 
 // Para testar as páginas trancadas sem publicar: rode com VITE_LIBERAR_TUDO=1.
 export const PAGINAS_BLOQUEADAS = import.meta.env.VITE_LIBERAR_TUDO ? [] : PAGINAS_BLOQUEADAS_NA_VERSAO;
@@ -15,7 +15,6 @@ export const ABAS = [
   ['ano', 'ano', 'Ano'],
   ['metas', 'metas', 'Metas'],
   ['mae', 'dividas', 'Dívidas'],
-  ['lista', 'compras', 'Compras'],
   ['str', 'assinaturas', 'Assinaturas'],
   ['cfg', 'ajustes', 'Ajustes'],
 ];
