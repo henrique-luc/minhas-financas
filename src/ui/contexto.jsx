@@ -3,6 +3,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
+import { commit } from '../lib/store.js';
 import { addM, mesAtual } from '../lib/util.js';
 import Icone from './Icone.jsx';
 
@@ -19,13 +20,35 @@ export function ProvedorUI({ children }) {
   const [busca, setBusca] = useState('');
   const [dialogo, setDialogo] = useState(null);
   const [aviso, setAviso] = useState('');
+  const [podeDesfazer, setPodeDesfazer] = useState(false);
   const timer = useRef(null);
+  const apagados = useRef([]); // funções desfazer() do que foi apagado enquanto o aviso está na tela
 
-  const toast = useCallback((m) => {
+  const mostrar = useCallback((m, desfazer) => {
+    if (!desfazer) apagados.current = [];
     setAviso(m);
+    setPodeDesfazer(desfazer);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setAviso(''), 4500);
+    timer.current = setTimeout(() => {
+      apagados.current = [];
+      setAviso('');
+    }, desfazer ? 10000 : 4500);
   }, []);
+  const toast = useCallback((m) => mostrar(m, false), [mostrar]);
+  /** Avisa que apagou, com o botão Desfazer. Vários seguidos voltam todos juntos. */
+  const apagou = useCallback(
+    (nome, desfazer) => {
+      apagados.current.push(desfazer);
+      const n = apagados.current.length;
+      mostrar(n > 1 ? n + ' lançamentos apagados.' : '“' + nome + '” apagado.', true);
+    },
+    [mostrar]
+  );
+  const desfazerApagados = useCallback(() => {
+    const voltou = apagados.current.reverse().map((f) => f()).filter(Boolean).length;
+    commit();
+    toast(!voltou ? 'Não deu para desfazer.' : voltou > 1 ? 'Voltaram para a lista.' : 'Voltou para a lista.');
+  }, [toast]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const setTab = useCallback(
@@ -62,10 +85,12 @@ export function ProvedorUI({ children }) {
       fechar,
       toast,
       aviso,
+      apagou,
+      desfazer: podeDesfazer ? desfazerApagados : null,
       /** Pergunta "Sim/Cancelar" e roda f() se a pessoa confirmar */
       ask: (mensagem, f) => setDialogo(<Confirmar mensagem={mensagem} aoConfirmar={f} />),
     };
-  }, [tab, setTab, ym, busca, sort, dialogo, toast, aviso]);
+  }, [tab, setTab, ym, busca, sort, dialogo, toast, aviso, apagou, podeDesfazer, desfazerApagados]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

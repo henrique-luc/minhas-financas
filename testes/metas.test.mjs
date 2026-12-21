@@ -3,8 +3,9 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, resumoAno } from '../src/lib/calc.js';
 import {
-  apagarGuardado, comprarItem, criarMeta, desfazerCompra, excluirMeta, guardado, guardadoAntes, historico, listaCompras, mesDaCompra, mudarGuardadoAntes, painelMetas, situacao, tirarDaMeta, apagarAnotacao,
+  apagarGuardado, comprarItem, criarMeta, desfazerCompra, excluirMeta, guardado, guardadoAntes, historico, listaCompras, mudarGuardadoAntes, painelMetas, situacao, tirarDaMeta, apagarAnotacao,
 } from '../src/lib/metas.js';
+import { mesDaCompra } from '../src/lib/faturas.js';
 import { dados, hojeE, tx, voltarRelogio } from './ajuda.mjs';
 
 afterEach(voltarRelogio);

@@ -7,7 +7,7 @@
 // tx.ef = id da entrada fixa de onde o lançamento veio (ou que ele criou).
 
 import { S } from './store.js';
-import { addM, mesAtual, uid } from './util.js';
+import { addM, mesAtual, norm, uid } from './util.js';
 
 const mesDe = (t) => t.m || t.date.slice(0, 7);
 
@@ -43,12 +43,17 @@ export function definirRepeticao(t, repetir) {
   }
 }
 
-/** Entradas previstas do mês m (só no mês atual e nos próximos) */
+/**
+ * Entradas previstas do mês m, até confirmar ou pular. Num mês que já passou, a que
+ * foi anotada à mão com o mesmo nome conta como confirmada, e mês sem nenhum
+ * lançamento (nunca usado, ou apagado) não cobra nada.
+ */
 export function previstas(m, lancamentosDoMes) {
-  if (m < mesAtual()) return [];
+  if (m < mesAtual() && !lancamentosDoMes.some((t) => !t.as)) return [];
   const pulo = S.entPulo || {};
+  const anotada = (e) => m < mesAtual() && lancamentosDoMes.some((t) => t.k === 'in' && norm(t.d) === norm(e.d));
   return (S.entFixas || [])
-    .filter((e) => m >= e.ini && (!e.fim || m <= e.fim) && !pulo[m + '|' + e.id] && !lancamentosDoMes.some((t) => t.ef === e.id))
+    .filter((e) => m >= e.ini && (!e.fim || m <= e.fim) && !pulo[m + '|' + e.id] && !lancamentosDoMes.some((t) => t.ef === e.id) && !anotada(e))
     .map((e) => {
       const p = m.split('-').map(Number);
       const ultimo = new Date(p[0], p[1], 0).getDate();

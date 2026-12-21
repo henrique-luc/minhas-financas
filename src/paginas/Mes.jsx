@@ -91,7 +91,7 @@ const EXPLICA = {
   parc: 'Compras em parcelas. A parcela do mês aparece aqui e as próximas entram nos meses seguintes.',
 };
 const VAZIO = {
-  todos: 'Por enquanto, está tranquilo por aqui. Use + Novo lançamento para anotar um gasto.',
+  todos: 'Nenhum gasto neste mês. Xícara cheia! Use + Novo lançamento para anotar um gasto.',
   fixo: 'Nenhum gasto fixo neste mês ainda. Aluguel, luz e plano de saúde entram aqui quando lançados como Fixo.',
   var: 'Nenhum gasto do dia a dia neste mês ainda.',
   parc: 'Nenhuma parcela neste mês. Para parcelar, abra "Parcelar ou dividir com alguém" no Novo lançamento.',
@@ -164,13 +164,16 @@ function Gastos({ c, buscando, achados }) {
 }
 
 function Resumo({ c }) {
-  const { ym, abrir } = useUI();
+  const { ym, abrir, irPara: irParaMes } = useUI();
   const proj = c.saldo - c.emAberto;
   const comFaturas = c.emAberto > 0.004;
   const mesAnt = addM(ym, -1);
   const gAtual = gastosDoMes(c);
-  const gAnt = gastosDoMes(calc(mesAnt));
+  const cAnt = calc(mesAnt);
+  const gAnt = gastosDoMes(cAnt);
   const atual = mesAtual();
+  // Salário que não foi confirmado antes de o mês virar: lembra no mês atual.
+  const esquecidas = ym === atual ? cAnt.prevLst : [];
 
   // Comparação curta com o mês anterior (a porcentagem só depois que o mês fecha).
   let comparacao = null;
@@ -195,7 +198,7 @@ function Resumo({ c }) {
         <div className="big" style={proj < 0 ? { color: 'var(--rd)' } : undefined}>{R(proj)}</div>
         {comFaturas && (
           <p className="apoio">
-            Hoje na conta: <b>{R(c.saldo)}</b> · faturas em aberto: <button type="button" className="lnk" onClick={() => irPara('sec-fat')}>{R(c.emAberto)}</button>
+            Antes das faturas: <b>{R(c.saldo)}</b> · faturas em aberto: <button type="button" className="lnk" onClick={() => irPara('sec-fat')}>{R(c.emAberto)}</button>
           </p>
         )}
       </div>
@@ -214,6 +217,12 @@ function Resumo({ c }) {
         {c.prev > 0.004 && (
           <p>
             Previstas ainda não confirmadas: <b>{R(c.prev)}</b> ({c.prevLst.map((p) => p.d).join(', ')}). Com elas, o mês fecha com <b>{R(proj + c.prev)}</b>.
+          </p>
+        )}
+        {esquecidas.length > 0 && (
+          <p>
+            <b>Falta confirmar em {MN[+mesAnt.split('-')[1] - 1].toLowerCase()}:</b> {esquecidas.map((p) => p.d + ' (' + R(p.v) + ')').join(', ')}.{' '}
+            <button type="button" className="lnk" onClick={() => irParaMes(mesAnt)}>Ver</button>
           </p>
         )}
         {proj < 0 && comFaturas && (
@@ -306,7 +315,7 @@ function Entradas({ c, total, doTipo }) {
           {ordenar(itens, sort).map((x) => (x.t ? <Linha key={x.id} t={x.t} s={1} /> : x.p ? <LinhaPrevista key={x.id} p={x.p} /> : <LinhaRecebido key={x.id} g={x.g} />))}
         </>
       ) : (
-        <Vazio>Nenhuma entrada neste mês ainda. Use + Novo lançamento para anotar o salário ou outro valor recebido.</Vazio>
+        <Vazio>Nada entrou neste mês ainda. Use + Novo lançamento para anotar o salário ou outro valor recebido.</Vazio>
       )}
     </div>
   );

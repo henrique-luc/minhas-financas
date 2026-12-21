@@ -2,13 +2,15 @@
 
 import { S, commit } from '../lib/store.js';
 import { pc } from '../lib/calc.js';
-import { az } from '../lib/util.js';
+import { az, letraSobre } from '../lib/util.js';
 import Icone from './Icone.jsx';
+import { Xicara } from './Xicara.jsx';
 
 /** Etiqueta colorida com o nome do cartão / forma de pagamento */
 export function Chip({ n }) {
   if (!n) return null;
-  return <span className="chip" style={{ background: pc(n) }}>{n}</span>;
+  const cor = pc(n);
+  return <span className="chip" style={{ background: cor, color: letraSobre(cor) }}>{n}</span>;
 }
 
 /** Campo com rótulo, usado nas janelas */
@@ -90,6 +92,26 @@ export async function copiarTexto(texto) {
 }
 
 /** Lista ou página vazia: a xícara, um título opcional e a dica do que fazer. */
+/**
+ * Página inteira vazia (sem nenhuma dívida, assinatura, meta ou lançamento no ano):
+ * a mesma em todas as páginas. Xícara grande, título, explicação e um botão no centro.
+ * "sozinha" ocupa a altura da janela (quando não há mais nada na página).
+ */
+export function TelaVazia({ titulo, children, botao, aoClicar, sozinha, rotulo }) {
+  return (
+    <section className={'sec tela-vazia' + (sozinha ? ' sozinha' : '')} aria-label={rotulo || titulo}>
+      <Xicara tam={120} />
+      <h2>{titulo}</h2>
+      <p className="mu">{children}</p>
+      {botao && (
+        <button type="button" className="btn pri" onClick={aoClicar}>
+          <Icone n="mais" /> {botao}
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function Vazio({ titulo, children, cartao }) {
   return (
     <div className={'empty vazio' + (cartao ? ' sec' : '')}>

@@ -41,7 +41,7 @@ export function ImportarExtrato() {
       setArquivo(f.name + ' · ' + formato);
       setItens(classificar(linhas, { pay, cartao, mesFatura }));
     } catch {
-      toast('Não consegui ler esse arquivo.');
+      toast('Não consegui ler esse arquivo. Ele precisa ser OFX ou CSV exportado pelo banco. Ih, derramou. Tenta de novo?');
     }
   };
 

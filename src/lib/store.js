@@ -28,19 +28,42 @@ export let S = null;
 let versao = 0;
 const ouvintes = new Set();
 
+/**
+ * Os dados salvos não abriram ({ motivo: 'estragado', texto }) ou sumiram
+ * ({ motivo: 'vazio' }). Enquanto isso não for resolvido (veja ui/Recuperar.jsx),
+ * nada é gravado, para não passar por cima do que ainda dá para salvar.
+ */
+export let recuperacao = null;
+
+/** Última gravação que falhou ({ cheio }) ou null. O aviso fica em ui/AvisoSalvar.jsx. */
+export let falhaSalvar = null;
+
+function avisar() {
+  versao++;
+  ouvintes.forEach((f) => f());
+}
+
+/** Grava os dados. Devolve false se não conseguiu (a tela mostra o aviso sozinha). */
 export function save() {
+  if (recuperacao) return false;
+  let falha = null;
   try {
     localStorage.setItem(CHAVE, JSON.stringify(S));
-  } catch {
-    // sem espaço ou sem acesso: não há o que fazer aqui
+  } catch (erro) {
+    falha = { cheio: !!erro && erro.name === 'QuotaExceededError' };
   }
+  const mudou = !falha !== !falhaSalvar;
+  if (mudou) {
+    falhaSalvar = falha;
+    avisar();
+  }
+  return !falha;
 }
 
 /** Salva e redesenha a tela. Chame depois de alterar `S`. */
 export function commit() {
   save();
-  versao++;
-  ouvintes.forEach((f) => f());
+  avisar();
 }
 
 /** Faz o componente redesenhar quando os dados mudam. */
@@ -60,6 +83,21 @@ export function substituirDados(novo) {
   migrar(novo);
   S = novo;
   commit();
+}
+
+/** Sai da recuperação com os dados da cópia escolhida ou, sem nada, com o app vazio. */
+export function recuperar(novo) {
+  if (novo) migrar(novo);
+  const { texto } = recuperacao || {};
+  recuperacao = null;
+  if (novo) S = novo;
+  commit();
+  if (!texto) return;
+  try {
+    localStorage.setItem(CHAVE + '_estragado', texto);
+  } catch {
+    // sem espaço: no programa instalado ele já está na pasta das cópias
+  }
 }
 
 // Ajustes nos dados salvos por versões antigas do app. Mantidos iguais aos da
@@ -152,13 +190,26 @@ export function lancamentosMaeComoInvestimento() {
 }
 
 function carregar() {
-  let dados = null;
+  let texto = null;
   try {
-    dados = JSON.parse(localStorage.getItem(CHAVE));
+    texto = localStorage.getItem(CHAVE);
   } catch {
-    dados = null;
+    // sem acesso: o save() logo abaixo também falha e a tela avisa
   }
-  dados = dados || { tx: [], cp: {}, goals: [], ig: {}, cards: [] };
+  if (texto !== null) {
+    try {
+      const dados = JSON.parse(texto);
+      if (!dados || typeof dados !== 'object' || (dados.tx && !Array.isArray(dados.tx))) throw new Error('formato inesperado');
+      migrar(dados);
+      return dados;
+    } catch {
+      recuperacao = { motivo: 'estragado', texto };
+    }
+  } else if (typeof window !== 'undefined' && window.coffree && window.coffree.copiaBoa) {
+    // Primeira vez que abre, ou os dados sumiram? Só a pasta das cópias sabe dizer.
+    recuperacao = { motivo: 'vazio' };
+  }
+  const dados = { tx: [], cp: {}, goals: [], ig: {}, cards: [] };
   migrar(dados);
   return dados;
 }

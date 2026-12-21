@@ -258,13 +258,6 @@ export function listaCompras() {
   return { pend, feitos: S.lista.filter((x) => x.ok), total: r2(sum(pend.filter((x) => !metaDoItem(x)).map((x) => ({ v: x.c || 0 })))) };
 }
 
-/** Mês em que a compra entra: no cartão com dia de fechamento, pode ser a fatura seguinte */
-export function mesDaCompra(pay, dt) {
-  const c = S.cards.find((x) => x.n === pay);
-  const m = dt.slice(0, 7);
-  return c && c.cl && +dt.slice(8) >= c.cl ? addM(m, 1) : m;
-}
-
 /**
  * Lança a compra de um item. A compra entra inteira nos gastos; com daMeta, o
  * dinheiro da meta volta para o saldo no mesmo mês, então só sai do saldo o que

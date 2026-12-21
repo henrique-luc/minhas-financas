@@ -6,8 +6,9 @@ import { S, commit, useDados } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import {
   CORES_META, acharMeta, apagarAnotacao, apagarGuardado, comprarItem, corMeta, corSugerida, criarMeta, excluirMeta, guardado, guardadoAntes,
-  historico, mesDaCompra, metaDoItem, metasAbertas, mudarGuardadoAntes, precisaPorMes, situacao, tirarDaMeta,
+  historico, metaDoItem, metasAbertas, mudarGuardadoAntes, precisaPorMes, situacao, tirarDaMeta,
 } from '../lib/metas.js';
+import { mesDaCompra } from '../lib/faturas.js';
 import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, sum, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';

@@ -10,9 +10,9 @@ import {
   TIPOS, acertar, agendaMes, alternarAuto, antecipar, faltaItem, pagar, pagarProxima, quitada, quitadaEm, resumo, situacaoItens, tipoDe, valorAcerto,
 } from '../lib/dividas.js';
 import { corPessoa, nomesPessoas } from '../lib/ajustes.js';
-import { MN, R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, sum, uid } from '../lib/util.js';
+import { MN, R, addM, arrumarData, br, ev, hoje, lbl, letraSobre, mesAtual, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Campo, Vazio } from '../ui/comuns.jsx';
+import { Campo, TelaVazia, Vazio } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
 
 const mes3 = (m) => MN[+m.slice(5) - 1].slice(0, 3).toLowerCase();
@@ -37,6 +37,15 @@ export default function Dividas() {
   const prev = rr.map((r) => r.quita).filter(Boolean).sort();
   const semPrevL = abertas.filter((dv, i) => !rr[i].quita).map((dv) => dv.pessoa);
   const semPrev = semPrevL.length;
+
+  if (!todas.length) {
+    return (
+      <TelaVazia sozinha rotulo="Minhas dívidas" titulo="Nenhuma dívida anotada. Que bom!" botao="Anotar uma dívida" aoClicar={() => abrir(<FormDivida />)}>
+        Se você deve algo, anote aqui: um empréstimo de alguém da família, um financiamento parcelado, uma conta que alguém
+        pagou por você. O Coffree mostra quanto falta, o que pagar em cada mês e quando você fica livre.
+      </TelaVazia>
+    );
+  }
 
   return (
     <>
@@ -98,8 +107,8 @@ export default function Dividas() {
                 <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Clique numa dívida para ver os itens, as parcelas e registrar pagamentos.</p>
               </>
             ) : (
-              <Vazio titulo={todas.length ? 'Nenhuma dívida em aberto. Bora passar um café?' : 'Nada por aqui. Bora passar um café?'}>
-                Anote o que você deve: um empréstimo da sua mãe, um financiamento parcelado, uma conta que alguém pagou por você.
+              <Vazio titulo="Tudo quitado. Agora o café desce leve.">
+                Se aparecer outra, anote em + Nova dívida.
               </Vazio>
             )}
           </section>
@@ -507,7 +516,7 @@ function DetalheParcelado({ dv }) {
     : [];
   return (
     <Dialogo titulo={dv.pessoa} cancelar="Fechar" botoes={botoes} extra={['Editar dívida', () => abrir(<FormDivida id={dv.id} volta={volta} />)]}>
-      <div className="dv-det" style={{ '--c': corPessoa(dv.pessoa) }}>
+      <div className="dv-det" style={{ '--c': corPessoa(dv.pessoa), '--c-txt': letraSobre(corPessoa(dv.pessoa)) }}>
         <span className="dv-tipo" style={{ marginLeft: 0 }}>parcelado</span>
         <Numeros
           itens={[

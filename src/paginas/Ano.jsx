@@ -8,9 +8,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { jornada } from '../lib/calc.js';
 import { painelAno, variacao } from '../lib/ano.js';
-import { MN, R, ev, lbl, mesAtual, valorCampo } from '../lib/util.js';
+import { MN, R, ev, lbl, letraSobre, mesAtual, valorCampo } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
-import { Vazio } from '../ui/comuns.jsx';
+import { TelaVazia, Vazio } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
 
 const abrev = (m) => MN[+m.split('-')[1] - 1].slice(0, 3).toLowerCase();
@@ -23,18 +23,24 @@ const pct1 = (v) => (Math.round(v * 1000) / 10).toLocaleString('pt-BR') + '%';
 const pct0 = (v) => Math.round(v * 100) + '%';
 
 export default function Ano() {
-  const { ym } = useUI();
+  const { ym, setTab } = useUI();
   const y = ym.slice(0, 4);
   const p = painelAno(y);
   const anoFuturo = y > mesAtual().slice(0, 4);
 
   if (!p.comDados) {
     return (
-      <Vazio cartao titulo={anoFuturo ? y + ' ainda não começou.' : 'Nada lançado em ' + y + '.'}>
+      <TelaVazia
+        sozinha
+        rotulo={'Resumo de ' + y}
+        titulo={anoFuturo ? y + ' ainda não começou.' : 'Nada lançado em ' + y + '.'}
+        botao={anoFuturo ? null : 'Anotar no Mês'}
+        aoClicar={() => setTab('mes')}
+      >
         {anoFuturo
           ? 'Quando o ano chegar, o resumo aparece aqui conforme você lança no Mês.'
-          : 'Use as setas lá em cima para ver outro ano, ou lance entradas e gastos no Mês.'}
-      </Vazio>
+          : 'O resumo do ano (médias, cartões, categorias e comparação com o ano anterior) aparece conforme você lança entradas e gastos no Mês. Use as setas lá em cima para ver outro ano.'}
+      </TelaVazia>
     );
   }
 
@@ -445,7 +451,7 @@ function Cartoes({ p }) {
       <div className="ano-carts">
         {p.cartoes.map((c) => (
           <div key={c.n} className="ano-cart">
-            <span className="bd" style={{ background: c.c, color: '#fff', borderColor: '#2A1A12' }}>{c.n}</span>
+            <span className="bd" style={{ background: c.c, color: letraSobre(c.c), borderColor: '#2A1A12' }}>{c.n}</span>
             <div className="bar" aria-hidden="true"><i style={{ width: (c.v / maior) * 100 + '%', background: c.c }} /></div>
             <b>{R(c.v)}</b>
           </div>

@@ -3,8 +3,8 @@
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { CFGK, aPeople, cfgFor, meNorm, respAuto } from '../lib/calc.js';
-import { CASH, MN, R, addM, ev, lbl, mIdx, mkm, norm, uid, valorCampo } from '../lib/util.js';
+import { CFGK, aPeople, asAtiva, cfgFor, meNorm, respAuto } from '../lib/calc.js';
+import { CASH, MN, R, addM, ev, lbl, mIdx, mesAtual, mkm, norm, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, copiarTexto } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -386,6 +386,53 @@ export function PausarAssinatura({ id }) {
     <Dialogo titulo={A.fim ? 'Assinatura encerrada' : 'Pausar ou cancelar'} botoes={botoes}>
       <p className="mu">A partir do mês escolhido a assinatura deixa de ser lançada no Mês. Os meses anteriores continuam como estão.</p>
       <Campo rotulo="Deixa de ser lançada a partir de" type="month" value={fim} onChange={(e) => setFim(e.target.value)} />
+    </Dialogo>
+  );
+}
+
+/** Meses que já passaram em que a assinatura entrou nos gastos. */
+function mesesPassados(A) {
+  const l = [];
+  if (!A.desde) return l;
+  const atual = mesAtual();
+  for (let m = A.desde; m < atual && l.length < 600; m = addM(m, 1)) if (asAtiva(A, m)) l.push(m);
+  return l;
+}
+
+/** Excluir apaga a assinatura de todos os meses; se ela já entrou em meses passados, oferece Encerrar. */
+export function ExcluirAssinatura({ id }) {
+  const { abrir, fechar, toast } = useUI();
+  const A = S.assin.find((x) => x.id === id);
+  if (!A) return null;
+  const passados = mesesPassados(A);
+  const excluir = () => {
+    S.assin = S.assin.filter((x) => x.id !== A.id);
+    commit();
+    fechar();
+    toast('Assinatura excluída.');
+  };
+  if (!passados.length) {
+    return (
+      <Dialogo titulo="Excluir assinatura" botoes={[['Excluir', excluir]]}>
+        <p>Excluir <b>{A.n}</b>? Ela ainda não entrou em nenhum mês que já passou.</p>
+      </Dialogo>
+    );
+  }
+  const n = passados.length;
+  const periodo = n === 1 ? 'em ' + lbl(passados[0]) : 'de ' + lbl(passados[0]) + ' a ' + lbl(passados[n - 1]);
+  return (
+    <Dialogo
+      titulo="Excluir assinatura"
+      botoes={[
+        ['Encerrar', () => abrir(<PausarAssinatura id={A.id} />)],
+        ['Excluir tudo', excluir],
+      ]}
+    >
+      <p>
+        <b>{A.n}</b> já entrou em {n === 1 ? '1 mês' : n + ' meses'} ({periodo}). Se você excluir, ela some também desses
+        meses, e o que sobrou em cada um muda.
+      </p>
+      <p className="mu">Se você só parou de pagar, use <b>Encerrar</b>: os meses que já passaram continuam como estão.</p>
     </Dialogo>
   );
 }

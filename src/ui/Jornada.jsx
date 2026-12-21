@@ -15,7 +15,11 @@ function textos(j) {
       ? 'Saiu do vermelho.'
       : j.proj < -0.004
         ? 'Faltam ' + R(-j.proj) + ' para o mês sair do vermelho.'
-        : 'Falta quitar ' + R(j.divida) + ' de dívidas.';
+        : j.semCombinado < 0.005
+          ? 'Falta pagar ' + R(j.atrasada) + ' de dívida atrasada.'
+          : j.atrasada < 0.005
+            ? 'Falta quitar ou combinar um valor por mês para ' + R(j.semCombinado) + ' de dívidas.'
+            : 'Falta resolver ' + R(j.divida) + ' de dívidas atrasadas ou sem valor combinado.';
   const coar =
     j.fase > 2
       ? meses(j.seguidos) + ' seguidos no azul.'

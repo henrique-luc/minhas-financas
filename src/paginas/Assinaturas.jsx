@@ -10,8 +10,8 @@ import {
 } from '../lib/calc.js';
 import { CASH, MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Chip, Vazio } from '../ui/comuns.jsx';
-import { FormAssinatura, EscolherResponsavel, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
+import { Chip, TelaVazia } from '../ui/comuns.jsx';
+import { FormAssinatura, EscolherResponsavel, ExcluirAssinatura, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
 import Icone from '../ui/Icone.jsx';
 
 const mes3 = (m) => MN[+m.slice(5) - 1].slice(0, 3).toLowerCase();
@@ -51,6 +51,15 @@ export default function Assinaturas() {
     if (ord === 'dia') return dias(x) - dias(y) || az(x.n || '', y.n || '');
     return az(x.n || '', y.n || '') * (ord === 'za' ? -1 : 1);
   });
+
+  if (!todas.length) {
+    return (
+      <TelaVazia sozinha rotulo="Minhas assinaturas" titulo="Nenhuma assinatura por aqui." botao="Cadastrar uma assinatura" aoClicar={() => abrir(<FormAssinatura />)}>
+        Cadastre Netflix, Spotify, Prime Video e as outras. O Coffree mostra quanto você paga por mês e no ano, quando
+        cada uma cobra e, se for dividida, quem já te repassou.
+      </TelaVazia>
+    );
+  }
 
   let tot = 0;
   let sua = 0;
@@ -112,25 +121,19 @@ export default function Assinaturas() {
             <div className="sec-top">
               <h2>Minhas assinaturas {ativas > 0 && <span className="tot">{R(tot)}</span>}</h2>
             </div>
-            {A.length ? (
-              <>
-                <div className="row as th">
-                  <button type="button" className={'hs' + (ord !== 'dia' ? ' on' : '')} onClick={() => ordenar('nome')} title="Ordenar pelo nome">
-                    Assinatura{ord === 'az' ? ' ▲' : ord === 'za' ? ' ▼' : ''}
-                  </button>
-                  <button type="button" className={'hs' + (ord === 'dia' ? ' on' : '')} onClick={() => ordenar('dia')} title="Ordenar pela próxima cobrança">
-                    Cobra{ord === 'dia' ? ' ▲' : ''}
-                  </button>
-                  <span className="v">Sua parte</span>
-                  <span>{MN[+ym.split('-')[1] - 1]}</span>
-                  <span />
-                </div>
-                {A.map((a) => <LinhaAssinatura key={a.id} A={a} />)}
-                <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Clique numa assinatura para ver o rodízio, os participantes e marcar quem repassou.</p>
-              </>
-            ) : (
-              <Vazio titulo="Nada por aqui. Bora passar um café?">Cadastre Netflix, Spotify, Prime Video e as outras para acompanhar quem paga.</Vazio>
-            )}
+            <div className="row as th">
+              <button type="button" className={'hs' + (ord !== 'dia' ? ' on' : '')} onClick={() => ordenar('nome')} title="Ordenar pelo nome">
+                Assinatura{ord === 'az' ? ' ▲' : ord === 'za' ? ' ▼' : ''}
+              </button>
+              <button type="button" className={'hs' + (ord === 'dia' ? ' on' : '')} onClick={() => ordenar('dia')} title="Ordenar pela próxima cobrança">
+                Cobra{ord === 'dia' ? ' ▲' : ''}
+              </button>
+              <span className="v">Sua parte</span>
+              <span>{MN[+ym.split('-')[1] - 1]}</span>
+              <span />
+            </div>
+            {A.map((a) => <LinhaAssinatura key={a.id} A={a} />)}
+            <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Clique numa assinatura para ver o rodízio, os participantes e marcar quem repassou.</p>
           </section>
         </div>
         <div className="col-lado">
@@ -182,7 +185,7 @@ function aumentoRecente(A, ym) {
 }
 
 function LinhaAssinatura({ A }) {
-  const { ym, abrir, ask } = useUI();
+  const { ym, abrir } = useUI();
   const a = cfgFor(A, ym);
   const subiu = aumentoRecente(A, ym);
   const r = asCalc(A, ym);
@@ -193,11 +196,7 @@ function LinhaAssinatura({ A }) {
     e.stopPropagation();
     f();
   };
-  const excluir = () =>
-    ask('Excluir esta assinatura? Os meses que ela lança sozinha no Mês deixam de aparecer.', () => {
-      S.assin = S.assin.filter((x) => x.id !== A.id);
-      commit();
-    });
+  const excluir = () => abrir(<ExcluirAssinatura id={A.id} />);
   return (
     <div
       className={'row as clica' + (enc ? ' enc' : '')}

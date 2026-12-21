@@ -7,7 +7,7 @@ import { S, commit } from '../lib/store.js';
 import { corMeta, desfazerCompra, listaCompras, metaDoItem, metasAbertas, painelMetas, situacao } from '../lib/metas.js';
 import { R, addM, ev, lbl, mIdx, mesAtual, resolverConta, uid } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
-import { Vazio } from '../ui/comuns.jsx';
+import { TelaVazia, Vazio } from '../ui/comuns.jsx';
 import { BarrasMeses, TagMeta, mesMin, r0, rs } from '../ui/MetaPecas.jsx';
 import { ChipMeta, ComprouItem, DetalheMeta, EditarItem, ExcluirMeta, FormMeta, TirarDinheiro } from '../dialogos/Metas.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -19,12 +19,9 @@ export default function Metas() {
   if (!S.goals.length) {
     return (
       <>
-        <section className="sec mt-vazio" aria-label="Minhas metas">
-          <Icone n="cafe" tam={36} className="vz-ico" />
-          <h2>Nada por aqui. Bora passar um café?</h2>
-          <p className="mu">Crie uma meta para juntar dinheiro: uma viagem, uma reserva, um notebook. O Coffree mostra quanto falta e quando você chega lá.</p>
-          <button type="button" className="btn pri" onClick={nova}><Icone n="mais" /> Criar a primeira meta</button>
-        </section>
+        <TelaVazia rotulo="Minhas metas" titulo="Nenhuma meta ainda. Bora encher o pote?" botao="Criar a primeira meta" aoClicar={nova}>
+          Crie uma meta para juntar dinheiro: uma viagem, uma reserva, um notebook. O Coffree mostra quanto falta e quando você chega lá.
+        </TelaVazia>
         <QueroComprar />
       </>
     );
@@ -51,7 +48,7 @@ export default function Metas() {
                 <p className="mu mt-pe">Clique numa meta para ver o histórico, guardar mais ou mudar o valor e o prazo. Ordem: a que chega primeiro em cima.</p>
               </>
             ) : (
-              <Vazio titulo="Todas as metas chegaram. Bora passar um café?">Crie outra em "Nova meta" quando quiser juntar para mais alguma coisa.</Vazio>
+              <Vazio titulo="Todas as metas chegaram lá. Um brinde com café!">Crie outra em + Nova meta quando quiser juntar para mais alguma coisa.</Vazio>
             )}
           </section>
           <Concluidas l={p.concluidas} />

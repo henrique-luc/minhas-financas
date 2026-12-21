@@ -3,7 +3,7 @@
 // exportação para planilha. Quem chama faz o commit().
 
 import { S } from './store.js';
-import { MESES_ATRASO, abatimentos, devidos, dividaSaldo, gruposAReceber, isMe, ofs } from './calc.js';
+import { MESES_ATRASO, abatimentos, calc, devidos, dividaSaldo, gruposAReceber, isMe, ofs, pagamentosDivida } from './calc.js';
 import { addM, lbl, mesAtual, norm, sum } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -285,6 +285,7 @@ export function renomearCartao(de, para) {
 /** Texto sobre o fechamento: "Comprou a partir do dia 3, vai para a fatura seguinte." */
 export function dicaFechamento(c) {
   if (!c.cl) return 'Preencha os dias para o app saber em qual fatura cai cada compra.';
+  if (c.vc && c.vc <= c.cl) return 'Fecha dia ' + c.cl + ' e vence dia ' + c.vc + ' do mês seguinte. Comprou a partir do dia ' + c.cl + ', vai para a fatura depois dessa.';
   return 'Comprou a partir do dia ' + c.cl + ', vai para a fatura seguinte.';
 }
 
@@ -292,13 +293,43 @@ export function dicaFechamento(c) {
 // Exportar para planilha
 // ---------------------------------------------------------------------------
 
-const TIPOS = { in: 'Entrada', fixo: 'Gasto fixo', var: 'Gasto variável', inv: 'Guardar e investir' };
+const TIPOS = { in: 'Entrada', fixo: 'Gasto fixo', var: 'Gasto variável', inv: 'Guardar e investir', divpag: 'Pagamento de dívida' };
 
 /** Anos que têm lançamentos (do mais novo para o mais velho). */
 export function anosComDados() {
   const a = new Set(S.tx.map((t) => (t.m || t.date || '').slice(0, 4)).filter(Boolean));
-  a.add(mesAtual().slice(0, 4));
+  const atual = mesAtual().slice(0, 4);
+  a.add(atual);
+  (S.assin || []).forEach((x) => {
+    if (x.ativo !== false) for (let y = +(x.desde || '').slice(0, 4) || Infinity; y < +atual; y++) a.add(String(y));
+  });
+  (S.dividas || []).forEach((dv) => pagamentosDivida(dv).forEach((p) => p.m && a.add(p.m.slice(0, 4))));
   return [...a].sort().reverse();
+}
+
+/**
+ * Tudo o que aparece no Mês, no período: lançamentos, assinaturas (até o mês atual),
+ * pagamentos feitos em Dívidas, o que outras pessoas te pagaram e abatimentos que
+ * viraram gasto seu. Dinheiro de outra pessoa fica com "Sua parte" vazia.
+ */
+function linhasDaPlanilha(ano) {
+  const anos = ano ? [ano] : anosComDados();
+  const atual = mesAtual();
+  const l = [];
+  const meses = anos.flatMap((y) => Array.from({ length: 12 }, (_, i) => y + '-' + String(i + 1).padStart(2, '0')));
+  meses.forEach((m) => {
+    const c = calc(m);
+    c.t.forEach((t) => {
+      if (t.as && m > atual) return;
+      const outros = sum(ofs(t).map((o) => ({ v: o.v })));
+      l.push({ date: t.date || '', m, d: t.d, tipo: t.as ? 'Assinatura' : TIPOS[t.k] || t.k, c: t.c, pay: t.pay, par: t.par, v: t.v, outros, sua: t.v - outros });
+    });
+    c.dvPag.forEach((p) => l.push({ date: p.dt || '', m, d: p.parc ? p.pessoa : 'Pagamento para ' + p.pessoa, tipo: TIPOS.divpag, v: p.v, sua: p.v }));
+    c.recLst.forEach((g) => l.push({ date: g.date, m, d: 'Recebido de ' + g.w + (g.as ? ' (' + g.nomes.join(', ') + ')' : ''), tipo: 'Recebido de outra pessoa', v: g.v }));
+    c.abg.forEach((a) => l.push({ date: a.dt || '', m, d: a.d || 'Abatimento de ' + a.w, tipo: 'Abatimento (gasto seu)', c: a.c, v: a.v, sua: a.v }));
+  });
+  const ordem = (x) => x.date || x.m;
+  return l.sort((a, b) => (ordem(a) < ordem(b) ? -1 : ordem(a) > ordem(b) ? 1 : 0));
 }
 
 /**
@@ -312,26 +343,21 @@ export function planilha(ano) {
   };
   const num = (v) => (Math.round((+v || 0) * 100) / 100).toFixed(2).replace('.', ',');
   const linhas = [['Data', 'Mês da fatura', 'Descrição', 'Tipo', 'Categoria', 'Pagamento', 'Parcela', 'Valor', 'Parte de outros', 'Sua parte']];
-  S.tx
-    .filter((t) => !ano || (t.m || t.date || '').startsWith(ano))
-    .slice()
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    .forEach((t) => {
-      const outros = sum(ofs(t).map((o) => ({ v: o.v })));
-      const [y, mm, d] = (t.date || '').split('-');
-      linhas.push([
-        d ? d + '/' + mm + '/' + y : '',
-        lbl(t.m || (t.date || '').slice(0, 7)),
-        t.d,
-        TIPOS[t.k] || t.k,
-        t.c || '',
-        t.pay || '',
-        t.par || '',
-        num(t.v),
-        outros ? num(outros) : '',
-        num(t.v - outros),
-      ]);
-    });
+  linhasDaPlanilha(ano).forEach((t) => {
+    const [y, mm, d] = t.date.split('-');
+    linhas.push([
+      d ? d + '/' + mm + '/' + y : '',
+      lbl(t.m),
+      t.d,
+      t.tipo,
+      t.c || '',
+      t.pay || '',
+      t.par || '',
+      num(t.v),
+      t.outros ? num(t.outros) : '',
+      t.sua == null ? '' : num(t.sua),
+    ]);
+  });
   return '﻿' + linhas.map((l) => l.map(cel).join(';')).join('\r\n');
 }
 

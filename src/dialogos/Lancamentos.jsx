@@ -4,11 +4,13 @@
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { ofs, ovs, formasPagamento, proximasParcelas } from '../lib/calc.js';
-import { R, arrumarData, ev, hoje, lbl, sum, uid, valorCampo } from '../lib/util.js';
+import { R, addM, arrumarData, ev, hoje, lbl, mIdx, sum, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
 import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
+import { mesAoEditar } from '../lib/faturas.js';
+import { MesDestino } from '../ui/MesDestino.jsx';
 import Icone from '../ui/Icone.jsx';
 
 function acharLancamento(id) {
@@ -28,10 +30,15 @@ export function EditarLancamento({ id }) {
   if (t && t.pay && pays.indexOf(t.pay) < 0) pays.push(t.pay);
   const [pay, setPay] = useState(t ? (pays.includes(t.pay) ? t.pay : pays[0]) : '');
   const [repetir, setRepetir] = useState(t ? repeteTodoMes(t) : false);
+  const [mes, setMes] = useState(''); // mês escolhido à mão ('' = segue a data e o cartão)
   if (!t) return null;
   const prox = t.par ? proximasParcelas(t) : [];
 
   const gasto = t.k === 'fixo' || t.k === 'var';
+  const antes = mesDe(t);
+  const dataNova = dt && dt !== t.date ? arrumarData(dt) : t.date;
+  const sugerido = dataNova ? mesAoEditar(t, { date: dataNova, pay: gasto ? pay : t.pay, k }) : antes;
+  const destino = mes || sugerido;
   const tirou = t.k === 'inv' && t.v < 0; // dinheiro tirado de uma meta: valor negativo
   const invOuDivida = !tirou && (t.k === 'inv' || t.k === 'divpag');
 
@@ -42,7 +49,7 @@ export function EditarLancamento({ id }) {
       toast('Preencha a descrição e um valor maior que zero.');
       return false;
     }
-    const data = dt && dt !== t.date ? arrumarData(dt) : t.date;
+    const data = dataNova;
     if (!data) {
       toast('Confira o ano da data.');
       return false;
@@ -57,6 +64,7 @@ export function EditarLancamento({ id }) {
       return false;
     }
     t.d = d.trim();
+    if (t.m || destino !== data.slice(0, 7)) t.m = destino;
     t.date = data;
     t.v = tirou ? -valor : valor;
     if (invOuDivida) {
@@ -74,13 +82,21 @@ export function EditarLancamento({ id }) {
   };
 
   const salvar = (aplicar) => {
+    const eraData = t.date;
     if (!aplicarCampos()) return;
     aplicar = aplicar === true && prox.length > 0;
-    if (aplicar) copiarParaProximas(t, prox, { dados: true, divisao: true });
+    if (aplicar) {
+      copiarParaProximas(t, prox, { dados: true, divisao: true });
+      const passo = mIdx(destino) - mIdx(antes);
+      prox.forEach((x) => {
+        if (passo) x.m = addM(mesDe(x), passo);
+        if (t.date !== eraData && x.date === eraData) x.date = t.date; // a data da compra é a mesma em todas
+      });
+    }
     commit();
     fechar();
     if (aplicar) avisoParcelas(toast, prox.length);
-    else toast('Anotado!');
+    else toast(destino === antes ? 'Anotado!' : 'Anotado! Foi para ' + lbl(destino) + '.');
   };
 
   return (
@@ -90,7 +106,8 @@ export function EditarLancamento({ id }) {
       extra={prox.length ? ['Aplicar às próximas', () => salvar(true)] : null}
     >
       <Campo rotulo="Descrição" value={d} onChange={(e) => setD(e.target.value)} />
-      <Campo rotulo="Data" type="date" value={dt} onChange={(e) => setDt(e.target.value)} />
+      <Campo rotulo="Data" type="date" value={dt} onChange={(e) => { setDt(e.target.value); setMes(''); }} />
+      {t.k !== 'divpag' && dataNova && <MesDestino gasto={gasto} pay={pay} sugerido={sugerido} valor={destino} antes={antes} onChange={setMes} />}
       <Campo rotulo="Valor (R$, aceita somas como 16+16)" inputMode="text" value={v} onChange={(e) => setV(e.target.value)} />
       {t.k === 'in' && (
         <>
@@ -394,7 +411,7 @@ function NotaParcelas({ t, prox, oQue }) {
   const quais = prox.map((x) => x.par + ' em ' + lbl(mesDe(x))).join(', ');
   return (
     <p className="mu">
-      Parcela {t.par}. <b>Salvar</b> muda só esta parcela. <b>Aplicar às próximas</b> salva e copia também {oQue} para {prox.length === 1 ? 'a parcela seguinte' : 'as ' + prox.length + ' seguintes'} ({quais}). As datas continuam as mesmas.
+      Parcela {t.par}. <b>Salvar</b> muda só esta parcela. <b>Aplicar às próximas</b> salva e copia também {oQue} para {prox.length === 1 ? 'a parcela seguinte' : 'as ' + prox.length + ' seguintes'} ({quais}). Se você mudar a data, elas andam junto.
     </p>
   );
 }

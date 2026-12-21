@@ -23,6 +23,9 @@ contextBridge.exposeInMainWorld("coffree", {
   infoApp: () => ipcRenderer.invoke("info-app"),
   salvarCopia: () => ipcRenderer.invoke("salvar-copia"),
   restaurarCopia: () => ipcRenderer.invoke("restaurar-copia"),
+  // Os dados não abriram: guarda o arquivo estragado e devolve { copia, guardado }.
+  copiaBoa: () => ipcRenderer.invoke("copia-boa"),
+  recuperado: () => ipcRenderer.invoke("recuperado"),
   abrirPastaCopias: () => ipcRenderer.invoke("abrir-pasta-copias"),
   mudarLembrete: (dias) => ipcRenderer.invoke("mudar-lembrete", dias),
   verificarAtualizacoes: () => ipcRenderer.invoke("verificar-atualizacoes"),

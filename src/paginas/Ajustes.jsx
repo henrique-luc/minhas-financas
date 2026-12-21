@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { version as VERSAO } from '../../package.json';
 import { S, commit, save, substituirDados, useDados } from '../lib/store.js';
-import { R, az, lbl } from '../lib/util.js';
+import { R, az, lbl, letraSobre, mesAtual } from '../lib/util.js';
 import {
   adicionarPessoa, anosComDados, baixarArquivo, corPessoa, dicaFechamento, marcarDiferentes, parecidas, pessoas, planilha,
   renomearCartao, renomearPessoa, trocarCategoria, usoCartoes, usoCategorias,
@@ -165,7 +165,7 @@ function Cartoes() {
 
       {novo && (
         <div className="aj-cartao aj-novo">
-          <div className="aj-tile" style={{ background: novo.c }}><i /><span>{novo.n || 'Novo'}</span></div>
+          <div className="aj-tile" style={{ background: novo.c, color: letraSobre(novo.c) }}><i /><span>{novo.n || 'Novo'}</span></div>
           <div>
             <div className="aj-linha">
               <input autoFocus aria-label="Nome do cartão" placeholder="Nome do cartão" value={novo.n} onChange={(e) => setNovo({ ...novo, n: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && adicionar()} />
@@ -184,7 +184,7 @@ function Cartoes() {
         const aberto = editando === c.n;
         return (
           <div key={c.n} className="aj-cartao">
-            <div className="aj-tile" style={{ background: c.c }}><i /><span>{c.n}</span></div>
+            <div className="aj-tile" style={{ background: c.c, color: letraSobre(c.c) }}><i /><span>{c.n}</span></div>
             <div className="aj-cartao-info">
               <div>
                 {aberto ? (
@@ -377,7 +377,7 @@ function Pessoas() {
 
       {lista.map((p) => (
         <div key={p.n} className="aj-pes">
-          <span className="aj-av" style={{ background: corPessoa(p.n) }} aria-hidden="true">{p.n.slice(0, 1).toUpperCase()}</span>
+          <span className="aj-av" style={{ background: corPessoa(p.n), color: letraSobre(corPessoa(p.n)) }} aria-hidden="true">{p.n.slice(0, 1).toUpperCase()}</span>
           <span className="aj-pes-n">
             <b>{p.n}</b>
             <small className="mu">{infoPessoa(p)}</small>
@@ -659,7 +659,7 @@ function SeusDados() {
   const info = useInfoApp();
   const falha = useFalhaCopia();
   const anos = anosComDados();
-  const [ano, setAno] = useState(anos[0]);
+  const [ano, setAno] = useState(mesAtual().slice(0, 4));
   const meses = S.tx.map((t) => t.m || (t.date || '').slice(0, 7)).filter(Boolean).sort();
   const cartoes = S.cards.filter((c) => !c.arq).length;
   const nAssin = (S.assin || []).filter((a) => a.ativo !== false).length;
@@ -727,7 +727,7 @@ function SeusDados() {
 
       <div className="aj-exp">
         <b>Exportar para planilha</b>
-        <small className="mu">Lançamentos com data, descrição, categoria, pagamento e valor. Abre no Excel.</small>
+        <small className="mu">Tudo o que aparece no Mês: lançamentos, assinaturas, dívidas pagas e o que te pagaram. Abre no Excel.</small>
         <div className="aj-linha">
           <select aria-label="Período" value={ano} onChange={(e) => setAno(e.target.value)}>
             {anos.map((a) => <option key={a} value={a}>{a} inteiro</option>)}
@@ -778,7 +778,7 @@ function CopiarBackup() {
 function RestaurarBackup() {
   const { fechar, toast } = useUI();
   const [texto, setTexto] = useState('');
-  const naoLeu = 'Não foi possível ler esse backup. Confira se o texto foi colado inteiro, do começo ao fim.';
+  const naoLeu = 'Não foi possível ler esse backup. Confira se o texto foi colado inteiro, do começo ao fim. Ih, derramou. Tenta de novo?';
   const restaurar = () => {
     if (!texto.trim()) {
       toast('Cole o texto do backup no campo antes de restaurar.');

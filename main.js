@@ -12,6 +12,7 @@ const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, Notification 
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
+const copias = require("./copias.js");
 
 // Mesma chave usada em app/index.html (variável K). Se mudar lá, mude aqui.
 const CHAVE = "fin_v1";
@@ -48,6 +49,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 let iniciado = false;
+let recuperando = false; // a tela não conseguiu abrir os dados e espera a pessoa escolher
 let falhaCopia = null; // { quando, motivo } da última cópia automática que deu erro
 
 function abrirOuFocar() {
@@ -156,11 +158,7 @@ function pastaBackups() {
   return pasta;
 }
 
-function dataHoje() {
-  const d = new Date();
-  const dois = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-}
+const dataHoje = () => copias.dataDe();
 
 // Lê, como texto, os dados que o app guardou (o mesmo texto do "Copiar backup").
 async function lerDados() {
@@ -172,25 +170,13 @@ async function lerDados() {
   }
 }
 
-// Dois tipos de cópia:
-//  - financas-AAAA-MM-DD.json : a primeira do dia (guardamos as 30 mais recentes);
-//  - financas-ultimo.json     : sempre a mais recente.
+// Grava a última cópia e a do dia (veja os tipos de arquivo em copias.js).
 async function backupAutomatico() {
+  if (recuperando) return; // não troca uma cópia boa por dados que não abriram
   const dados = await lerDados();
   if (!dados) return;
   try {
-    const pasta = pastaBackups();
-
-    fs.writeFileSync(path.join(pasta, "financas-ultimo.json"), dados, "utf8");
-
-    const doDia = path.join(pasta, `financas-${dataHoje()}.json`);
-    if (!fs.existsSync(doDia)) fs.writeFileSync(doDia, dados, "utf8");
-
-    const antigos = fs
-      .readdirSync(pasta)
-      .filter((nome) => /^financas-\d{4}-\d{2}-\d{2}\.json$/.test(nome))
-      .sort();
-    while (antigos.length > 30) fs.unlinkSync(path.join(pasta, antigos.shift()));
+    copias.gravarCopias(pastaBackups(), dados);
   } catch (erro) {
     mudarFalhaCopia({ quando: Date.now(), motivo: motivoDoErro(erro) });
     throw erro;
@@ -261,6 +247,7 @@ async function exportarBackup() {
 async function importarBackup() {
   const r = await dialog.showOpenDialog(janela, {
     title: "Importar backup",
+    ...(recuperando ? { defaultPath: pastaBackups() } : {}),
     properties: ["openFile"],
     filters: [{ name: "Backup", extensions: ["json", "txt"] }],
   });
@@ -269,8 +256,7 @@ async function importarBackup() {
   let texto;
   try {
     texto = fs.readFileSync(r.filePaths[0], "utf8").trim();
-    const objeto = JSON.parse(texto);
-    if (!objeto || !Array.isArray(objeto.tx)) throw new Error("formato inesperado");
+    if (!copias.lerCopia(texto)) throw new Error("formato inesperado");
   } catch {
     dialog.showMessageBox(janela, { type: "error", message: "Este arquivo não parece ser um backup do Coffree." });
     return;
@@ -281,15 +267,22 @@ async function importarBackup() {
     buttons: ["Importar", "Cancelar"],
     defaultId: 1,
     cancelId: 1,
-    message: "Importar este backup vai substituir os dados atuais.",
-    detail: "Uma cópia dos dados atuais fica guardada na pasta de backups automáticos.",
+    message: recuperando ? "Abrir o Coffree com os dados deste arquivo?" : "Importar este backup vai substituir os dados atuais.",
+    detail: recuperando ? "As cópias continuam na pasta." : "Uma cópia dos dados atuais fica guardada na pasta de backups automáticos.",
   });
   if (c.response !== 0) return;
 
   await backupAutomatico(); // guarda o estado atual antes de substituir
-  await janela.webContents.executeJavaScript(
-    `localStorage.setItem(${JSON.stringify(CHAVE)}, ${JSON.stringify(texto)}); location.reload();`
-  );
+  const antes = recuperando;
+  recuperando = false; // a tela recarrega e, se este também não abrir, avisa de novo
+  try {
+    await janela.webContents.executeJavaScript(
+      `localStorage.setItem(${JSON.stringify(CHAVE)}, ${JSON.stringify(texto)}); location.reload();`
+    );
+  } catch {
+    recuperando = antes;
+    dialog.showMessageBox(janela, { type: "error", message: "Não consegui gravar os dados deste backup.", detail: "Nada foi trocado. Confira se há espaço no disco. Ih, derramou. Tenta de novo?" });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -407,6 +400,24 @@ ipcMain.handle("salvar-copia", async () => {
   return exportarBackup();
 });
 ipcMain.handle("restaurar-copia", () => importarBackup());
+// Os dados não abriram (ou sumiram): guarda o arquivo estragado e procura a última cópia boa.
+ipcMain.handle("copia-boa", async () => {
+  recuperando = true;
+  let guardado = false;
+  try {
+    const texto = await lerDados();
+    if (texto) {
+      copias.guardarEstragado(pastaBackups(), texto);
+      guardado = true;
+    }
+  } catch (erro) {
+    console.error("Guardar o arquivo estragado falhou:", erro);
+  }
+  return { copia: copias.melhorCopia(pastaBackups()), guardado };
+});
+ipcMain.handle("recuperado", () => {
+  recuperando = false;
+});
 ipcMain.handle("abrir-pasta-copias", () => shell.openPath(pastaBackups()));
 ipcMain.handle("verificar-atualizacoes", () => verificarManual());
 ipcMain.handle("salvar-planilha", async (_e, nome, texto) => {

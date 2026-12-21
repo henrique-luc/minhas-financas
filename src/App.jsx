@@ -1,7 +1,7 @@
 // Estrutura da tela: título, abas, navegação de mês e a página aberta.
 
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { S, commit, save, useDados, lancamentosMaeComoInvestimento } from './lib/store.js';
+import { S, commit, recuperacao, save, useDados, lancamentosMaeComoInvestimento } from './lib/store.js';
 import { MN, R, mesAtual, sum } from './lib/util.js';
 import { nomesPessoas, temaAtivo } from './lib/ajustes.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
@@ -10,6 +10,8 @@ import Icone, { GraoCofre } from './ui/Icone.jsx';
 import Abertura from './ui/Abertura.jsx';
 import Atualizacao from './ui/Atualizacao.jsx';
 import AvisoCopia from './ui/AvisoCopia.jsx';
+import AvisoSalvar from './ui/AvisoSalvar.jsx';
+import Recuperar from './ui/Recuperar.jsx';
 import Mes from './paginas/Mes.jsx';
 import Ano from './paginas/Ano.jsx';
 import Metas from './paginas/Metas.jsx';
@@ -20,6 +22,8 @@ import Ajustes from './paginas/Ajustes.jsx';
 const PAGINAS = { mes: Mes, ano: Ano, metas: Metas, mae: Dividas, str: Assinaturas, cfg: Ajustes };
 
 export default function App() {
+  useDados();
+  if (recuperacao) return <Recuperar />; // os dados não abriram: nada é gravado até escolher
   return (
     <ProvedorUI>
       <Tela />
@@ -29,7 +33,7 @@ export default function App() {
 
 function Tela() {
   useDados(); // redesenha quando os dados mudam
-  const { tab, dialogo, aviso, abrir } = useUI();
+  const { tab, dialogo, aviso, desfazer, abrir } = useUI();
   const Pagina = PAGINAS[tab];
 
   useEffect(() => {
@@ -63,9 +67,13 @@ function Tela() {
         <div id="app"><Pagina /></div>
       </main>
       <div id="dlg">{dialogo}</div>
-      <div id="toast" hidden={!aviso} role="status">{aviso}</div>
+      <div id="toast" hidden={!aviso} role="status">
+        {aviso}
+        {aviso && desfazer && <button className="btn sm" onClick={desfazer}><Icone n="desfazer" tam={16} /> Desfazer</button>}
+      </div>
       <ListaPessoas />
       <div className="cantinho">
+        <AvisoSalvar />
         <AvisoCopia />
         <Atualizacao />
       </div>
@@ -128,15 +136,18 @@ function Lateral() {
 }
 
 const TITULOS = { mes: 'Seu mês', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas' };
+const SAUDACAO = { mes: 'Oi! Café na mão? Então vamos ao mês.' };
 
 /** Título da página e, quando faz sentido, a troca de mês/ano. */
 function Cabecalho() {
-  const { tab, ym, mv } = useUI();
-  const p = ym.split('-');
+  const { tab, mv } = useUI();
   const ano = tab === 'ano';
   return (
     <div className="cab">
-      <h1>{TITULOS[tab]}</h1>
+      <div>
+        <h1>{TITULOS[tab]}</h1>
+        {SAUDACAO[tab] && <p>{SAUDACAO[tab]}</p>}
+      </div>
       {['mes', 'ano', 'str', 'mae'].includes(tab) && (
         <div className="mn">
           <button className="btn" aria-label={ano ? 'Ano anterior' : 'Mês anterior'} onClick={() => mv(ano ? -12 : -1)}><Icone n="anterior" /></button>

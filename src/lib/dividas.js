@@ -25,6 +25,13 @@ function pagouNoMes(dv, m) {
   return dv.pagamentos.some((p) => p.m === m && !p.ac);
 }
 
+/** Quantos pagamentos combinados ainda vêm antes do mês m, a partir do mês atual */
+function combinadosAntes(dv, m) {
+  let n = 0;
+  for (let x = mesAtual(); x < m; x = addM(x, 1)) if (!pagouNoMes(dv, x)) n++;
+  return n;
+}
+
 /** Mês em que a dívida acaba, pagando o combinado / as parcelas (null = sem previsão) */
 export function previsao(dv) {
   const saldo = dividaSaldo(dv);
@@ -74,7 +81,10 @@ export function agendaMes(m) {
       if (!(dv.mensal > 0) || (dv.itens[0] && dv.itens.map((i) => (i.dt || '').slice(0, 7)).sort()[0] > m)) return;
       const pagoMes = sum(dv.pagamentos.filter((p) => p.m === m && !p.ac));
       if (pagoMes > 0.004) l.push({ dv, dia: dv.dia || null, v: r2(pagoMes), feito: true });
-      else if (saldo > 0.004) l.push({ dv, dia: dv.dia || null, v: r2(Math.min(dv.mensal, saldo)), feito: false });
+      else {
+        const resta = r2(saldo - dv.mensal * combinadosAntes(dv, m));
+        if (resta > 0.004) l.push({ dv, dia: dv.dia || null, v: Math.min(dv.mensal, resta), feito: false });
+      }
     } else if (saldo > 0.004) {
       l.push({ dv, dia: null, v: r2(saldo), feito: false, livre: true });
     }

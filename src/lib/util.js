@@ -131,3 +131,17 @@ export function resolverConta(texto) {
 export function valorCampo(v) {
   return v ? String(v).replace('.', ',') : '';
 }
+
+/** Letra que dá para ler sobre a cor de fundo: branca ou espresso (a de maior contraste). */
+export function letraSobre(cor) {
+  const h = String(cor || '').replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return '#fff';
+  const lin = (i) => {
+    const c = parseInt(h.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin(0) + 0.7152 * lin(2) + 0.0722 * lin(4);
+  const branco = 1.05 / (L + 0.05);
+  const espresso = (L + 0.05) / (0.0136 + 0.05); // luminância do #2A1A12
+  return branco >= espresso ? '#fff' : '#2A1A12';
+}

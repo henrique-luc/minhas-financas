@@ -5,12 +5,12 @@
 //   1 = entradas / investimentos / dívidas (só descrição, data e valor)
 //   2 = gastos (com categoria e pagamento)
 
-import { S, commit } from '../lib/store.js';
+import { commit } from '../lib/store.js';
 import { ofs, ovs, pc } from '../lib/calc.js';
 import { R, br } from '../lib/util.js';
 import { useUI } from './contexto.jsx';
 import { Chip, Vazio } from './comuns.jsx';
-import { apagarGuardado } from '../lib/metas.js';
+import { apagarLancamento } from '../lib/lixeira.js';
 import { TagMeta } from './MetaPecas.jsx';
 import { EditarLancamento, SomarValor } from '../dialogos/Lancamentos.jsx';
 import Icone from './Icone.jsx';
@@ -75,14 +75,15 @@ export function ListaLancamentos({ arr, pb, vazio = '' }) {
 }
 
 export function Linha({ t, s, etiqueta = '' }) {
-  const { setTab, abrir } = useUI();
+  const { setTab, abrir, apagou } = useUI();
   const cor = t.pay ? pc(t.pay) : '';
   const outros = ofs(t);
   const tirou = t.k === 'inv' && t.v < 0; // saiu de uma meta e voltou para o saldo
   const excluir = () => {
-    if (t.k === 'inv') apagarGuardado(t.id);
-    else S.tx = S.tx.filter((x) => x.id !== t.id);
+    const desfazer = apagarLancamento(t.id);
+    if (!desfazer) return;
     commit();
+    apagou(t.d || 'Lançamento', desfazer);
   };
   return (
     <div className={'row ' + (s === 1 ? 't2' : s === 2 ? 't3' : 't')} style={cor ? { '--c': cor } : undefined}>

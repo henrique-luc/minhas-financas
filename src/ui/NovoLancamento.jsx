@@ -17,6 +17,8 @@ import { DividirComPessoas } from '../dialogos/Lancamentos.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
 import { EscolherMeta } from './MetaPecas.jsx';
 import { definirRepeticao } from '../lib/entradasFixas.js';
+import { mesSugerido } from '../lib/faturas.js';
+import { MesDestino } from './MesDestino.jsx';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
 
 let rascunho = null; // { ym, f }
@@ -108,6 +110,9 @@ function formInicial(ym) {
     divisao: [],
     fixa: false,
     meta: '',
+    // Mês escolhido à mão ('' = segue a data e o cartão). Anotando em outro mês, o dia 1º é
+    // só um começo: vale o mês que está na tela até a pessoa mexer na data.
+    mes: h.slice(0, 7) === ym ? '' : ym,
   };
 }
 
@@ -129,6 +134,10 @@ export function NovoLancamento({ tipo, meta } = {}) {
     fechar();
     toast(msg);
   };
+
+  const data = f.dt ? arrumarData(f.dt) : ym + '-01';
+  const sugerido = data ? mesSugerido(f.k, f.pay, data) : ym;
+  const destino = f.mes || sugerido;
 
   // Entrada, investimento e dívida não têm categoria, pagamento, parcelas nem divisão.
   const semDetalhes = f.k === 'in' || f.k === 'inv' || f.k === 'divpag';
@@ -167,7 +176,7 @@ export function NovoLancamento({ tipo, meta } = {}) {
 
   const adicionar = () => {
     const v = ev(f.v);
-    const dt = f.dt ? arrumarData(f.dt) : ym + '-01';
+    const dt = data;
     if (!dt) {
       toast('Confira o ano da data.');
       return;
@@ -212,17 +221,19 @@ export function NovoLancamento({ tipo, meta } = {}) {
       return;
     }
     const grp = n > 1 ? uid() : undefined; // liga as parcelas da mesma compra
+    const naTela = destino === ymTela; // foi para outro mês: diz qual, porque some da lista aberta
+    const anotado = naTela ? 'Anotado!' : 'Anotado em ' + lbl(destino) + '.';
     if (k === 'in') {
-      const t = { id: uid(), k, date: dt, m: ym, d: f.d.trim(), c: '', pay: '', par: '', v, paid: false };
+      const t = { id: uid(), k, date: dt, m: destino, d: f.d.trim(), c: '', pay: '', par: '', v, paid: false };
       if (f.fixa) definirRepeticao(t, true);
       S.tx.push(t);
       commit();
-      concluir(f.fixa ? 'Anotado! ' + t.d + ' vai aparecer como prevista nos próximos meses.' : 'Anotado!');
+      concluir(f.fixa ? 'Anotado! ' + t.d + ' vai aparecer como prevista nos próximos meses.' : anotado);
       return;
     }
     for (let i = 0; i < n; i++) {
       S.tx.push({
-        id: uid(), k, date: dt, m: addM(ym, i), d: desc,
+        id: uid(), k, date: dt, m: addM(destino, i), d: desc,
         c: k === 'in' || k === 'inv' ? '' : f.c,
         pay: k === 'in' || k === 'inv' ? '' : f.pay,
         par: n > 1 ? i + 1 + '/' + n : '', v, paid: false,
@@ -236,7 +247,7 @@ export function NovoLancamento({ tipo, meta } = {}) {
       concluir(guardado(g) >= g.t - 0.004 ? 'A meta ' + g.n + ' chegou! Parabéns!' : 'Anotado! Já soma em ' + g.n + '.');
       return;
     }
-    concluir(n === 1 ? 'Anotado!' : 'Anotado! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(ym) + ' até ' + lbl(addM(ym, n - 1)) + '.');
+    concluir(n === 1 ? anotado : 'Anotado! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(destino) + ' até ' + lbl(addM(destino, n - 1)) + '.');
   };
 
   const pays = formasPagamento();
@@ -275,7 +286,7 @@ export function NovoLancamento({ tipo, meta } = {}) {
           </label>
           <label className="fl">
             Data
-            <input type="date" value={f.dt} onChange={(e) => mudar('dt', e.target.value)} />
+            <input type="date" value={f.dt} onChange={(e) => setF((x) => ({ ...x, dt: e.target.value, mes: '' }))} />
           </label>
           {!semDetalhes && (
             <>
@@ -292,8 +303,11 @@ export function NovoLancamento({ tipo, meta } = {}) {
             </>
           )}
         </div>
+        {f.k !== 'divpag' && data && (
+          <MesDestino gasto={!semDetalhes} pay={f.pay} sugerido={sugerido} valor={destino} onChange={(m) => mudar('mes', m)} />
+        )}
         {f.k === 'inv' && (
-          <EscolherMeta valor={f.meta || ''} onChange={(id) => mudar('meta', id)} soma={ym <= mesAtual() ? ev(f.v) || 0 : 0} />
+          <EscolherMeta valor={f.meta || ''} onChange={(id) => mudar('meta', id)} soma={destino <= mesAtual() ? ev(f.v) || 0 : 0} />
         )}
         {f.k === 'in' && (
           <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

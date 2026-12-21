@@ -252,6 +252,35 @@ export function pagamentosDivida(dv) {
   return l;
 }
 
+/**
+ * Dívidas que pedem atenção agora, para a fase "Apagar o fogo":
+ *   atrasada = parcela vencida, ou o combinado deste mês que já passou do dia;
+ *   semCombinado = o que falta das dívidas sem valor por mês.
+ * Financiamento ou empréstimo em dia não entra.
+ */
+export function dividasNoFogo() {
+  const hj = hoje();
+  const cur = mesAtual();
+  let atrasada = 0;
+  let semCombinado = 0;
+  (S.dividas || []).forEach((dv) => {
+    const saldo = dividaSaldo(dv);
+    if (saldo <= 0.004) return;
+    if (dv.parc) {
+      parcelas(dv).forEach((x) => {
+        if (!x.pago && (dv.parc.dia ? diaNo(x.m, dv.parc.dia) < hj : x.m < cur)) atrasada += x.v;
+      });
+    } else if (dv.tipo === 'pagou' || !(dv.mensal > 0)) semCombinado += saldo;
+    else if (dv.dia) {
+      const vence = diaNo(cur, dv.dia);
+      const desde = dv.itens.map((i) => i.dt || '').sort()[0] || '';
+      const pagou = dv.pagamentos.some((p) => p.m === cur && !p.ac);
+      if (vence < hj && desde <= vence && !pagou) atrasada += Math.min(dv.mensal, saldo);
+    }
+  });
+  return { atrasada: r2(atrasada), semCombinado: r2(semCombinado) };
+}
+
 /** Quanto a dívida soma no total */
 export function dividaTotal(dv) {
   return dv.parc ? dv.parc.n * dv.parc.v : sum(dv.itens);
@@ -469,7 +498,8 @@ export function mensagemCobrarTudo(w) {
 // ---------------------------------------------------------------------------
 // Jornada (design system Coffree): em qual fase a pessoa está no mês "m".
 //   1. Apagar o fogo: o mês fica no vermelho (contando as faturas em aberto)
-//      ou ainda há dívida em aberto.
+//      ou há dívida atrasada ou sem valor combinado (veja dividasNoFogo). As dívidas
+//      são as de hoje, então só contam no mês atual.
 //   2. Coar o mês: no azul, mas ainda sem 3 meses fechados seguidos no azul.
 //   3. Encher o pote: 3 ou mais meses fechados seguidos no azul. A meta é
 //      guardar/investir 10% das entradas do mês.
@@ -483,8 +513,9 @@ export const JORNADA_META = 0.1;
 export function jornada(m) {
   const c = calc(m);
   const proj = c.saldo - c.emAberto;
-  const divida = sum((S.dividas || []).map((dv) => Math.max(0, dividaSaldo(dv))));
   const fechado = m < mesAtual();
+  const fogo = fechado ? { atrasada: 0, semCombinado: 0 } : dividasNoFogo();
+  const divida = r2(fogo.atrasada + fogo.semCombinado);
 
   let seguidos = 0;
   let mm = fechado ? m : addM(m, -1);
@@ -499,7 +530,7 @@ export function jornada(m) {
   let fase = 2;
   if (proj < -0.004 || divida > 0.004) fase = 1;
   else if (seguidos >= JORNADA_MESES) fase = 3;
-  return { fase, proj, divida, seguidos, guardado: c.inv, meta, ent: c.ent };
+  return { fase, proj, divida, ...fogo, seguidos, guardado: c.inv, meta, ent: c.ent };
 }
 
 /**
