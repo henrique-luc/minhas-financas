@@ -4,7 +4,8 @@
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { calc, ofs, ovs } from '../lib/calc.js';
-import { MN, R, addM, br, hoje, lbl, mesAtual, norm, sum } from '../lib/util.js';
+import { buscarTudo, filtroBusca, nomePagamento, tituloRecebido, textosTx } from '../lib/busca.js';
+import { MN, R, addM, br, hoje, lbl, mesAtual, nomeMes, norm, sum } from '../lib/util.js';
 import { agendaMes, pagar } from '../lib/dividas.js';
 import { useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
@@ -13,6 +14,8 @@ import { ListaLancamentos, CabecalhoLista, Linha, ordenar } from '../ui/ListaLan
 import { Divididos } from '../ui/Divididos.jsx';
 import { BotaoNovoLancamento, NovoLancamento } from '../ui/NovoLancamento.jsx';
 import { Avisos } from '../ui/Avisos.jsx';
+import { BuscaGeral } from '../ui/BuscaGeral.jsx';
+import { Conta } from '../ui/Conta.jsx';
 import { LinhaGastoPrevisto, LinhaPrevista } from '../ui/Previstos.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -24,26 +27,33 @@ function irPara(id) {
 }
 
 export default function Mes() {
-  const { ym, busca } = useUI();
+  const { ym, busca, irPara: irParaMes } = useUI();
+  const [escopo, setEscopo] = useState('mes'); // onde a busca procura: 'mes' ou 'todos'
   const c = calc(ym);
-  // Busca: as listas mostram só o que combina com o texto (descrição, categoria ou pagamento).
+  // Busca: as listas mostram só o que combina (descrição, categoria, pagamento, pessoa ou valor).
   // Resumo, faturas, categorias e divididos continuam com o mês inteiro.
-  const b = norm(busca);
-  const buscando = !!b;
-  const acha = (...txt) => !buscando || norm(txt.join(' ')).includes(b);
+  const buscando = !!norm(busca);
+  const acha = filtroBusca(busca);
   const cf = {
     ...c,
-    t: c.t.filter((x) => acha(x.d, x.c, x.pay)),
-    recLst: c.recLst.filter((g) => acha(nomeRecebido(g), g.w, (g.nomes || []).join(' '))),
-    dpx: c.dpx.filter((x) => acha(x.d)),
-    dvPag: c.dvPag.filter((x) => acha((x.parc ? '' : 'Pagamento para ') + x.pessoa)),
-    prevLst: c.prevLst.filter((p) => acha(p.d)),
-    gprevLst: c.gprevLst.filter((p) => acha(p.d, p.c, p.pay)),
+    t: c.t.filter((x) => acha(textosTx(x), x.v)),
+    recLst: c.recLst.filter((g) => acha([tituloRecebido(g), g.w, ...(g.nomes || [])], g.v)),
+    dpx: c.dpx.filter((x) => acha([x.d], x.v)),
+    dvPag: c.dvPag.filter((x) => acha([nomePagamento(x)], x.v)),
+    prevLst: c.prevLst.filter((p) => acha([p.d], p.v)),
+    gprevLst: c.gprevLst.filter((p) => acha([p.d, p.c, p.pay, ...p.os.map((o) => o.w)], p.v)),
   };
   const doTipo = (k) => cf.t.filter((x) => x.k === k && !x.par);
   const temParcelas = cf.t.some((x) => x.par && (x.k === 'fixo' || x.k === 'var'));
   const achados = cf.t.length + cf.recLst.length + cf.dvPag.length + cf.prevLst.length + cf.gprevLst.length;
-  const mostrar = (n) => !buscando || n > 0;
+  const geral = buscando ? juntarBusca(buscarTudo(busca, ym), cf, ym) : null;
+  const todos = buscando && escopo === 'todos';
+  const mostrar = (n) => !todos && (!buscando || n > 0);
+  const abrirMes = (m) => {
+    setEscopo('mes');
+    irParaMes(m);
+    setTimeout(() => document.getElementById('sec-gas')?.scrollIntoView({ block: 'start' }), 60);
+  };
 
   return (
     <>
@@ -56,14 +66,14 @@ export default function Mes() {
       <div className="mes-grade">
         <div className="col-principal">
           {mostrar(doTipo('in').length + cf.recLst.length + cf.prevLst.length) && <Entradas c={cf} total={c.ent} doTipo={doTipo} />}
-          <Gastos c={cf} buscando={buscando} achados={achados} />
-          {doTipo('inv').length > 0 && (
+          <Gastos c={cf} buscando={buscando} achados={achados} geral={geral} todos={todos} setEscopo={setEscopo} abrirMes={abrirMes} />
+          {!todos && doTipo('inv').length > 0 && (
             <div className="sec" id="sec-inv">
               <div className="sec-top"><h2>Guardar e investir</h2><span className="tot">{R(sum(doTipo('inv').filter((x) => x.v > 0)))}</span></div>
               <ListaLancamentos arr={doTipo('inv')} pb={1} />
             </div>
           )}
-          {(cf.dpx.length + cf.dvPag.length > 0 || (!buscando && dividasAPagar(ym).length > 0)) && <PagamentosDividas c={cf} buscando={buscando} />}
+          {!todos && (cf.dpx.length + cf.dvPag.length > 0 || (!buscando && dividasAPagar(ym).length > 0)) && <PagamentosDividas c={cf} buscando={buscando} />}
         </div>
         <div className="col-lado">
           <div className="lado-topo">
@@ -80,6 +90,19 @@ export default function Mes() {
       <BotaoNovoLancamento />
     </>
   );
+}
+
+/** Junta aos outros meses o que a busca achou no mês aberto (com os previstos dele). As assinaturas ficam numa linha só. */
+function juntarBusca(r, cf, ym) {
+  const itens = [
+    ...cf.t.filter((t) => !t.as).map((t) => ({ id: t.id, data: t.date, v: t.v, t })),
+    ...cf.recLst.map((g) => ({ id: 'rc' + g.key, data: g.date, v: g.v, d: tituloRecebido(g), tag: 'recebido' })),
+    ...cf.dvPag.map((x) => ({ id: 'dv' + x.dividaId + x.id, data: x.dt || '', v: x.v, d: nomePagamento(x), tag: 'dívida' })),
+    ...cf.prevLst.map((p) => ({ id: 'prev' + p.id, data: p.date, v: p.v, prev: p })),
+    ...cf.gprevLst.map((p) => ({ id: 'gprev' + p.id, data: p.date, v: p.v, gprev: p })),
+  ].sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));
+  const meses = itens.length ? r.meses.concat({ m: ym, itens }).sort((a, b) => (a.m < b.m ? 1 : -1)) : r.meses;
+  return { ...r, meses, total: r.assin.length + sum(meses.map((x) => ({ v: x.itens.length }))) };
 }
 
 const FILTROS = [
@@ -101,8 +124,8 @@ const VAZIO = {
 };
 
 /** Todos os gastos do mês num cartão só, com filtros e a busca */
-function Gastos({ c, buscando, achados }) {
-  const { busca, setBusca, sort } = useUI();
+function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
+  const { ym, busca, setBusca, sort } = useUI();
   const [escolhido, setFiltro] = useState('todos');
   const gastos = c.t.filter((x) => x.k === 'fixo' || x.k === 'var');
   const grupos = {
@@ -126,22 +149,39 @@ function Gastos({ c, buscando, achados }) {
     // para o cartão não ficar longe de categorias curtas
     <div className="sec" id="sec-gas" style={{ '--ctw': Math.max(6, ...lista.concat(previstos).map((t) => (t.c || '').length)) + 2 + 'ch' }}>
       <div className="sec-top">
-        <h2>Gastos <span className="tot-mu">{R(sum(gastos))}</span></h2>
+        <h2>{todos ? 'Busca' : <>Gastos <span className="tot-mu">{R(sum(gastos))}</span></>}</h2>
         <input
           type="search"
           className="busca"
-          aria-label="Buscar no mês"
-          placeholder="Buscar no mês"
+          aria-label="Buscar"
+          placeholder="Buscar nome, pessoa ou valor"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
       </div>
       {buscando && (
-        <p className="mu" style={{ margin: '0 0 8px' }}>
-          {achados ? (achados === 1 ? '1 item encontrado' : achados + ' itens encontrados') + ' no mês. Divididos e categorias ficam escondidos durante a busca.' : 'Nada encontrado neste mês. Confira a escrita ou tente outra palavra.'}{' '}
-          <button type="button" className="lnk" onClick={() => setBusca('')}>Limpar busca</button>
-        </p>
+        <>
+          <div className="filtros" role="group" aria-label="Onde buscar">
+            {[['mes', ym === mesAtual() ? 'Neste mês' : 'Em ' + lbl(ym), achados], ['todos', 'Todos os meses', geral.total]].map(([k, rotulo, n]) => (
+              <button key={k} type="button" className={'filtro' + ((k === 'todos') === todos ? ' on' : '')} aria-pressed={(k === 'todos') === todos} onClick={() => setEscopo(k)}>
+                {rotulo}<small>{n === 1 ? '1 item' : n + ' itens'}</small>
+              </button>
+            ))}
+          </div>
+          {!todos && (
+            <p className="mu" style={{ margin: '0 0 8px' }}>
+              {achados
+                ? 'Divididos e categorias ficam escondidos durante a busca.'
+                : geral.total
+                  ? 'Nada em ' + nomeMes(ym).toLowerCase() + ', mas encontrei ' + (geral.total === 1 ? '1 item' : geral.total + ' itens') + ' em outros meses.'
+                  : 'Nada encontrado. Confira a escrita ou tente outra palavra.'}{' '}
+              {!achados && geral.total > 0 && <><button type="button" className="lnk" onClick={() => setEscopo('todos')}>Ver em todos os meses</button>{' · '}</>}
+              <button type="button" className="lnk" onClick={() => setBusca('')}>Limpar busca</button>
+            </p>
+          )}
+        </>
       )}
+      {todos ? <BuscaGeral key={busca} r={geral} total={geral.total} abrirMes={abrirMes} /> : <>
       <div className="filtros" role="group" aria-label="Mostrar">
         {FILTROS.map(([k, rotulo]) => {
           const vazio = k === 'parc' && !grupos.parc.length;
@@ -165,6 +205,7 @@ function Gastos({ c, buscando, achados }) {
       )}
       {filtro === 'parc' && falta > 0.004 && <p className="mu" style={{ margin: '8px 0 0' }}>Ainda faltam {R(falta)} em parcelas depois deste mês.</p>}
       <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Para dividir um gasto com alguém, abra o lápis (Editar).</p>
+      </>}
     </div>
   );
 }
@@ -230,6 +271,7 @@ function Resumo({ c }) {
           <p><b>Atenção:</b> contando as faturas em aberto, o saldo fica negativo{c.prev > 0.004 ? ' até as entradas previstas chegarem' : ''}.</p>
         )}
       </div>
+      <Conta />
     </section>
   );
 }
@@ -322,9 +364,6 @@ function Entradas({ c, total, doTipo }) {
   );
 }
 
-function nomeRecebido(g) {
-  return g.as ? 'Assinaturas' : 'Recebido de ' + g.w;
-}
 
 function LinhaRecebido({ g }) {
   const { abrir, ask } = useUI();
@@ -369,6 +408,10 @@ function dividasAPagar(m) {
   return agendaMes(m)
     .filter((it) => !it.feito && !it.livre) // "quando puder" fica só em Dívidas
     .map((it) => ({ ...it, atrasado: m === cur && !!it.dia && it.dia < hj }));
+}
+
+function nomeRecebido(g) {
+  return g.as ? 'Assinaturas' : 'Recebido de ' + g.w;
 }
 
 function PagamentosDividas({ c, buscando }) {

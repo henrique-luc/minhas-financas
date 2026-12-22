@@ -6,12 +6,13 @@
 import { useState } from 'react';
 import { S, commit, useDados } from '../lib/store.js';
 import {
-  aPeople, abatimentos, asCalc, cfgFor, chaveReceber, contrato, devidos, mensagemCobranca, mensagemCobrarTudo, mesesTxt, mudancasPreco, nextCharge, pc, pnome, respDe,
+  aPeople, aReceber, abatimentos, asCalc, cfgFor, chaveReceber, contrato, mensagemCobranca, mesesTxt, mudancasPreco, nextCharge, pc, pnome, porNome, respDe,
 } from '../lib/calc.js';
 import { CASH, MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Chip, TelaVazia } from '../ui/comuns.jsx';
 import { FormAssinatura, EscolherResponsavel, ExcluirAssinatura, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
+import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
 import Icone from '../ui/Icone.jsx';
 
 const mes3 = (m) => MN[+m.slice(5) - 1].slice(0, 3).toLowerCase();
@@ -268,11 +269,11 @@ function Cobrancas({ A }) {
   );
 }
 
-/** Quem deve repasses de assinaturas, somando todos os meses até hoje */
+/** Quem te deve, somando assinaturas e gastos divididos de todos os meses até hoje */
 function QuemDeve() {
   const { abrir } = useUI();
   const [aberto, setAberto] = useState({});
-  const dv = devidos();
+  const dv = aReceber();
   const quem = Object.keys(dv).sort((x, y) => dv[y].tot - dv[x].tot);
   if (!quem.length) return null;
   return (
@@ -281,34 +282,32 @@ function QuemDeve() {
         <h2>Quem te deve</h2>
         <span className="tot">{R(sum(quem.map((k) => ({ v: dv[k].tot }))))}</span>
       </div>
-      <p className="mu hd">Repasses de assinaturas ainda não marcados como recebidos, somando todos os meses.</p>
+      <p className="mu hd">Assinaturas e gastos divididos ainda não marcados como recebidos, somando todos os meses.</p>
       {quem.map((w) => {
-        const grupos = {};
-        dv[w].it.forEach((i) => {
-          const g = (grupos[i.a] = grupos[i.a] || { meses: [], v: 0 });
-          g.meses.push(i.m);
-          g.v += i.v;
-        });
-        const nomes = Object.keys(grupos);
-        const desde = dv[w].it.map((i) => i.m).sort()[0];
+        const l = porNome(dv[w].it);
+        const nomes = l.filter((g) => g.as);
+        const resumo = [];
+        if (dv[w].as) resumo.push((nomes.length === 1 ? nomes[0].n : nomes.length + ' assinaturas') + (dv[w].div ? ' ' + R(dv[w].as) : ''));
+        if (dv[w].div) resumo.push('gastos divididos' + (dv[w].as ? ' ' + R(dv[w].div) : ''));
+        resumo.push('desde ' + lbl(dv[w].it[0].m));
         const ab = !!aberto[w];
         return (
           <div key={w} className="deve">
             <div className="deve-l1">
               <button type="button" className="lnk-forte" aria-expanded={ab} onClick={() => setAberto((x) => ({ ...x, [w]: !x[w] }))}>
                 <Icone n="abaixo" tam={16} className={'ico' + (ab ? ' gira-180' : '')} />
-                <span className="n"><b>{w}</b><small>{nomes.length === 1 ? nomes[0] : nomes.length + ' assinaturas'} · desde {mes3(desde)}</small></span>
+                <span className="n"><b>{w}</b><small>{resumo.join(' · ')}</small></span>
               </button>
               <span className="v">{R(dv[w].tot)}</span>
-              <button className="btn sm" onClick={() => abrir(<MensagemCobranca texto={mensagemCobrarTudo(w)} />)}>Cobrar</button>
+              <button className="btn pri sm" onClick={() => abrir(<CobrarPessoa w={w} />)}>Cobrar</button>
             </div>
             {ab && (
               <div className="deve-det">
-                {nomes.map((n) => (
-                  <div key={n}>
-                    <b>{n}</b>
-                    <span>{mesesTxt(grupos[n].meses)}</span>
-                    <span className="v">{R(grupos[n].v)}</span>
+                {l.map((g) => (
+                  <div key={g.n + (g.as ? '|as' : '')}>
+                    <b>{g.n}</b>
+                    <span>{mesesTxt(g.meses)}</span>
+                    <span className="v">{R(g.v)}</span>
                   </div>
                 ))}
               </div>

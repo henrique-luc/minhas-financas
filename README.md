@@ -5,7 +5,7 @@ Programa de finanças pessoais instalado no computador, feito com **React** (a i
 - guarda tudo **no próprio computador** (nada vai para a internet);
 - faz **cópias de segurança automáticas** (pouco depois de abrir, a cada 6 horas e ao fechar) e **avisa se uma cópia falhar**;
 - guarda **uma cópia dos dados antes de cada atualização**;
-- no Windows, pode **lembrar você de abrir o programa** se passar alguns dias sem usar (Ajustes → Seus dados);
+- no Windows, pode **lembrar você de abrir o programa** se passar alguns dias sem usar (**Ajustes → Lembrete**);
 - **se atualiza sozinho no Windows** e **avisa quando há versão nova no Mac**.
 
 No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execução de scripts desabilitada").
@@ -20,12 +20,13 @@ No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execu�
 | `src/paginas/` | Uma página por arquivo: `Mes.jsx`, `Ano.jsx`, `Dividas.jsx`, `Assinaturas.jsx`, `Ajustes.jsx` e `Metas.jsx` (com a lista "Quero comprar"). |
 | `src/dialogos/` | As janelas que abrem por cima (editar lançamento, dividir gasto, assinatura…). |
 | `src/ui/` | Peças da tela usadas em vários lugares (lista de lançamentos, formulário de novo lançamento…). |
-| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês, do ano, das assinaturas e das dívidas), `dividas.js`, `entradasFixas.js`, `ajustes.js` (renomear/juntar pessoas e categorias), `util.js` (datas, dinheiro). |
+| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês, das assinaturas e do que te devem), `ano.js`, `faturas.js` (em que mês a compra no cartão entra), `dividas.js`, `metas.js`, `entradasFixas.js` e `gastosFixos.js` (o que aparece como previsto), `avisos.js`, `busca.js`, `conta.js` (saldo da conta), `importar.js` (extratos), `ajustes.js` (renomear/juntar pessoas e categorias), `util.js` (datas, dinheiro). |
 | `src/config.js` | **Páginas trancadas** ("em breve") e a lista de abas. |
 | `src/estilos.css` | O visual (cores, botões, quadros). |
 | `src/assets/fonts/` | As fontes Fredoka e Inter, embutidas para funcionar sem internet. |
 | `testes/` | Testes automáticos das contas (saldo, faturas, divididos, dívidas, ano, dados antigos). |
 | `main.js` | O "programa" em volta do app: janela, menus, backups, lembrete e atualizações. |
+| `copias.js` | Como as cópias de segurança são gravadas e lidas. |
 | `vite.config.mjs` | Configuração do Vite, que transforma o código de `src/` na pasta `app/`. |
 | `app/` | **Gerada automaticamente** pelo `npm.cmd run build`. Não edite (e ela não vai para o GitHub). |
 | `.github/workflows/release.yml` | Gera os instaladores de Windows e Mac no GitHub e publica a Release. |
@@ -76,11 +77,14 @@ Quem gera e publica os instaladores é o **GitHub**, para Windows e Mac ao mesmo
 1. Aumente o número da `"version"` no `package.json` (por exemplo, `1.3.0` → `1.3.1`). **Sem aumentar a versão, ninguém é atualizado.**
 2. No PowerShell, na pasta do projeto (troque `1.3.1` pela versão nova, igual à do `package.json`):
    ```
-   git add .
+   git add -u
+   git add src testes
+   git status
    git commit -m "versao 1.3.1"
    git tag v1.3.1
    git push origin main --tags
    ```
+   O `git status` mostra o que vai ser enviado. Se você criou um arquivo novo fora de `src/` e `testes/`, acrescente o nome dele com `git add`. Não use `git add .`: ele enviaria também pastas de trabalho, como a `.claude`, e o repositório é público.
 3. Acompanhe em **GitHub → Actions**. Primeiro rodam os testes; depois saem os instaladores. Em poucos minutos a Release aparece em **GitHub → Releases**.
 
 > Não use o `npm.cmd run publicar` para lançar versões: ele só gera a versão de Windows e pode publicar em duplicidade com o GitHub. Ele continua no `package.json` só como alternativa de emergência.
@@ -96,16 +100,28 @@ Para gerar um instalador só para testar no seu computador: `npm.cmd run dist` (
 ## Trazer os seus dados da versão do navegador
 
 1. Na versão antiga (no navegador), clique em **Copiar backup**.
-2. No programa instalado, vá em **Ajustes → Backup e dados → Restaurar** e cole o texto.
-   - Alternativa: cole o texto num arquivo `.json` e use **Arquivo → Importar backup…**.
+2. Cole o texto num arquivo novo do Bloco de Notas e salve com o nome `backup.json`.
+3. No programa instalado, vá em **Ajustes → Seus dados → Restaurar de um arquivo…** e escolha esse arquivo.
 
 ## Onde ficam os dados e os backups
 
 - **Windows:** `%APPDATA%\Minhas Finanças` · **Mac:** `~/Library/Application Support/Minhas Finanças`. Atualizar o programa **não** apaga isso. Desde a 2.0 o programa se chama Coffree, mas a pasta continua com o nome antigo de propósito (veja `PASTA_DADOS` no `main.js`).
 - O formato dos dados é o mesmo desde a versão 1.0 (chave `fin_v1`). Se um dia mudar, ajuste também `src/lib/store.js` e `main.js`.
 - Cópias automáticas: **Arquivo → Abrir pasta dos backups automáticos**. O programa guarda o primeiro backup de cada dia (os últimos 30 dias), um `financas-ultimo.json` (sempre o mais recente) e um `financas-antes-da-X.Y.Z-….json` a cada atualização (os últimos 10). Se uma cópia falhar (disco cheio, sem permissão…), o app avisa no canto da tela e em **Ajustes → Seus dados**.
-- Backup manual: **Arquivo → Exportar backup…**
+- Backup manual: **Ajustes → Seus dados → Salvar cópia em arquivo…** (ou **Arquivo → Exportar backup…**).
 - **Desinstalar** não apaga os dados (configurado assim de propósito).
+
+## Voltar para uma cópia
+
+Restaurar **troca todos os dados** pelos da cópia escolhida. Antes de trocar, o programa guarda uma cópia do que está nele agora.
+
+1. Vá em **Ajustes → Seus dados** e clique em **Abrir pasta das cópias**. Veja qual arquivo é do dia que você quer e copie o endereço da pasta.
+2. De volta ao programa, clique em **Restaurar de um arquivo…** (ou **Arquivo → Importar backup…**).
+3. Escolha o arquivo e confirme em **Importar**.
+
+Se você se arrepender, repita os passos **logo em seguida**, com o `financas-ultimo.json`: ele é a cópia guardada antes da troca. (Esse arquivo é refeito a cada 6 horas e ao fechar o programa.)
+
+Quando os dados não abrem ou somem, o programa percebe sozinho e oferece a última cópia boa.
 
 ## Avisos de segurança ao instalar
 

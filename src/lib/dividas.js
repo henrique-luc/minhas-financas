@@ -3,8 +3,8 @@
 // As que mexem nos dados não chamam commit(): quem chama faz.
 
 import { S } from './store.js';
-import { MESES_ATRASO, abatimentos, asAtiva, asCalc, chaveReceber, dividaSaldo, dividaTotal, gruposAReceber, pagamentosDivida, parcelas } from './calc.js';
-import { addM, hoje, mIdx, mesAtual, mkm, sum, uid } from './util.js';
+import { dividaSaldo, dividaTotal, gruposPendentes, pagamentosDivida, parcelas } from './calc.js';
+import { addM, hoje, mesAtual, sum, uid } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -136,29 +136,7 @@ export function alternarAuto(dv) {
 
 /** O que a pessoa w ainda te deve: [{key, m, v}] do mais antigo ao mais novo */
 export function deveAMim(w) {
-  const l = [];
-  const cur = mesAtual();
-  (S.assin || []).forEach((a) => {
-    if (a.ativo === false || !a.desde) return;
-    const s = mIdx(a.desde);
-    for (let i = s, e = mIdx(cur); i <= e && i - s < 120; i++) {
-      const m = mkm(i);
-      if (!asAtiva(a, m)) continue;
-      asCalc(a, m).os.forEach((o) => {
-        if (o.w !== w) return;
-        const key = chaveReceber(m, o.w, a.id);
-        if (S.rc[key]) return;
-        const v = r2(o.v - sum(abatimentos(key)));
-        if (v > 0.004) l.push({ key, m, v, as: a.n });
-      });
-    }
-  });
-  for (let i = 0; i <= MESES_ATRASO; i++) {
-    gruposAReceber(addM(cur, -i)).forEach((g) => {
-      if (!g.as && g.w === w && !g.recebido && g.v > 0.004) l.push({ key: g.key, m: g.m, v: g.v });
-    });
-  }
-  return l.sort((a, b) => (a.m < b.m ? -1 : a.m > b.m ? 1 : 0));
+  return gruposPendentes().filter((g) => g.w === w).map((g) => ({ key: g.key, m: g.m, v: g.v, ...(g.as ? { as: g.nomes.join(', ') } : {}) }));
 }
 
 /** Quanto dá para acertar com a pessoa da dívida (0 = nada) */

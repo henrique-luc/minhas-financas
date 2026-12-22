@@ -3,8 +3,8 @@
 // exportação para planilha. Quem chama faz o commit().
 
 import { S } from './store.js';
-import { MESES_ATRASO, abatimentos, calc, devidos, dividaSaldo, gruposAReceber, isMe, ofs, pagamentosDivida } from './calc.js';
-import { addM, lbl, mesAtual, norm, sum } from './util.js';
+import { aReceber, abatimentos, calc, dividaSaldo, isMe, ofs, pagamentosDivida } from './calc.js';
+import { lbl, mesAtual, norm, sum } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -76,20 +76,12 @@ export function pessoas() {
     d.itens.forEach((i) => mes(p, (i.dt || '').slice(0, 7)));
   });
 
-  // Quanto deve: repasses de assinaturas + divididos dos últimos meses ainda não recebidos.
-  const dv = devidos();
+  // Quanto deve: gastos divididos e assinaturas ainda não recebidos.
+  const dv = aReceber();
   Object.keys(dv).forEach((w) => {
     const p = pega(w);
     if (p) p.deve += dv[w].tot;
   });
-  const cur = mesAtual();
-  for (let i = 0; i <= MESES_ATRASO; i++) {
-    gruposAReceber(addM(cur, -i)).forEach((g) => {
-      if (g.as || g.recebido || g.v <= 0.004) return;
-      const p = pega(g.w);
-      if (p) p.deve += g.v;
-    });
-  }
 
   return Object.values(P)
     .map((p) => ({ ...p, assin: p.assin.size, deve: r2(p.deve), voceDeve: r2(p.voceDeve) }))

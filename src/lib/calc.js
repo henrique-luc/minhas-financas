@@ -60,8 +60,11 @@ export function proximasParcelas(t) {
   return out;
 }
 
-/** Todos os números do mês */
-export function calc(m) {
+/**
+ * Todos os números do mês. rapido = sem procurar o que ficou atrasado de outros meses
+ * (c.atrasados só traz o que foi recebido em m): o saldo é o mesmo, para somar vários meses.
+ */
+export function calc(m, rapido) {
   const t = inM(m).concat(asTx(m));
   const ent = sum(t.filter((x) => x.k === 'in'));
   const inv = sum(t.filter((x) => x.k === 'inv' && x.v > 0));
@@ -92,8 +95,7 @@ export function calc(m) {
       if (g.recebidoEm === m) contarRecebido(g);
     } else pen += g.v;
   });
-  for (let i = 1; i <= MESES_ATRASO; i++) {
-    const mm = addM(m, -i);
+  (rapido ? mesesRecebidosEm(m) : mesesDivididos(addM(m, -1))).forEach((mm) => {
     gruposAReceber(mm).forEach((g) => {
       if (g.recebido) {
         if (g.recebidoEm === m) {
@@ -102,7 +104,7 @@ export function calc(m) {
         }
       } else if (g.v > 0.004 && m <= mesAtual()) atrasados.push(g);
     });
-  }
+  });
   const oth = {};
   grupos.forEach((g) => {
     oth[g.w] = (oth[g.w] || 0) + g.bruto;
@@ -155,8 +157,8 @@ export function calc(m) {
 //   S.ab[chave]    -> abatimentos: [{id, v, d, dt}] (valores que você devia à pessoa)
 // ---------------------------------------------------------------------------
 
-// Quantos meses para trás o app procura divididos atrasados.
-export const MESES_ATRASO = 12;
+// Quantos meses para trás o app procura o que não foi recebido (o mesmo em todas as páginas).
+const MESES_ATRASO = 120;
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -204,6 +206,74 @@ export function gruposAReceber(m, sp) {
     g.recebidoEm = recebidoEm(key);
     return g;
   });
+}
+
+/** Meses até `ate` com algo dividido com alguém, do mais novo ao mais antigo */
+export function mesesDivididos(ate) {
+  const desde = addM(ate, -MESES_ATRASO + 1);
+  const l = new Set();
+  S.tx.forEach((t) => (t.os || t.o) && l.add(t.m || t.date.slice(0, 7)));
+  (S.assin || []).forEach((a) => {
+    if (a.ativo === false || !a.desde) return;
+    for (let m = a.desde > desde ? a.desde : desde; m <= ate; m = addM(m, 1)) l.add(m);
+  });
+  return [...l].filter((m) => m <= ate && m >= desde).sort().reverse();
+}
+
+/** Meses anteriores a m com algo que só foi recebido em m */
+function mesesRecebidosEm(m) {
+  const l = Object.keys(S.rcMes || {}).filter((k) => S.rcMes[k] === m && S.rc[k] && k.slice(0, 7) < m);
+  return [...new Set(l.map((k) => k.slice(0, 7)))].sort().reverse();
+}
+
+/** Grupos ainda não recebidos até o mês atual, do mais antigo ao mais novo */
+export function gruposPendentes() {
+  return mesesDivididos(mesAtual()).reverse().flatMap((m) => gruposAReceber(m).filter((g) => !g.recebido && g.v > 0.004));
+}
+
+/**
+ * Tudo o que cada pessoa te deve hoje, gastos divididos e assinaturas juntos:
+ * { nome: { tot, div, as, it: [{ id, n, par, m, v, abat, as }] } }. O abatimento de um
+ * grupo desconta dos primeiros itens dele, então a soma dos itens é sempre o total.
+ */
+export function aReceber() {
+  const P = {};
+  gruposPendentes().forEach((g) => {
+    const p = (P[g.w] = P[g.w] || { tot: 0, div: 0, as: 0, it: [] });
+    p.tot = r2(p.tot + g.v);
+    p[g.as ? 'as' : 'div'] = r2(p[g.as ? 'as' : 'div'] + g.v);
+    let abat = g.abat;
+    g.itens.forEach(({ x, o }) => {
+      const d = Math.min(abat, o.v);
+      abat = r2(abat - d);
+      const v = r2(o.v - d);
+      if (v > 0.004) p.it.push({ id: g.key + '|' + x.id, n: x.d, par: x.par || '', m: g.m, v, abat: r2(d), as: g.as });
+    });
+  });
+  return P;
+}
+
+/** Junta os itens de mesmo nome: [{ n, as, meses, v }] */
+export function porNome(itens) {
+  const l = [];
+  itens.forEach((x) => {
+    let g = l.find((y) => y.n === x.n && !y.as === !x.as);
+    if (!g) l.push((g = { n: x.n, as: x.as, meses: [], v: 0 }));
+    if (!g.meses.includes(x.m)) g.meses.push(x.m);
+    g.v = r2(g.v + x.v);
+  });
+  return l;
+}
+
+/** Mensagem cobrando os itens escolhidos de aReceber()[w].it */
+export function mensagemCobrar(w, itens) {
+  if (!itens.length) return '';
+  const l = porNome(itens);
+  const linha = (g) => g.n + ' (' + mesesTxt(g.meses) + '): ' + R(g.v);
+  const oi = 'Oi, ' + pnome(w) + '! Passando pra lembrar do ';
+  const pix = msgPix() && '\n' + msgPix().trim();
+  if (l.length === 1) return oi + 'pagamento de ' + linha(l[0]) + '.' + pix;
+  return oi + 'que ficou pendente:\n' + l.map((g) => '• ' + linha(g)).join('\n') + '\nTotal: ' + R(sum(itens)) + '.' + pix;
 }
 
 // ---------------------------------------------------------------------------
@@ -433,51 +503,6 @@ export function mesesTxt(ms) {
   return multi ? t : t + '/' + ms[0].slice(0, 4);
 }
 
-/** Repasses de assinaturas ainda não recebidos, por pessoa, até o mês atual (já sem os abatimentos) */
-export function devidos() {
-  const cur = mesAtual();
-  const r = {};
-  (S.assin || []).forEach((a) => {
-    if (a.ativo === false || !a.desde) return;
-    const s = mIdx(a.desde);
-    for (let i = s, e = mIdx(cur); i <= e && i - s < 120; i++) {
-      const m = mkm(i);
-      if (!asAtiva(a, m)) continue;
-      const calc = asCalc(a, m);
-      calc.os.forEach((o) => {
-        const key = chaveReceber(m, o.w, a.id);
-        if (S.rc[key]) return;
-        const v = r2(o.v - sum(abatimentos(key)));
-        if (v <= 0.004) return;
-        const x = (r[o.w] = r[o.w] || { tot: 0, it: [] });
-        x.tot = r2(x.tot + v);
-        x.it.push({ a: a.n, m, v, dia: calc.cfg.dia || null });
-      });
-    }
-  });
-  return r;
-}
-
-/** Agrupa por assinatura: [{nome, meses: ["2026-11", ...], dia}] */
-function porAssinatura(x) {
-  const by = {};
-  const ordem = [];
-  x.it.forEach((i) => {
-    if (!by[i.a]) {
-      by[i.a] = { nome: i.a, meses: [], dia: null };
-      ordem.push(i.a);
-    }
-    by[i.a].meses.push(i.m);
-    by[i.a].dia = i.dia; // dia de vencimento do mês mais recente
-  });
-  return ordem.map((k) => by[k]);
-}
-
-/** ["Netflix (jan e fev/2026)", ...] */
-export function porAssin(x) {
-  return porAssinatura(x).map((g) => g.nome + ' (' + mesesTxt(g.meses) + ')');
-}
-
 const venceDia = (dia) => (dia ? ' que vence dia ' + dia : '');
 
 export function msgPix() {
@@ -494,18 +519,6 @@ export function mensagemCobranca(a, w, ym) {
     'Oi, ' + pnome(w) + '! Passando pra lembrar do pagamento do ' + a.n + ' (' + lbl(ym) + ')' + venceDia(r.cfg.dia) + '. ' +
     (r.cfg.modo === 'rodizio' ? 'Este mês é a sua vez: ' : 'A sua parte: ') + R(v) + '.' +
     msgPix()
-  );
-}
-
-/** Mensagem cobrando tudo o que a pessoa deve de assinaturas */
-export function mensagemCobrarTudo(w) {
-  const x = devidos()[w];
-  if (!x) return null;
-  const grupos = porAssinatura(x);
-  const itens = grupos.map((g) => g.nome + ' (' + mesesTxt(g.meses) + ')' + venceDia(g.dia));
-  return (
-    'Oi, ' + pnome(w) + '! Passando pra lembrar do pagamento ' + (itens.length === 1 ? 'do ' + itens[0] : 'das assinaturas pendentes: ' + itens.join('; ')) +
-    '. Total: ' + R(x.tot) + '.' + msgPix()
   );
 }
 
@@ -534,7 +547,7 @@ export function jornada(m) {
   let seguidos = 0;
   let mm = fechado ? m : addM(m, -1);
   for (let i = 0; i < 60; i++, mm = addM(mm, -1)) {
-    const x = mm === m ? c : calc(mm);
+    const x = mm === m ? c : calc(mm, true);
     if (x.ent < 0.005 && x.out < 0.005 && x.inv < 0.005) break; // mês sem dados
     if (x.saldo - x.emAberto < -0.004) break;
     seguidos++;

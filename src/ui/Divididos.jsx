@@ -6,8 +6,9 @@
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { abatimentos, pc } from '../lib/calc.js';
+import { aReceber, abatimentos, pc } from '../lib/calc.js';
 import { R, ev, hoje, lbl, sum, uid } from '../lib/util.js';
+import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
 import { Campo, SelectCategoria, Seta } from './comuns.jsx';
 import Icone from './Icone.jsx';
@@ -25,6 +26,7 @@ export function Divididos({ c }) {
   if (!pessoas.length) {
     return null; // só aparece quando alguém te deve
   }
+  const cobrar = aReceber(); // sempre o total de hoje, mesmo com outro mês aberto
   const doMes = soma(c.grupos);
   const emAtraso = soma(c.atrasados.filter((g) => !g.recebido));
   return (
@@ -33,7 +35,7 @@ export function Divididos({ c }) {
         Divididos com outras pessoas{' '}
         <span className="mu">{R(doMes)} no mês{emAtraso > 0.004 ? ' · ' + R(emAtraso) + ' em atraso' : ''}</span>
       </h2>
-      {pessoas.map((p) => <Pessoa key={p.w} p={p} ym={ym} />)}
+      {pessoas.map((p) => <Pessoa key={p.w} p={p} ym={ym} cobrar={!!cobrar[p.w]} />)}
     </div>
   );
 }
@@ -41,7 +43,7 @@ export function Divididos({ c }) {
 // "Está pendente" = ainda não recebido e com valor a receber (depois dos abatimentos)
 const pendente = (g) => !g.recebido && g.v > 0.004;
 
-function Pessoa({ p, ym }) {
+function Pessoa({ p, ym, cobrar }) {
   const { abrir, ask } = useUI();
   const chave = 'dv|' + p.w;
   const aberto = !!(S.cl && S.cl[chave]);
@@ -56,6 +58,8 @@ function Pessoa({ p, ym }) {
   const emAtraso = soma(pendentes.filter((g) => g.m !== ym));
   const recebido = soma(p.grupos.filter((g) => g.recebido && g.recebidoEm === ym));
   const abatido = sum(p.grupos.map((g) => ({ v: g.abat })));
+  const nPend = pendentes.reduce((n, g) => n + g.itens.length, 0);
+  const nItens = p.grupos.reduce((n, g) => n + g.itens.length, 0);
   const resumo = [];
   if (aReceber > 0.004) resumo.push(R(aReceber) + ' a receber');
   if (emAtraso > 0.004) resumo.push(R(emAtraso) + ' em atraso');
@@ -63,7 +67,7 @@ function Pessoa({ p, ym }) {
   if (abatido > 0.004) resumo.push(R(abatido) + ' abatido');
   const receberTudo = () =>
     ask(
-      'Marcar como recebido tudo o que ' + p.w + ' deve (' + R(aReceber) + ', ' + (pendentes.length === 1 ? '1 item' : pendentes.length + ' itens') + ')? Entra nas Entradas deste mês.',
+      'Marcar como recebido tudo o que ' + p.w + ' deve (' + R(aReceber) + ', ' + (nPend === 1 ? '1 item' : nPend + ' itens') + ')? Entra nas Entradas deste mês.',
       () => {
         S.rcMes = S.rcMes || {};
         pendentes.forEach((g) => {
@@ -82,12 +86,13 @@ function Pessoa({ p, ym }) {
           <b><Seta fechado={!aberto} /> {p.w}</b>
           <div className="m">
             <span style={emAtraso > 0.004 ? { color: 'var(--rd)' } : undefined}>{resumo.join(' · ') || 'nada a receber'}</span>
-            <span>{p.grupos.length === 1 ? '1 item' : p.grupos.length + ' itens'}</span>
+            <span>{nItens === 1 ? '1 item' : nItens + ' itens'}</span>
           </div>
         </div>
         <span className="v">{aReceber > 0.004 ? R(aReceber) : <span className="mu" style={{ fontSize: 14 }}>em dia</span>}</span>
         {pendentes.length > 0 && (
-          <span style={{ display: 'flex', gap: 6 }} onClick={parar}>
+          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }} onClick={parar}>
+            {cobrar && <button className="btn pri sm" title="Montar a mensagem com tudo o que esta pessoa deve" onClick={() => abrir(<CobrarPessoa w={p.w} />)}>Cobrar</button>}
             <button className="btn sm" title="Marcar tudo o que esta pessoa deve como recebido" onClick={receberTudo}>Receber tudo</button>
             <button className="btn sm" title="Descontar um valor que você deve a esta pessoa" onClick={() => abrir(<Abater w={p.w} grupos={pendentes} />)}>Abater</button>
           </span>

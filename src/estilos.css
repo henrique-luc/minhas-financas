@@ -358,6 +358,36 @@ main.pg-mes{padding-bottom:120px} /* o botão não tampa o fim da lista */
 .app.mini .lado a .av-n{position:absolute;top:-5px;right:-5px;margin:0}
 .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @container (max-width:480px){.av{flex-wrap:wrap}.av-b{width:100%;padding-left:34px}}
+/* ---------- Saldo da conta (faixa no resumo do Mês) ---------- */
+.conta{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:10px 28px;background:#FFFFFF;border:2.5px solid #2A1A12;border-radius:16px;padding:12px 16px}
+.conta.vazia{background:var(--leite);border-style:dashed}
+.conta-t{flex:1;min-width:220px}.conta-t b{display:block}.conta-t span{font-size:14px;color:var(--tinta-suave)}
+.conta-v{min-width:150px}.conta-v:nth-child(2){flex:1}
+.conta-v span{display:block;font-size:13px;font-weight:600;color:var(--tinta-suave)}
+.conta-v b{font:700 22px/1.2 var(--f-titulo);font-variant-numeric:tabular-nums}.conta-v b.neg{color:var(--saida)}
+@media (max-width:620px){.conta{align-items:flex-end}}
+.conta-bt{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+.conta-lk{background:none;border:0;padding:6px 0;font:500 14px/1.3 var(--f-texto);color:var(--entrada);text-decoration:underline;cursor:pointer}
+.conta-ls{flex:1 0 100%;border-top:2px dashed var(--tracejado);padding-top:8px;font-size:14.5px}
+.conta-ls>div{display:flex;justify-content:space-between;gap:14px;padding:4px 0}
+.conta-ls>div>span:last-child{white-space:nowrap}
+.conta-ls .ent{color:var(--entrada)}.conta-ls .sai{color:var(--saida)}
+.conta-ls>small{display:block;font-size:13px;margin-bottom:4px}
+.conta-ls .conta-tot{border-top:2px solid var(--tinta);font-weight:600;margin:2px 0 6px;padding-top:7px}
+.conta-ls .conta-dif{margin:8px 0 6px}.conta-ls .conta-cor{align-items:center;flex-wrap:wrap}
+.hero .conta-antes{grid-column:1/-1;margin:0;font-size:14px}
+.conta-dif{background:var(--leite);border-radius:12px;padding:10px 12px;margin:0 0 6px}
+.conta-op{display:flex;gap:10px;align-items:flex-start;padding:9px 0;cursor:pointer}
+.conta-op+.conta-op{border-top:2px dashed var(--tracejado)}
+.conta-op input{width:18px;height:18px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--entrada)}
+.conta-op b{display:block;font-weight:600}.conta-op small{display:block;font-size:13px}
+/* ---------- Busca em todos os meses ---------- */
+.bg-tot{margin:0 0 4px}.bg-tot b{color:var(--tinta)}
+.bg-mes{display:flex;align-items:baseline;gap:12px;background:var(--leite);border-radius:10px;padding:7px 12px;margin:14px 0 4px}
+.bg-mes h3{flex:1;margin:0;font:700 16px var(--f-titulo)}.bg-mes .mu{font-size:13px}
+.bg-mes+.row,.bg-mes+.row.prev{border-top-color:transparent}
+.atraso{color:var(--saida)}
+.cob-tot{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 10px;padding-top:10px;border-top:2.5px solid var(--tinta)}.cob-tot .v{font-size:18px;font-weight:700}
 /* Pergunta "Quais destes gastos se repetem?" */
 .qr-l{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:2px dashed var(--tracejado);cursor:pointer}
 .qr-l:first-child{border-top:0}
@@ -539,6 +569,10 @@ main.pg-cfg{max-width:1520px}
 .aj-pes .v{font-weight:700}
 .aj-pes .v .aj-vd{display:block;font-size:13px;font-weight:600;color:var(--saida);text-align:right}
 .aj-pes .aj-nada{font-weight:500;font-size:14px}
+@container (max-width:520px){
+  .aj-pes{grid-template-columns:40px minmax(0,1fr) auto;row-gap:4px;padding:8px 0}
+  .aj-pes>.ac{grid-column:2/-1;grid-row:2;align-items:center}
+}
 .aj-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px}
 .aj-cat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;min-height:48px;border-top:2px dashed var(--tracejado)}
 .aj-cat b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

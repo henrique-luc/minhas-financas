@@ -92,11 +92,12 @@ export function norm(s) {
 }
 
 /**
- * Lê um valor digitado. Aceita vírgula e contas simples: "16+16", "10,50*2".
+ * Lê um valor digitado. Aceita vírgula, ponto de milhar ("1.234,50") e contas
+ * simples: "16+16", "10,50*2".
  * Retorna NaN se não for um valor válido.
  */
 export function ev(s) {
-  s = String(s).replace(/\s/g, '').replace(/,/g, '.');
+  s = String(s).replace(/\s/g, '').replace(/(?<![\d.,])[1-9]\d{0,2}(\.\d{3})+(?![\d.])/g, (x) => x.replace(/\./g, '')).replace(/,/g, '.');
   if (!s || !/^[0-9.+\-*/]+$/.test(s)) return NaN;
   const tm = s.match(/[+-]?[^+-]+/g);
   if (!tm || tm.join('') !== s) return NaN;

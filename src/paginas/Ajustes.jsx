@@ -10,6 +10,7 @@ import {
 } from '../lib/ajustes.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { copiarTexto } from '../ui/comuns.jsx';
+import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
 import Icone from '../ui/Icone.jsx';
 import { useFalhaCopia } from '../ui/AvisoCopia.jsx';
 
@@ -33,6 +34,7 @@ export default function Ajustes() {
       <div className="col-lado">
         <div className="lado-fim">
           <Aparencia />
+          <SaldoBanco />
           <Lembrete />
           <SeusDados />
           <Sobre />
@@ -387,6 +389,7 @@ function Pessoas() {
             {p.voceDeve > 0.004 && <small className="aj-vd">você deve {R(p.voceDeve)}</small>}
           </span>
           <span className="ac">
+            {p.deve > 0.004 && <button className="btn pri sm" onClick={() => abrir(<CobrarPessoa w={p.n} />)}>Cobrar</button>}
             <button className="x" title="Renomear" aria-label={'Renomear ' + p.n} onClick={() => abrir(<RenomearPessoa nome={p.n} />)}>
               <Icone n="editar" />
             </button>
@@ -599,6 +602,26 @@ function Aparencia() {
           commit();
         })}
       </div>
+    </section>
+  );
+}
+
+// Liga e desliga a faixa "No banco hoje" do Mês (src/ui/Conta.jsx).
+function SaldoBanco() {
+  return (
+    <section className="sec">
+      <h2>Saldo no banco</h2>
+      <label className="conta-op">
+        <input type="checkbox" checked={!S.contaOff} onChange={(e) => {
+          if (e.target.checked) delete S.contaOff;
+          else S.contaOff = 1;
+          commit();
+        }} />
+        <span>
+          <b>Mostrar no Mês quanto tenho no banco</b>
+          <small className="mu">Desligar só esconde. O valor que você informou fica guardado.</small>
+        </span>
+      </label>
     </section>
   );
 }
