@@ -4,6 +4,7 @@
 import { S } from './store.js';
 import { CASH, CORES_PAGAMENTO, MN, R, addM, az, sum, lbl, mIdx, mkm, norm, mesAtual, hoje } from './util.js';
 import { previstas } from './entradasFixas.js';
+import { gastosPrevistos } from './gastosFixos.js';
 
 // ---------------------------------------------------------------------------
 // Lançamentos
@@ -129,6 +130,9 @@ export function calc(m) {
   // Entradas fixas ainda não confirmadas neste mês (não entram no saldo)
   const prevLst = previstas(m, t);
   const prev = sum(prevLst);
+  // E os gastos fixos ainda não anotados (também fora do saldo e das faturas)
+  const gprevLst = gastosPrevistos(m, t);
+  const gprev = sum(gprevLst);
 
   let emAberto = 0;
   S.cards.forEach((c) => {
@@ -137,7 +141,7 @@ export function calc(m) {
 
   return {
     ent: ent + rec, inv, out, ret, saldo: ent + rec - out - inv + ret, ct, sp, t, oth, rec, pen, dvPag, dpx, dvOut, emAberto,
-    recLst, grupos, atrasados, abg, prevLst, prev,
+    recLst, grupos, atrasados, abg, prevLst, prev, gprevLst, gprev,
   };
 }
 
@@ -253,32 +257,42 @@ export function pagamentosDivida(dv) {
 }
 
 /**
- * Dívidas que pedem atenção agora, para a fase "Apagar o fogo":
- *   atrasada = parcela vencida, ou o combinado deste mês que já passou do dia;
- *   semCombinado = o que falta das dívidas sem valor por mês.
- * Financiamento ou empréstimo em dia não entra.
+ * Dívidas atrasadas: parcelas vencidas (de qualquer mês), ou o combinado deste mês que
+ * já passou do dia. [{dv, v, meses: ['AAAA-MM'...], dia}]
  */
-export function dividasNoFogo() {
+export function dividasAtrasadas() {
   const hj = hoje();
   const cur = mesAtual();
-  let atrasada = 0;
-  let semCombinado = 0;
+  const l = [];
   (S.dividas || []).forEach((dv) => {
     const saldo = dividaSaldo(dv);
     if (saldo <= 0.004) return;
     if (dv.parc) {
-      parcelas(dv).forEach((x) => {
-        if (!x.pago && (dv.parc.dia ? diaNo(x.m, dv.parc.dia) < hj : x.m < cur)) atrasada += x.v;
-      });
-    } else if (dv.tipo === 'pagou' || !(dv.mensal > 0)) semCombinado += saldo;
-    else if (dv.dia) {
+      const x = parcelas(dv).filter((p) => !p.pago && (dv.parc.dia ? diaNo(p.m, dv.parc.dia) < hj : p.m < cur));
+      if (x.length) l.push({ dv, v: r2(sum(x)), meses: x.map((p) => p.m), dia: dv.parc.dia || null });
+    } else if (dv.tipo !== 'pagou' && dv.mensal > 0 && dv.dia) {
       const vence = diaNo(cur, dv.dia);
       const desde = dv.itens.map((i) => i.dt || '').sort()[0] || '';
       const pagou = dv.pagamentos.some((p) => p.m === cur && !p.ac);
-      if (vence < hj && desde <= vence && !pagou) atrasada += Math.min(dv.mensal, saldo);
+      if (vence < hj && desde <= vence && !pagou) l.push({ dv, v: r2(Math.min(dv.mensal, saldo)), meses: [cur], dia: dv.dia });
     }
   });
-  return { atrasada: r2(atrasada), semCombinado: r2(semCombinado) };
+  return l;
+}
+
+/**
+ * Dívidas que pedem atenção agora, para a fase "Apagar o fogo":
+ *   atrasada = o que já venceu (dividasAtrasadas);
+ *   semCombinado = o que falta das dívidas sem valor por mês.
+ * Financiamento ou empréstimo em dia não entra.
+ */
+export function dividasNoFogo() {
+  let semCombinado = 0;
+  (S.dividas || []).forEach((dv) => {
+    const saldo = dividaSaldo(dv);
+    if (saldo > 0.004 && !dv.parc && (dv.tipo === 'pagou' || !(dv.mensal > 0))) semCombinado += saldo;
+  });
+  return { atrasada: r2(sum(dividasAtrasadas())), semCombinado: r2(semCombinado) };
 }
 
 /** Quanto a dívida soma no total */

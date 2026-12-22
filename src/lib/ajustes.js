@@ -232,6 +232,9 @@ export function trocarCategoria(de, para) {
   S.tx.forEach((t) => {
     if (t.c === de) t.c = para;
   });
+  (S.gasFixos || []).forEach((e) => {
+    if (e.c === de) e.c = para;
+  });
   Object.keys(S.ab || {}).forEach((k) =>
     abatimentos(k).forEach((a) => {
       if (a.c === de) a.c = para;
@@ -265,6 +268,9 @@ export function renomearCartao(de, para) {
   c.n = para;
   S.tx.forEach((t) => {
     if (t.pay === de) t.pay = para;
+  });
+  (S.gasFixos || []).forEach((e) => {
+    if (e.pay === de) e.pay = para;
   });
   (S.assin || []).forEach((x) => {
     if (x.cartao === de) x.cartao = para;

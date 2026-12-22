@@ -9,6 +9,7 @@ import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
 import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
+import { gastoRepete, repetirGasto } from '../lib/gastosFixos.js';
 import { mesAoEditar } from '../lib/faturas.js';
 import { MesDestino } from '../ui/MesDestino.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -29,7 +30,7 @@ export function EditarLancamento({ id }) {
   const pays = formasPagamento();
   if (t && t.pay && pays.indexOf(t.pay) < 0) pays.push(t.pay);
   const [pay, setPay] = useState(t ? (pays.includes(t.pay) ? t.pay : pays[0]) : '');
-  const [repetir, setRepetir] = useState(t ? repeteTodoMes(t) : false);
+  const [repetir, setRepetir] = useState(t ? repeteTodoMes(t) || gastoRepete(t) : false);
   const [mes, setMes] = useState(''); // mês escolhido à mão ('' = segue a data e o cartão)
   if (!t) return null;
   const prox = t.par ? proximasParcelas(t) : [];
@@ -63,6 +64,7 @@ export function EditarLancamento({ id }) {
       toast('A soma das partes das outras pessoas passa do novo valor. Ajuste primeiro a divisão.');
       return false;
     }
+    const mudouData = data !== t.date;
     t.d = d.trim();
     if (t.m || destino !== data.slice(0, 7)) t.m = destino;
     t.date = data;
@@ -78,6 +80,10 @@ export function EditarLancamento({ id }) {
       t.pay = pay;
     }
     if (t.k === 'in' && (repetir || t.ef)) definirRepeticao(t, repetir);
+    if (gasto && !t.par) {
+      const repete = repetir && k === 'fixo'; // virou gasto do dia a dia: para de repetir
+      if (repete || t.ef) repetirGasto(t, repete, mudouData);
+    }
     return true;
   };
 
@@ -149,6 +155,18 @@ export function EditarLancamento({ id }) {
               <option value="var">Gasto do dia a dia</option>
             </select>
           </label>
+          {k === 'fixo' && !t.par && (
+            <>
+              <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" style={{ width: 'auto' }} checked={repetir} onChange={(e) => setRepetir(e.target.checked)} /> Repete todo mês
+              </label>
+              <p className="mu">
+                {repetir
+                  ? 'Nos próximos meses ele aparece nos Gastos como "previsto", com este valor, até você anotar que pagou.'
+                  : 'Marque para contas que se repetem, como aluguel, luz e internet.'}
+              </p>
+            </>
+          )}
           <label className="fl">
             Categoria / local
             <SelectCategoria value={c} onChange={setC} />

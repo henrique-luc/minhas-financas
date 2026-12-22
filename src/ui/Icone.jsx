@@ -23,6 +23,8 @@ const CAMINHOS = {
   buscar: <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.4-4.4" /></>,
   trancado: <><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></>,
   ok: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  cartao: <><rect x="3" y="5.5" width="18" height="13" rx="3" /><path d="M3 10h18M7 14.5h3" /></>,
+  alerta: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5.5M12 16.4v.1" /></>,
   ir: <path d="M8 16L16 8M9 8h7v7" />,
   desfazer: <path d="M9 14L4.5 9.5 9 5M4.5 9.5H15a5 5 0 0 1 0 10h-3" />,
   pular: <path d="M5 6l7 6-7 6M17.5 6v12" />,

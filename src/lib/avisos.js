@@ -1,0 +1,86 @@
+// Avisos do Mês: o que pede atenção hoje. A caixa fica no topo do mês atual e o
+// número aparece na barra lateral.
+//
+// S.avOk['idAssinatura|AAAA-MM-DD'] = 1  -> "Ok" no aviso daquela cobrança.
+
+import { S } from './store.js';
+import { asAtiva, calc, cfgFor, dividasAtrasadas, nextCharge } from './calc.js';
+import { addM, fd, hoje, mesAtual } from './util.js';
+import { diaNoMes } from './dividas.js';
+
+const DIAS_FATURA = 3; // avisa a fatura quando faltam 3 dias ou menos
+const MESES_FATURA = 3; // até quantos meses atrás procura fatura sem marcar
+const dias = (dt) => Math.round((new Date(dt + 'T00:00') - new Date(hoje() + 'T00:00')) / 864e5);
+
+const emAberto = (m, ct) => S.cards.filter((c) => ct[c.n] > 0.004 && !S.cp[m + '|' + c.n]);
+
+/** Faturas de meses que passaram (até 3) e não foram marcadas como pagas, da mais nova à mais antiga */
+export function faturasAntigas() {
+  const cur = mesAtual();
+  const l = [];
+  for (let i = 1; i <= MESES_FATURA; i++) {
+    const m = addM(cur, -i);
+    const { ct } = calc(m);
+    emAberto(m, ct).forEach((c) => l.push({ tipo: 'antiga', id: 'f' + m + c.n, cartao: c.n, m, v: ct[c.n], vence: c.vc ? diaNoMes(m, c.vc) : '' }));
+  }
+  return l;
+}
+
+/**
+ * Lista de avisos, do mais urgente ao mais leve. tipo:
+ *   'fatura'    {cartao, m, v, vence, dias}   vence em até 3 dias, ou já venceu neste mês
+ *   'antiga'    {cartao, m, v, vence}         fatura de um mês que passou, sem marcar como paga
+ *   'antigas'   {l: [antiga...], v}           mais de duas antigas viram uma linha só
+ *   'divida'    {dv, v, meses, dia}
+ *   'confirmar' {m, l: [{d, v}]}              previstos do mês passado que ficaram sem resposta
+ *   'assin'     {a, v, cartao, chave}         cobra amanhã
+ */
+export function avisos() {
+  const cur = mesAtual();
+  const l = [];
+
+  // Fatura do mês e, no fim do mês, a que vence nos primeiros dias do mês que vem.
+  [cur, addM(cur, 1)].forEach((m) => {
+    const { ct } = calc(m);
+    emAberto(m, ct).forEach((c) => {
+      if (!c.vc) return;
+      const vence = diaNoMes(m, c.vc);
+      const n = dias(vence);
+      if (n <= DIAS_FATURA) l.push({ tipo: 'fatura', id: 'f' + m + c.n, cartao: c.n, m, v: ct[c.n], vence, dias: n });
+    });
+  });
+  l.sort((a, b) => a.dias - b.dias);
+
+  const antigas = faturasAntigas();
+  if (antigas.length > 2) l.push({ tipo: 'antigas', id: 'antigas', l: antigas, v: antigas.reduce((s, x) => s + x.v, 0) });
+  else l.push(...antigas);
+
+  dividasAtrasadas().forEach((x) => l.push({ tipo: 'divida', id: 'd' + x.dv.id, ...x }));
+
+  const mAnt = addM(cur, -1);
+  const ant = calc(mAnt);
+  const falta = ant.prevLst.concat(ant.gprevLst);
+  if (falta.length) l.push({ tipo: 'confirmar', id: 'confirmar', m: mAnt, l: falta });
+
+  (S.assin || []).forEach((A) => {
+    const prox = nextCharge(cfgFor(A, cur));
+    if (!prox || prox.dias !== 1) return;
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    const dia = fd(d);
+    if (!asAtiva(A, dia.slice(0, 7))) return;
+    const chave = A.id + '|' + dia;
+    if ((S.avOk || {})[chave]) return;
+    const a = cfgFor(A, dia.slice(0, 7));
+    l.push({ tipo: 'assin', id: 'a' + A.id, a: A, v: a.v, cartao: a.cartao || '', chave });
+  });
+  return l;
+}
+
+/** "Ok" no aviso da assinatura: volta só na próxima cobrança. Guarda só os que ainda valem. */
+export function dispensar(chave) {
+  const hj = hoje();
+  const novo = { [chave]: 1 };
+  Object.keys(S.avOk || {}).forEach((k) => k.split('|').pop() >= hj && (novo[k] = 1));
+  S.avOk = novo;
+}

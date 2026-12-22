@@ -1,0 +1,114 @@
+// Caixa de avisos no topo do mês atual: o que vence, o que ficou para trás e o que
+// vai ser cobrado amanhã. As contas ficam em src/lib/avisos.js.
+
+import { S, commit, useDados } from '../lib/store.js';
+import { mesesTxt } from '../lib/calc.js';
+import { MN, R, br, lbl, mesAtual } from '../lib/util.js';
+import { avisos, dispensar, faturasAntigas } from '../lib/avisos.js';
+import { Dialogo, useUI } from './contexto.jsx';
+import Icone from './Icone.jsx';
+
+const nomeMes = (m) => MN[+m.slice(5) - 1].toLowerCase() + (m.slice(0, 4) === mesAtual().slice(0, 4) ? '' : ' de ' + m.slice(0, 4));
+const quando = (n) => (n < 0 ? 'venceu há ' + -n + (n === -1 ? ' dia' : ' dias') : n === 0 ? 'vence hoje' : n === 1 ? 'vence amanhã' : 'vence em ' + n + ' dias');
+const marcarPaga = (f) => {
+  S.cp[f.m + '|' + f.cartao] = true;
+};
+
+export function Avisos() {
+  const l = avisos();
+  if (!l.length) return null;
+  return (
+    <section className="sec avisos" aria-label="Avisos">
+      <div className="sec-top"><h2>Avisos <span className="av-n">{l.length}</span></h2></div>
+      {l.map((a) => <Aviso key={a.id} a={a} />)}
+    </section>
+  );
+}
+
+function Aviso({ a }) {
+  const { abrir, irPara, setTab, toast } = useUI();
+  const verMes = (m, secao) => {
+    irPara(m);
+    // Espera o mês novo aparecer. Sem animação: a troca de mês cancelava a rolagem suave no meio.
+    setTimeout(() => document.getElementById(secao)?.scrollIntoView({ block: 'start' }), 60);
+  };
+  const paguei = (f) => {
+    marcarPaga(f);
+    commit();
+    toast('Fatura do ' + f.cartao + ' marcada como paga. Para desfazer, desmarque em Faturas.');
+  };
+  const bt = (rotulo, acao, pri) => <button type="button" className={'btn sm' + (pri ? ' pri' : '')} onClick={acao}>{rotulo}</button>;
+
+  if (a.tipo === 'fatura') {
+    return <Linha urg icone="cartao" titulo={'Fatura do ' + a.cartao + ' ' + quando(a.dias)} sub={'dia ' + br(a.vence) + ' · ' + R(a.v)}>{bt('Paguei', () => paguei(a), 1)}</Linha>;
+  }
+  if (a.tipo === 'antiga') {
+    return (
+      <Linha urg icone="alerta" titulo={'Fatura do ' + a.cartao + ' de ' + nomeMes(a.m) + ' sem marcar como paga'} sub={(a.vence ? 'venceu dia ' + br(a.vence) + ' · ' : '') + R(a.v)}>
+        {bt('Ver', () => verMes(a.m, 'sec-fat'))}
+        {bt('Paguei', () => paguei(a), 1)}
+      </Linha>
+    );
+  }
+  if (a.tipo === 'antigas') {
+    const ms = [...new Set(a.l.map((f) => f.m))].sort();
+    return <Linha urg icone="alerta" titulo={a.l.length + ' faturas antigas sem marcar como pagas'} sub={mesesTxt(ms) + ' · ' + R(a.v)}>{bt('Ver', () => abrir(<FaturasAntigas />), 1)}</Linha>;
+  }
+  if (a.tipo === 'divida') {
+    const n = a.meses.length;
+    const titulo = a.dv.pessoa + ': ' + (n > 1 ? n + ' parcelas atrasadas' : a.dv.parc ? 'parcela atrasada' : 'pagamento atrasado');
+    const venc = n > 1 || !a.dia ? mesesTxt(a.meses) : 'venceu dia ' + a.dia + (a.meses[0] === mesAtual() ? '' : ' de ' + nomeMes(a.meses[0]));
+    return <Linha urg icone="alerta" titulo={titulo} sub={venc + ' · ' + R(a.v)}>{bt('Ver em Dívidas', () => setTab('mae'), 1)}</Linha>;
+  }
+  if (a.tipo === 'confirmar') {
+    return (
+      <Linha icone="mes" titulo={'Falta confirmar em ' + nomeMes(a.m)} sub={a.l.map((p) => p.d + ' (' + R(p.v) + ')').join(', ')}>
+        {bt('Ver', () => verMes(a.m, a.l.some((p) => !p.m) ? 'sec-in' : 'sec-gas'))}
+      </Linha>
+    );
+  }
+  return (
+    <Linha icone="assinaturas" titulo={a.a.n + ' cobra amanhã'} sub={R(a.v) + (a.cartao ? ' no ' + a.cartao : '')}>
+      {bt('Ok', () => { dispensar(a.chave); commit(); })}
+    </Linha>
+  );
+}
+
+function Linha({ icone, urg, titulo, sub, children }) {
+  return (
+    <div className={'av' + (urg ? ' av-urg' : '')}>
+      <Icone n={icone} tam={22} />
+      <span className="av-t"><b>{titulo}</b><small className="mu">{sub}</small></span>
+      <span className="av-b">{children}</span>
+    </div>
+  );
+}
+
+/** Mais de duas faturas antigas: marcar uma por uma ou todas */
+function FaturasAntigas() {
+  useDados();
+  const { fechar, toast } = useUI();
+  const l = faturasAntigas();
+  const todas = () => {
+    l.forEach(marcarPaga);
+    commit();
+    fechar();
+    toast('Faturas marcadas como pagas.');
+  };
+  return (
+    <Dialogo titulo="Faturas sem marcar como pagas" botoes={l.length ? [['Marcar todas como pagas', todas]] : []} cancelar="Fechar">
+      <p className="mu">
+        {l.length
+          ? 'Marque as que você já pagou. O valor passa a sair do saldo do mês da fatura.'
+          : 'Tudo marcado. Nenhuma fatura antiga em aberto.'}
+      </p>
+      {l.map((f) => (
+        <div key={f.id} className="av">
+          <span className="av-t"><b>{f.cartao}</b><small className="mu">{lbl(f.m)}{f.vence ? ' · venceu dia ' + br(f.vence) : ''}</small></span>
+          <span className="v">{R(f.v)}</span>
+          <button type="button" className="btn sm" onClick={() => { marcarPaga(f); commit(); }}>Paguei</button>
+        </div>
+      ))}
+    </Dialogo>
+  );
+}

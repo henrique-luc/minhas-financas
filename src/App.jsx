@@ -4,6 +4,8 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { S, commit, recuperacao, save, useDados, lancamentosMaeComoInvestimento } from './lib/store.js';
 import { MN, R, mesAtual, sum } from './lib/util.js';
 import { nomesPessoas, temaAtivo } from './lib/ajustes.js';
+import { avisos } from './lib/avisos.js';
+import { candidatosARepetir } from './lib/gastosFixos.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
 import Icone, { GraoCofre } from './ui/Icone.jsx';
@@ -11,6 +13,7 @@ import Abertura from './ui/Abertura.jsx';
 import Atualizacao from './ui/Atualizacao.jsx';
 import AvisoCopia from './ui/AvisoCopia.jsx';
 import AvisoSalvar from './ui/AvisoSalvar.jsx';
+import { QuaisRepetem } from './ui/Previstos.jsx';
 import Recuperar from './ui/Recuperar.jsx';
 import Mes from './paginas/Mes.jsx';
 import Ano from './paginas/Ano.jsx';
@@ -46,6 +49,18 @@ function Tela() {
     }
     abrir(<MigrarMae />);
   }, [abrir]);
+
+  // Uma vez só: quais dos gastos fixos já anotados se repetem todo mês (depois da pergunta acima).
+  const perguntou = useRef(false);
+  useEffect(() => {
+    if (S.gasPerg || perguntou.current || !S.migMae || dialogo) return;
+    perguntou.current = true;
+    if (candidatosARepetir().length) abrir(<QuaisRepetem />);
+    else {
+      S.gasPerg = 1;
+      save();
+    }
+  }, [abrir, dialogo]);
 
   // Tema "sistema": redesenha quando o Windows/Mac troca entre claro e escuro.
   const [, redesenhar] = useReducer((x) => x + 1, 0);
@@ -87,6 +102,7 @@ function Lateral() {
   const { tab, setTab } = useUI();
   const temas = { claro: 'Tema: claro', escuro: 'Tema: escuro' };
   const tema = temaAtivo();
+  const nAvisos = avisos().length;
   const trocarTema = () => {
     S.tema = tema === 'escuro' ? 'claro' : 'escuro';
     commit();
@@ -111,6 +127,7 @@ function Lateral() {
             <Icone n={trancada ? 'trancado' : icone} />
             <span>{nome}</span>
             {trancada && <small>em breve</small>}
+            {k === 'mes' && nAvisos > 0 && <em className="av-n" title={nAvisos + (nAvisos === 1 ? ' aviso' : ' avisos')}>{nAvisos}<i className="so-leitor">{nAvisos === 1 ? ' aviso' : ' avisos'}</i></em>}
           </a>
         );
       })}

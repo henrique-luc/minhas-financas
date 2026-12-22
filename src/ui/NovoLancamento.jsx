@@ -17,6 +17,7 @@ import { DividirComPessoas } from '../dialogos/Lancamentos.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
 import { EscolherMeta } from './MetaPecas.jsx';
 import { definirRepeticao } from '../lib/entradasFixas.js';
+import { ligarAoPrevisto, repetirGasto } from '../lib/gastosFixos.js';
 import { mesSugerido } from '../lib/faturas.js';
 import { MesDestino } from './MesDestino.jsx';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
@@ -145,6 +146,7 @@ export function NovoLancamento({ tipo, meta } = {}) {
   const mudarTipo = (k) => {
     setF((x) => {
       const n = { ...x, k };
+      if (k !== x.k) n.fixa = k === 'fixo'; // gasto fixo já vem marcado para repetir
       if (k === 'in' || k === 'inv' || k === 'divpag') {
         n.parcelas = '';
         n.divisao = [];
@@ -231,6 +233,15 @@ export function NovoLancamento({ tipo, meta } = {}) {
       concluir(f.fixa ? 'Anotado! ' + t.d + ' vai aparecer como prevista nos próximos meses.' : anotado);
       return;
     }
+    if (k === 'fixo' && n === 1) {
+      const t = { id: uid(), k, date: dt, m: destino, d: desc, c: f.c, pay: f.pay, par: '', v, paid: false, os: dvs.length ? dvs.map((q) => ({ w: q.w, v: q.v })) : undefined };
+      const repete = ligarAoPrevisto(t) || f.fixa;
+      if (repete) repetirGasto(t, true, !t.ef);
+      S.tx.push(t);
+      commit();
+      concluir(repete ? anotado + ' ' + desc + ' aparece como previsto nos próximos meses.' : anotado);
+      return;
+    }
     for (let i = 0; i < n; i++) {
       S.tx.push({
         id: uid(), k, date: dt, m: addM(destino, i), d: desc,
@@ -312,6 +323,11 @@ export function NovoLancamento({ tipo, meta } = {}) {
         {f.k === 'in' && (
           <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Entrada fixa (repete todo mês, aparece como prevista até você confirmar)
+          </label>
+        )}
+        {f.k === 'fixo' && !(parseInt(f.parcelas) > 1) && (
+          <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Repete todo mês (aparece como previsto até você anotar)
           </label>
         )}
         {!semDetalhes && (

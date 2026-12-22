@@ -78,6 +78,7 @@ main.pg-mes{max-width:1520px} /* o Mês usa duas colunas na janela larga */
   .lado{padding:20px 10px;align-items:center}
   .marca{padding:0}.marca span,.lado a span,.lado a small,.pe-btn span,.pe-btn.recolher{display:none}
   .lado a,.pe-btn{width:52px;justify-content:center;padding:8px}
+  .lado a .av-n{position:absolute;top:-5px;right:-5px;margin:0}
   main{padding:20px 20px 60px}
 }
 
@@ -341,7 +342,27 @@ main.pg-mes{padding-bottom:120px} /* o botão não tampa o fim da lista */
 .tag.tag-par{display:none} /* só aparece na lista em duas linhas (ver "Cartões estreitos") */
 .tag{display:inline-block;font:600 11.5px var(--f-texto);color:var(--tinta-suave);border:1.5px solid var(--tracejado);border-radius:8px;padding:0 6px;margin-left:8px;vertical-align:1px;white-space:nowrap}
 .prev-acoes{display:flex;gap:8px;margin-top:6px}
+.prev-acoes.rod{grid-column:1/-1;margin:2px 0}
 .prev-acoes .btn{box-shadow:2px 2px 0 var(--sombra)}
+/* ---------- Avisos (topo do mês atual) ---------- */
+.av{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:2px dashed var(--tracejado)}
+.sec-top+.av{border-top:0;padding-top:2px}.av:last-child{padding-bottom:0}
+.av .ico{flex:none;color:var(--tinta-suave)}
+.av-urg .ico,.av-urg .av-t b{color:var(--saida)}
+.av-t{flex:1;min-width:0}.av-t b{display:block;font-weight:600}.av-t small{display:block;font-size:13px}
+.av-b{display:flex;gap:8px;flex:none}
+.av .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.av-n{display:inline-block;min-width:24px;padding:0 7px;border:2px solid #2A1A12;border-radius:99px;background:var(--caramelo);color:#2A1A12;font:700 13px/20px var(--f-texto);text-align:center;vertical-align:2px;box-sizing:border-box}
+.lado a{position:relative}
+.lado a .av-n{margin-left:auto}.lado a.on .av-n{background:#FFFFFF}
+.app.mini .lado a .av-n{position:absolute;top:-5px;right:-5px;margin:0}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@container (max-width:480px){.av{flex-wrap:wrap}.av-b{width:100%;padding-left:34px}}
+/* Pergunta "Quais destes gastos se repetem?" */
+.qr-l{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:2px dashed var(--tracejado);cursor:pointer}
+.qr-l:first-child{border-top:0}
+.qr-l>span:nth-child(2){flex:1;min-width:0}.qr-l b{display:block;font-weight:600}.qr-l small{display:block;font-size:13px}
+.qr-l .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* Editar e excluir: sempre visíveis, discretos; ficam fortes ao passar o mouse */
 .ac .x,.ac .x.ed{color:var(--tinta-suave)}
 .ac .x:hover{color:var(--tinta);background:var(--leite)}

@@ -4,16 +4,17 @@
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { calc, ofs, ovs } from '../lib/calc.js';
-import { MN, R, addM, br, hoje, lbl, mesAtual, norm, sum, uid } from '../lib/util.js';
+import { MN, R, addM, br, hoje, lbl, mesAtual, norm, sum } from '../lib/util.js';
 import { agendaMes, pagar } from '../lib/dividas.js';
-import { Dialogo, useUI } from '../ui/contexto.jsx';
+import { useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { Recolhivel, Vazio } from '../ui/comuns.jsx';
 import { ListaLancamentos, CabecalhoLista, Linha, ordenar } from '../ui/ListaLancamentos.jsx';
 import { Divididos } from '../ui/Divididos.jsx';
 import { BotaoNovoLancamento, NovoLancamento } from '../ui/NovoLancamento.jsx';
+import { Avisos } from '../ui/Avisos.jsx';
+import { LinhaGastoPrevisto, LinhaPrevista } from '../ui/Previstos.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
-import { entradaFixa } from '../lib/entradasFixas.js';
 import Icone from '../ui/Icone.jsx';
 import { Jornada } from '../ui/Jornada.jsx';
 
@@ -36,16 +37,18 @@ export default function Mes() {
     recLst: c.recLst.filter((g) => acha(nomeRecebido(g), g.w, (g.nomes || []).join(' '))),
     dpx: c.dpx.filter((x) => acha(x.d)),
     dvPag: c.dvPag.filter((x) => acha((x.parc ? '' : 'Pagamento para ') + x.pessoa)),
-    prevLst: (c.prevLst || []).filter((p) => acha(p.d)),
+    prevLst: c.prevLst.filter((p) => acha(p.d)),
+    gprevLst: c.gprevLst.filter((p) => acha(p.d, p.c, p.pay)),
   };
   const doTipo = (k) => cf.t.filter((x) => x.k === k && !x.par);
   const temParcelas = cf.t.some((x) => x.par && (x.k === 'fixo' || x.k === 'var'));
-  const achados = cf.t.length + cf.recLst.length + cf.dvPag.length + cf.prevLst.length;
+  const achados = cf.t.length + cf.recLst.length + cf.dvPag.length + cf.prevLst.length + cf.gprevLst.length;
   const mostrar = (n) => !buscando || n > 0;
 
   return (
     <>
       <Jornada ym={ym} />
+      {ym === mesAtual() && <Avisos />}
       <Resumo c={c} />
       {/* Duas colunas na janela larga: à esquerda as listas; à direita o que se
           acompanha (fica parada enquanto a página rola). Na janela estreita vira
@@ -110,6 +113,7 @@ function Gastos({ c, buscando, achados }) {
   };
   const filtro = grupos[escolhido].length || escolhido === 'todos' || escolhido !== 'parc' ? escolhido : 'todos';
   const lista = grupos[filtro];
+  const previstos = filtro === 'todos' || filtro === 'fixo' ? c.gprevLst : [];
   let falta = 0;
   grupos.parc.forEach((x) => {
     const q = x.par.split('/');
@@ -120,7 +124,7 @@ function Gastos({ c, buscando, achados }) {
   return (
     // Largura da coluna da categoria (lista em duas linhas): a do nome mais comprido da lista,
     // para o cartão não ficar longe de categorias curtas
-    <div className="sec" id="sec-gas" style={{ '--ctw': Math.max(6, ...lista.map((t) => (t.c || '').length)) + 2 + 'ch' }}>
+    <div className="sec" id="sec-gas" style={{ '--ctw': Math.max(6, ...lista.concat(previstos).map((t) => (t.c || '').length)) + 2 + 'ch' }}>
       <div className="sec-top">
         <h2>Gastos <span className="tot-mu">{R(sum(gastos))}</span></h2>
         <input
@@ -149,10 +153,12 @@ function Gastos({ c, buscando, achados }) {
         })}
       </div>
       {EXPLICA[filtro] && <p className="mu hd">{EXPLICA[filtro]}</p>}
-      {lista.length ? (
+      {lista.length || previstos.length ? (
         <>
           <CabecalhoLista pb={filtro === 'parc' ? 0 : 2} />
-          {ordenar(lista, sort).map((t) => <Linha key={t.id} t={t} s={filtro === 'parc' ? 0 : 2} etiqueta={etiqueta(t)} />)}
+          {ordenar(lista.concat(previstos.map((p) => ({ ...p, previsto: p, id: 'prev' + p.id }))), sort).map((t) =>
+            t.previsto ? <LinhaGastoPrevisto key={t.id} p={t.previsto} /> : <Linha key={t.id} t={t} s={filtro === 'parc' ? 0 : 2} etiqueta={etiqueta(t)} />
+          )}
         </>
       ) : (
         <Vazio>{VAZIO[filtro]}</Vazio>
@@ -164,16 +170,14 @@ function Gastos({ c, buscando, achados }) {
 }
 
 function Resumo({ c }) {
-  const { ym, abrir, irPara: irParaMes } = useUI();
+  const { ym, abrir } = useUI();
   const proj = c.saldo - c.emAberto;
   const comFaturas = c.emAberto > 0.004;
   const mesAnt = addM(ym, -1);
   const gAtual = gastosDoMes(c);
-  const cAnt = calc(mesAnt);
-  const gAnt = gastosDoMes(cAnt);
+  const gAnt = gastosDoMes(calc(mesAnt));
   const atual = mesAtual();
-  // Salário que não foi confirmado antes de o mês virar: lembra no mês atual.
-  const esquecidas = ym === atual ? cAnt.prevLst : [];
+  const nomes = (l) => l.map((p) => p.d).join(', ');
 
   // Comparação curta com o mês anterior (a porcentagem só depois que o mês fecha).
   let comparacao = null;
@@ -213,16 +217,13 @@ function Resumo({ c }) {
         </div>
         {comparacao}
         {c.ret > 0.004 && <p>Voltou das metas para o saldo: <b>{R(c.ret)}</b>.</p>}
-        <AvisoDividasAtrasadas />
-        {c.prev > 0.004 && (
+        {c.prev + c.gprev > 0.004 && (
           <p>
-            Previstas ainda não confirmadas: <b>{R(c.prev)}</b> ({c.prevLst.map((p) => p.d).join(', ')}). Com elas, o mês fecha com <b>{R(proj + c.prev)}</b>.
-          </p>
-        )}
-        {esquecidas.length > 0 && (
-          <p>
-            <b>Falta confirmar em {MN[+mesAnt.split('-')[1] - 1].toLowerCase()}:</b> {esquecidas.map((p) => p.d + ' (' + R(p.v) + ')').join(', ')}.{' '}
-            <button type="button" className="lnk" onClick={() => irParaMes(mesAnt)}>Ver</button>
+            Ainda previsto:{' '}
+            {c.prev > 0.004 && <>entrar <b>{R(c.prev)}</b> ({nomes(c.prevLst)})</>}
+            {c.prev > 0.004 && c.gprev > 0.004 && ' e '}
+            {c.gprev > 0.004 && <>pagar <b>{R(c.gprev)}</b> ({nomes(c.gprevLst)})</>}
+            . Com isso, o mês fecha com <b>{R(proj + c.prev - c.gprev)}</b>.
           </p>
         )}
         {proj < 0 && comFaturas && (
@@ -321,57 +322,6 @@ function Entradas({ c, total, doTipo }) {
   );
 }
 
-/** Entrada fixa ainda não confirmada neste mês */
-function LinhaPrevista({ p }) {
-  const { abrir, toast } = useUI();
-  const confirmar = () => {
-    S.tx.push({ id: uid(), k: 'in', date: p.date, m: p.date.slice(0, 7), d: p.d, c: '', pay: '', par: '', v: p.v, paid: false, ef: p.id });
-    commit();
-    toast(p.d + ' confirmado nas Entradas. Se o valor veio diferente, ajuste no lápis.');
-  };
-  return (
-    <div className="row t2 prev">
-      <span className="n">
-        <b>{p.d}<span className="tag">prevista</span></b>
-        <small>todo dia {p.dia} · não entra no saldo até chegar</small>
-        <span className="prev-acoes">
-          <button type="button" className="btn sm" onClick={confirmar}><Icone n="ok" tam={16} /> Chegou</button>
-          <button type="button" className="btn sm" onClick={() => abrir(<PularPrevista p={p} />)}><Icone n="pular" tam={16} /> Pular</button>
-        </span>
-      </span>
-      <div className="mt"><span className="dt">{br(p.date)}</span></div>
-      <span className="v mu">{R(p.v)}</span>
-      <span className="ac" />
-    </div>
-  );
-}
-
-function PularPrevista({ p }) {
-  const { fechar } = useUI();
-  const mes = p.date.slice(0, 7);
-  const pular = () => {
-    S.entPulo = S.entPulo || {};
-    S.entPulo[mes + '|' + p.id] = 1;
-    commit();
-    fechar();
-  };
-  const parar = () => {
-    const e = entradaFixa(p.id);
-    if (e) e.fim = addM(mes, -1);
-    commit();
-    fechar();
-  };
-  return (
-    <Dialogo titulo={p.d} botoes={[['Pular só este mês', pular], ['Parar de repetir', parar]]}>
-      <p className="mu">
-        <b>Pular só este mês</b>: {p.d} some de {lbl(mes)} e volta a aparecer prevista no mês seguinte.
-        <br />
-        <b>Parar de repetir</b>: {p.d} deixa de aparecer prevista a partir de {lbl(mes)}. Os meses já confirmados não mudam.
-      </p>
-    </Dialogo>
-  );
-}
-
 function nomeRecebido(g) {
   return g.as ? 'Assinaturas' : 'Recebido de ' + g.w;
 }
@@ -419,19 +369,6 @@ function dividasAPagar(m) {
   return agendaMes(m)
     .filter((it) => !it.feito && !it.livre) // "quando puder" fica só em Dívidas
     .map((it) => ({ ...it, atrasado: m === cur && !!it.dia && it.dia < hj }));
-}
-
-/** No resumo: pagamento de dívida que já venceu neste mês */
-function AvisoDividasAtrasadas() {
-  const { ym } = useUI();
-  const l = dividasAPagar(ym).filter((it) => it.atrasado);
-  if (!l.length) return null;
-  return (
-    <p>
-      <b>Atrasado:</b> {l.map((it) => it.dv.pessoa + ' (' + R(it.v) + ', venceu dia ' + it.dia + ')').join(', ')}.{' '}
-      <button type="button" className="lnk" onClick={() => irPara('sec-dv')}>Ver</button>
-    </p>
-  );
 }
 
 function PagamentosDividas({ c, buscando }) {
