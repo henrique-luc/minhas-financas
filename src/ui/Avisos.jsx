@@ -60,6 +60,22 @@ function Aviso({ a }) {
     const venc = n > 1 || !a.dia ? mesesTxt(a.meses) : 'venceu dia ' + a.dia + (a.meses[0] === mesAtual() ? '' : ' de ' + nomeMes(a.meses[0]));
     return <Linha urg icone="alerta" titulo={titulo} sub={venc + ' · ' + R(a.v)}>{bt('Ver em Dívidas', () => setTab('mae'))}</Linha>;
   }
+  if (a.tipo === 'limite') {
+    const titulo = a.c + (a.est === 'passou' ? ' passou ' + R(-a.resta) + ' do limite' : a.est === 'cheio' ? ' chegou no limite' : ' está perto do limite');
+    const verLimite = () => {
+      // Abre o cartão de categorias nas barras, onde o limite aparece.
+      if (S.cl) S.cl.cat = false;
+      delete S.grafCat;
+      commit();
+      verMes(mesAtual(), 'sec-cat');
+    };
+    return (
+      <Linha urg={a.est === 'passou'} icone={a.est === 'passou' ? 'alerta' : 'ano'} titulo={titulo} sub={a.est === 'perto' ? 'restam ' + R(a.resta) + ' até o fim do mês' : R(a.usado) + ' de ' + R(a.lim) + ' em ' + nomeMes(mesAtual())}>
+        {bt('Ver', verLimite)}
+        {bt('Ok', () => { dispensar(a.chave); commit(); })}
+      </Linha>
+    );
+  }
   if (a.tipo === 'confirmar') {
     return (
       <Linha icone="mes" titulo={'Falta confirmar em ' + nomeMes(a.m)} sub={a.l.map((p) => p.d + ' (' + R(p.v) + ')').join(', ')}>

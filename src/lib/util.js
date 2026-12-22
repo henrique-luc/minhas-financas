@@ -13,6 +13,12 @@ export function R(v) {
   return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+/** Valor sem centavos, para previsões: -568.2 -> "− R$ 568" */
+export function R0(v) {
+  const n = Math.round(v || 0);
+  return (n < 0 ? '− ' : '') + Math.abs(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+}
+
 export function uid() {
   return Math.random().toString(36).slice(2, 9);
 }

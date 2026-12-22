@@ -2,7 +2,7 @@
 // e avisam "em breve" ao clicar. Para liberar uma página, REMOVA o nome dela da
 // lista e lance uma versão nova.
 //
-// Nomes possíveis: "ano" (Ano), "metas" (Metas), "mae" (Dívidas),
+// Nomes possíveis: "prox" (Próximos meses), "ano" (Ano), "metas" (Metas), "mae" (Dívidas),
 // "str" (Assinaturas), "cfg" (Ajustes).
 const PAGINAS_BLOQUEADAS_NA_VERSAO = [];
 
@@ -12,6 +12,7 @@ export const PAGINAS_BLOQUEADAS = import.meta.env.VITE_LIBERAR_TUDO ? [] : PAGIN
 // [chave da página, ícone (veja src/ui/Icone.jsx), nome]
 export const ABAS = [
   ['mes', 'mes', 'Mês'],
+  ['prox', 'proximos', 'Próximos meses'],
   ['ano', 'ano', 'Ano'],
   ['metas', 'metas', 'Metas'],
   ['mae', 'dividas', 'Dívidas'],

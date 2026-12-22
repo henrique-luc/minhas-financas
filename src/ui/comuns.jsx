@@ -41,7 +41,7 @@ export function Seta({ fechado }) {
 }
 
 /** Seção que abre e fecha ao clicar no título. Lembra o estado em S.cl[chave]. aberta=true força aberta (ex.: durante uma busca). */
-export function Recolhivel({ chave, titulo, aberta, children }) {
+export function Recolhivel({ id, chave, titulo, aberta, children }) {
   const fechado = !aberta && !!(S.cl && S.cl[chave]);
   const alternar = () => {
     S.cl = S.cl || {};
@@ -49,7 +49,7 @@ export function Recolhivel({ chave, titulo, aberta, children }) {
     commit();
   };
   return (
-    <div className="sec">
+    <div className="sec" id={id}>
       <h2
         className="tg"
         role="button"

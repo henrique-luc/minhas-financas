@@ -2,11 +2,13 @@
 // número aparece na barra lateral.
 //
 // S.avOk['idAssinatura|AAAA-MM-DD'] = 1  -> "Ok" no aviso daquela cobrança.
+// S.avOk['lim|situação|Categoria|último dia do mês'] = 1  -> "Ok" no aviso do limite.
 
 import { S } from './store.js';
 import { asAtiva, calc, cfgFor, dividasAtrasadas, nextCharge } from './calc.js';
 import { addM, fd, hoje, mesAtual } from './util.js';
 import { diaNoMes } from './dividas.js';
+import { limitesDoMes } from './limites.js';
 
 const DIAS_FATURA = 3; // avisa a fatura quando faltam 3 dias ou menos
 const MESES_FATURA = 3; // até quantos meses atrás procura fatura sem marcar
@@ -32,6 +34,7 @@ export function faturasAntigas() {
  *   'antiga'    {cartao, m, v, vence}         fatura de um mês que passou, sem marcar como paga
  *   'antigas'   {l: [antiga...], v}           mais de duas antigas viram uma linha só
  *   'divida'    {dv, v, meses, dia}
+ *   'limite'    {c, usado, lim, resta, est, chave}  categoria perto do limite ou acima dele
  *   'confirmar' {m, l: [{d, v}]}              previstos do mês passado que ficaram sem resposta
  *   'assin'     {a, v, cartao, chave}         cobra amanhã
  */
@@ -57,10 +60,17 @@ export function avisos() {
 
   dividasAtrasadas().forEach((x) => l.push({ tipo: 'divida', id: 'd' + x.dv.id, ...x }));
 
+  const limites = limitesDoMes(cur)
+    .filter((x) => x.est)
+    .map((x) => ({ tipo: 'limite', id: 'l' + x.c, ...x, chave: 'lim|' + x.est + '|' + x.c + '|' + diaNoMes(cur, 31) }))
+    .filter((x) => !(S.avOk || {})[x.chave]);
+  l.push(...limites.filter((x) => x.est === 'passou'));
+
   const mAnt = addM(cur, -1);
   const ant = calc(mAnt);
   const falta = ant.prevLst.concat(ant.gprevLst);
   if (falta.length) l.push({ tipo: 'confirmar', id: 'confirmar', m: mAnt, l: falta });
+  l.push(...limites.filter((x) => x.est !== 'passou'));
 
   (S.assin || []).forEach((A) => {
     const prox = nextCharge(cfgFor(A, cur));
@@ -77,7 +87,7 @@ export function avisos() {
   return l;
 }
 
-/** "Ok" no aviso da assinatura: volta só na próxima cobrança. Guarda só os que ainda valem. */
+/** "Ok" no aviso da assinatura (volta na próxima cobrança) ou do limite (volta se mudar de situação ou no mês seguinte). Guarda só os que ainda valem. */
 export function dispensar(chave) {
   const hj = hoje();
   const novo = { [chave]: 1 };

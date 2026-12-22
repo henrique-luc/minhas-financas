@@ -16,7 +16,7 @@ const conta = (m) => {
   const perto = (a, b) => assert.ok(Math.abs(a - b) < 0.011, m + ': ' + a + ' x ' + b);
   const meio = c.quando === 'atual' ? c.hoje : c.quando === 'passado' ? c.fim : c.ini;
   if (p) perto(c.ini + p.entrou - p.saiu - p.guardou, meio);
-  if (f) perto(meio + f.entrou - f.saiu - f.guardou - f.faturas, c.fim);
+  if (f) perto(meio + f.entrou - f.saiu - f.guardou - f.faturas + f.volta - f.dividas - f.dia, c.fim);
   return c;
 };
 const limpo = (t) => t.replace(/\u00a0/g, ' ');
@@ -72,6 +72,7 @@ test('conta: metas, dívidas e dividido recebido mexem; fatura antiga em aberto 
   hojeE('2026-12-10');
   const S = dados({
     cards: cartoes(),
+    semDia: 1,
     dividas: [{ id: 'd', pessoa: 'Bia', itens: [{ id: 'i', v: 500, dt: '2026-01-01' }], pagamentos: [] }],
     tx: [tx('var', 90, '2026-12-01', { os: [{ w: 'Ana', v: 30 }] }), tx('var', 200, '2026-12-01', { pay: 'Nubank' })],
   });
@@ -94,7 +95,7 @@ test('conta: as linhas mostram de onde vem o saldo', () => {
   });
   informarConta(6300);
   const c = contaNoMes('2026-12');
-  assert.deepEqual([c.ini, c.partes, c.falta, c.informado], [1000, { entrou: 7000, saiu: 1500, guardou: 200 }, { entrou: 0, saiu: 70, guardou: 0, faturas: 500 }, true]);
+  assert.deepEqual([c.ini, c.partes, c.falta, c.informado], [1000, { entrou: 7000, saiu: 1500, guardou: 200 }, { entrou: 0, saiu: 70, guardou: 0, faturas: 500, volta: 0, dividas: 0, dia: 0 }, true]);
   assert.equal(conta('2026-12').fim, 5730); // o salário de janeiro já caiu: conta em dezembro
   assert.deepEqual([conta('2027-01').ini, contaNoMes('2027-01').falta.entrou], [5730, 0]); // e não de novo em janeiro
   S.contaOff = 1; // esconder não muda nada

@@ -6,6 +6,7 @@ const CAMINHOS = {
   // Navegação
   inicio: <path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" />,
   mes: <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14.5h2" /></>,
+  proximos: <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4M8 15.2h7.5M13 12.7l2.5 2.5-2.5 2.5" /></>,
   ano: <path d="M4 20h16M7.5 16.5v-4M12 16.5V7.5M16.5 16.5v-7" />,
   metas: <><path d="M7 4h10M6 7.5h12V18a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" /><ellipse cx="12" cy="14.2" rx="2.2" ry="3.4" transform="rotate(30 12 14.2)" /><path d="M12.9 12.6l-1.8 3.2" /></>,
   dividas: <><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,

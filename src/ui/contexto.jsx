@@ -18,6 +18,7 @@ export function ProvedorUI({ children }) {
   const [ym, setYm] = useState(mesAtual);
   const [sort, setSortBruto] = useState({ k: 'date', d: 1 });
   const [busca, setBusca] = useState('');
+  const [proxN, setProxN] = useState(6); // quantos meses a página Próximos meses mostra: 6 ou 12
   const [dialogo, setDialogo] = useState(null);
   const [aviso, setAviso] = useState('');
   const [podeDesfazer, setPodeDesfazer] = useState(false);
@@ -71,13 +72,15 @@ export function ProvedorUI({ children }) {
       mv: (d) => setYm((m) => addM(m, d)),
       /** Vai direto para um mês (AAAA-MM), sem trocar de página */
       irPara: (m) => setYm(m),
-      /** Abre um mês na página Mês (usado pela página Ano) */
+      /** Abre um mês na página Mês (usado pelas páginas Ano e Próximos meses) */
       irMes: (m) => {
         setYm(m);
         setTabBruto('mes');
       },
       busca,
       setBusca,
+      proxN,
+      setProxN,
       sort,
       setSort: (k) => setSortBruto((s) => (s.k === k ? { k, d: -s.d } : { k, d: 1 })),
       dialogo,
@@ -90,7 +93,7 @@ export function ProvedorUI({ children }) {
       /** Pergunta "Sim/Cancelar" e roda f() se a pessoa confirmar */
       ask: (mensagem, f) => setDialogo(<Confirmar mensagem={mensagem} aoConfirmar={f} />),
     };
-  }, [tab, setTab, ym, busca, sort, dialogo, toast, aviso, apagou, podeDesfazer, desfazerApagados]);
+  }, [tab, setTab, ym, busca, proxN, sort, dialogo, toast, aviso, apagou, podeDesfazer, desfazerApagados]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

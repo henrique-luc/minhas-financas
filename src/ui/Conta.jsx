@@ -71,8 +71,11 @@ function Linhas({ c, mes, corrigir }) {
       {p && metas(p.guardou, 'Guardou nas metas')}
       {atual && fim('No banco hoje', c.hoje)}
       {f && linha(atual ? 'Ainda deve entrar' : 'Deve entrar', f.entrou)}
+      {f && linha('Pessoas te devolvem', f.volta)}
       {f && linha('Faturas para pagar', -f.faturas)}
+      {f && linha('Dívidas para pagar', -f.dividas)}
       {f && linha(atual ? 'Outros gastos até o fim do mês' : 'Outros gastos', -f.saiu)}
+      {f && linha('Dia a dia, pela sua média (estimativa)', -f.dia)}
       {f && metas(f.guardou, 'Vai para as metas')}
       {fim((c.quando === 'passado' ? 'Terminou ' : 'Deve terminar ') + mes + ' com', c.fim)}
       <p className="conta-dif"><b>Por que é diferente da sobra do mês?</b> A sobra conta só o que entrou e saiu em {mes}. Aqui a conta parte do que você já tinha antes.</p>

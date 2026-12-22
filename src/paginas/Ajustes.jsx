@@ -489,6 +489,7 @@ function Categorias() {
     else
       ask('Remover a categoria ' + c + '?', () => {
         S.cats = S.cats.filter((x) => x !== c);
+        if (S.lim) delete S.lim[c];
         commit();
       });
   };

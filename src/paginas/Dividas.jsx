@@ -727,7 +727,7 @@ function jaPassaram(ini, n) {
   return k;
 }
 
-function FormDivida({ id, volta }) {
+export function FormDivida({ id, volta }) {
   const { fechar, toast } = useUI();
   const dv = id ? (S.dividas || []).find((x) => x.id === id) : null;
   const [tipo, setTipo] = useState(dv ? tipoDe(dv) : 'emp');

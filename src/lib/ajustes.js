@@ -232,6 +232,11 @@ export function trocarCategoria(de, para) {
       if (a.c === de) a.c = para;
     })
   );
+  // O limite vai junto; se a outra já tinha um, vale o dela.
+  if (S.lim && S.lim[de]) {
+    S.lim[para] = S.lim[para] || S.lim[de];
+    delete S.lim[de];
+  }
   S.cats = S.cats.filter((c) => c !== de);
   if (!S.cats.includes(para)) S.cats.push(para);
 }

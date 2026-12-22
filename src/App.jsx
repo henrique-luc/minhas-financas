@@ -16,13 +16,14 @@ import AvisoSalvar from './ui/AvisoSalvar.jsx';
 import { QuaisRepetem } from './ui/Previstos.jsx';
 import Recuperar from './ui/Recuperar.jsx';
 import Mes from './paginas/Mes.jsx';
+import Proximos from './paginas/Proximos.jsx';
 import Ano from './paginas/Ano.jsx';
 import Metas from './paginas/Metas.jsx';
 import Dividas from './paginas/Dividas.jsx';
 import Assinaturas from './paginas/Assinaturas.jsx';
 import Ajustes from './paginas/Ajustes.jsx';
 
-const PAGINAS = { mes: Mes, ano: Ano, metas: Metas, mae: Dividas, str: Assinaturas, cfg: Ajustes };
+const PAGINAS = { mes: Mes, prox: Proximos, ano: Ano, metas: Metas, mae: Dividas, str: Assinaturas, cfg: Ajustes };
 
 export default function App() {
   useDados();
@@ -152,12 +153,12 @@ function Lateral() {
   );
 }
 
-const TITULOS = { mes: 'Seu mês', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas' };
-const SAUDACAO = { mes: 'Oi! Café na mão? Então vamos ao mês.' };
+const TITULOS = { mes: 'Seu mês', prox: 'Próximos meses', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas' };
+const SAUDACAO = { mes: 'Oi! Café na mão? Então vamos ao mês.', prox: 'O que já dá para saber daqui para a frente.' };
 
 /** Título da página e, quando faz sentido, a troca de mês/ano. */
 function Cabecalho() {
-  const { tab, mv } = useUI();
+  const { tab, mv, proxN, setProxN } = useUI();
   const ano = tab === 'ano';
   return (
     <div className="cab">
@@ -165,6 +166,11 @@ function Cabecalho() {
         <h1>{TITULOS[tab]}</h1>
         {SAUDACAO[tab] && <p>{SAUDACAO[tab]}</p>}
       </div>
+      {tab === 'prox' && (
+        <div className="segc px-seg" role="group" aria-label="Período">
+          {[6, 12].map((n) => <button key={n} type="button" className={proxN === n ? 'on' : ''} aria-pressed={proxN === n} onClick={() => setProxN(n)}>{n} meses</button>)}
+        </div>
+      )}
       {['mes', 'ano', 'str', 'mae'].includes(tab) && (
         <div className="mn">
           <button className="btn" aria-label={ano ? 'Ano anterior' : 'Mês anterior'} onClick={() => mv(ano ? -12 : -1)}><Icone n="anterior" /></button>

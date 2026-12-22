@@ -7,6 +7,7 @@ import { formasPagamento, ovs, pc } from '../lib/calc.js';
 import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, uid, valorCampo } from '../lib/util.js';
 import { entradaFixa } from '../lib/entradasFixas.js';
 import { candidatosARepetir, divisaoPara, gastoFixo, pagarPrevisto, repetirEscolhidos } from '../lib/gastosFixos.js';
+import { GastoQueVem } from '../dialogos/GastoQueVem.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
 import { Chip } from './comuns.jsx';
 import Icone from './Icone.jsx';
@@ -45,12 +46,12 @@ export function LinhaGastoPrevisto({ p }) {
       <span className="n">
         <b>{p.d}<span className="tag">previsto</span></b>
         <small>
-          todo dia {p.dia} · não entra no saldo até você anotar
+          {p.so ? 'só neste mês' : 'todo dia ' + p.dia} · não entra no saldo até você anotar
           {outros > 0.004 && ' · com ' + p.os.map((o) => o.w).join(', ') + ' (sua parte ' + R(p.v - outros) + ')'}
         </small>
       </span>
       <div className="mt">
-        <span className="dt">{br(p.date)}</span>
+        <span className="dt">{p.so ? '—' : br(p.date)}</span>
         <span className="ct">{p.c}</span>
         <span className="pg"><Chip n={p.pay} /></span>
       </div>
@@ -58,7 +59,11 @@ export function LinhaGastoPrevisto({ p }) {
       <span className="ac" />
       <span className="prev-acoes rod">
         <button type="button" className="btn sm" onClick={() => abrir(<PagarPrevisto p={p} />)}><Icone n="ok" tam={16} /> Paguei</button>
-        <button type="button" className="btn sm" onClick={() => abrir(<Pular p={p} m={p.m} fixo={gastoFixo(p.id)} gasto />)}><Icone n="pular" tam={16} /> Pular</button>
+        {p.so ? (
+          <button type="button" className="btn sm" onClick={() => abrir(<GastoQueVem id={p.id} />)}><Icone n="editar" tam={16} /> Mudar</button>
+        ) : (
+          <button type="button" className="btn sm" onClick={() => abrir(<Pular p={p} m={p.m} fixo={gastoFixo(p.id)} gasto />)}><Icone n="pular" tam={16} /> Pular</button>
+        )}
       </span>
     </div>
   );
@@ -73,7 +78,7 @@ function PagarPrevisto({ p }) {
   if (p.pay && !pays.includes(p.pay)) pays.push(p.pay);
   const [v, setV] = useState(valorCampo(p.v));
   // Conta paga à mão: hoje. No cartão a cobrança cai sozinha: o dia de sempre, se já passou.
-  const [dt, setDt] = useState(p.m !== mesAtual() || (cartao && p.date <= hj) ? p.date : hj);
+  const [dt, setDt] = useState(p.m !== mesAtual() || (cartao && !p.so && p.date <= hj) ? p.date : hj);
   const [pay, setPay] = useState(p.pay || pays[0] || '');
   const valor = ev(v) || 0;
   const os = valor > 0 ? divisaoPara(p, valor) : [];
@@ -93,7 +98,7 @@ function PagarPrevisto({ p }) {
         <label className="fl">
           Quanto foi
           <input autoFocus inputMode="text" value={v} onChange={(e) => setV(e.target.value)} onBlur={(e) => setV(resolverConta(e.target.value))} />
-          <small className="mu">Este valor vira o previsto do mês seguinte. Aceita conta: 16+16.</small>
+          <small className="mu">{!p.so && 'Este valor vira o previsto do mês seguinte. '}Aceita conta: 16+16.</small>
         </label>
         <label className="fl">
           Pagou em

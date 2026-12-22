@@ -12,6 +12,7 @@
 
 import { S } from './store.js';
 import { asTx, calc, gruposAReceber, inM, pagamentosDivida } from './calc.js';
+import { aindaPrevisto, mediaDia } from './previsao.js';
 import { addM, hoje, mesAtual, sum, uid } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -104,12 +105,52 @@ export function anotarDiferenca(dif) {
 }
 
 /**
+ * O que falta acontecer, somado: partes + faturas em aberto + o previsto (previsao.js):
+ * volta = o que as pessoas devolvem, dividas = pagamentos combinados, dia = estimativa do dia a dia.
+ */
+const resta = (f) => total(f) - f.faturas + f.volta - f.dividas - f.dia;
+
+function comPrevisto(f, m, c, media) {
+  const { volta, dividas, dia } = aindaPrevisto(m, c, media);
+  return Object.assign(f, { entrou: f.entrou + c.prev, saiu: f.saiu + c.gprev, volta, dividas, dia });
+}
+
+/** A previsão do mês atual até m, um por mês: [{ m, ini, fim, falta, e no atual: hoje, partes }] ([] = sem saldo informado) */
+export function contaAte(m) {
+  const cur = mesAtual();
+  const base = baseDaConta(cur);
+  if (!base || m < cur) return [];
+  const c = calc(cur, true);
+  let ini = comeco(cur);
+  const partes = ateHoje();
+  const hj = ini + total(partes);
+  const media = mediaDia();
+  let falta = comPrevisto(comDataFutura(c), cur, c, media);
+  falta.faturas = c.emAberto;
+  // Fatura de mês anterior ainda em aberto também vai sair da conta.
+  for (let x = base.m; x < cur; x = addM(x, 1)) falta.faturas += calc(x, true).emAberto;
+  let fim = hj + resta(falta);
+  const l = [{ m: cur, ini: r2(ini), hoje: r2(hj), fim: r2(fim), partes, falta }];
+  const antes = adiantados();
+  for (let x = addM(cur, 1); x <= m; x = addM(x, 1)) {
+    const cx = calc(x, true);
+    const ja = antes[x] || nada();
+    const px = partesDoMes(cx);
+    falta = comPrevisto({ entrou: px.entrou - ja.entrou, saiu: px.saiu - ja.saiu, guardou: px.guardou - ja.guardou, faturas: cx.emAberto }, x, cx, media);
+    ini = fim;
+    fim = ini + resta(falta);
+    l.push({ m: x, ini: r2(ini), fim: r2(fim), falta });
+  }
+  return l;
+}
+
+/**
  * A conta vista no mês m: null (nunca informada), { antes: 'AAAA-MM' } (o mês é de antes de
  * informar) ou { quando: 'atual' | 'passado' | 'futuro', ini, hoje?, fim, partes, falta?, informado }.
  *   atual:   ini + partes = hoje;  hoje + falta = fim
  *   passado: ini + partes = fim
  *   futuro:  ini + falta = fim (o que foi pago ou recebido antes já está no ini)
- *   falta = { entrou, saiu, guardou, faturas }
+ *   falta = { entrou, saiu, guardou, faturas, volta, dividas, dia }
  */
 export function contaNoMes(m) {
   if (!(S.conta || []).length) return null;
@@ -117,30 +158,11 @@ export function contaNoMes(m) {
   const base = baseDaConta(m <= cur ? m : cur);
   if (!base) return { antes: S.conta.map((b) => b.m).sort()[0] };
   const informado = base.m === m;
-  let ini = comeco(m <= cur ? m : cur);
   if (m < cur) {
+    const ini = comeco(m);
     const partes = partesDoMes(calc(m, true));
     return { quando: 'passado', ini: r2(ini), fim: r2(ini + total(partes)), partes, informado };
   }
-  const c = calc(cur, true);
-  const partes = ateHoje();
-  const hj = ini + total(partes);
-  let falta = comDataFutura(c);
-  falta.entrou += c.prev;
-  falta.saiu += c.gprev;
-  falta.faturas = c.emAberto;
-  // Fatura de mês anterior ainda em aberto também vai sair da conta.
-  for (let x = base.m; x < cur; x = addM(x, 1)) falta.faturas += calc(x, true).emAberto;
-  let fim = hj + total(falta) - falta.faturas;
-  if (m === cur) return { quando: 'atual', ini: r2(ini), hoje: r2(hj), fim: r2(fim), partes, falta, informado };
-  const antes = adiantados();
-  for (let x = addM(cur, 1); x <= m; x = addM(x, 1)) {
-    const cx = calc(x, true);
-    const ja = antes[x] || nada();
-    const px = partesDoMes(cx);
-    falta = { entrou: px.entrou + cx.prev - ja.entrou, saiu: px.saiu + cx.gprev - ja.saiu, guardou: px.guardou - ja.guardou, faturas: cx.emAberto };
-    ini = fim;
-    fim = ini + total(falta) - falta.faturas;
-  }
-  return { quando: 'futuro', ini: r2(ini), fim: r2(fim), falta, informado };
+  const { m: _, ...x } = contaAte(m).pop();
+  return { quando: m === cur ? 'atual' : 'futuro', ...x, informado };
 }

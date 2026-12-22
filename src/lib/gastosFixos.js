@@ -4,6 +4,7 @@
 // S.gasFixos = [{ id, d, v, dia, c, pay, ini: 'AAAA-MM', fim?: 'AAAA-MM' }]
 //   ini/fim = primeiro e último mês, como em S.entFixas (entradasFixas.js). Fica numa lista
 //   separada para uma versão antiga do app não mostrar o aluguel como dinheiro a receber.
+//   so: 1 = "Gasto que vem", de uma vez só (IPVA, matrícula): ini e fim são o mesmo mês.
 // S.entPulo['AAAA-MM|id'] = 1  -> não aparece previsto naquele mês (o mesmo mapa das entradas).
 // tx.ef = id do gasto fixo de onde o lançamento veio (ou que ele criou).
 // S.gasPerg = 1  -> a pergunta da primeira vez ("Quais se repetem?") já foi respondida.
@@ -23,7 +24,21 @@ export function gastoFixo(id) {
 /** O lançamento é de um gasto fixo que ainda repete depois do mês dele? */
 export function gastoRepete(t) {
   const e = t.ef && gastoFixo(t.ef);
-  return !!e && (!e.fim || e.fim > mesDe(t));
+  return !!e && !e.so && (!e.fim || e.fim > mesDe(t));
+}
+
+/** Guarda um gasto de uma vez só, previsto no mês m (id: muda um que já existe) */
+export function gastoQueVem({ id, d, v, m, pay, c }) {
+  S.gasFixos = S.gasFixos || [];
+  let e = id && gastoFixo(id);
+  if (!e) S.gasFixos.push((e = { id: uid(), dia: 1, so: 1 }));
+  Object.assign(e, { d, v, pay, c, ini: m, fim: m });
+  return e;
+}
+
+/** Apaga um gasto que vem (se já foi anotado, o lançamento continua) */
+export function apagarGastoQueVem(id) {
+  S.gasFixos = (S.gasFixos || []).filter((e) => e.id !== id);
 }
 
 /** O último lançamento desse gasto fixo antes do mês m (sem m: o último de todos) */
@@ -50,6 +65,7 @@ export function repetirGasto(t, repetir, mudarDia = true) {
       if (novo || mudarDia || !e.dia) e.dia = +t.date.slice(8, 10) || 1;
     }
     delete e.fim;
+    delete e.so;
     if (e.ini > addM(m, 1)) e.ini = addM(m, 1);
   } else if (e && (!e.fim || e.fim > m)) {
     e.fim = m;
@@ -77,7 +93,7 @@ export function divisaoPara(p, v) {
 }
 
 /**
- * Gastos previstos do mês m, até anotar ou pular: [{id, d, v, c, pay, os, dia, date, m}].
+ * Gastos previstos do mês m, até anotar ou pular: [{id, d, v, c, pay, os, dia, date, m, so}].
  * O valor, a categoria, o pagamento e a divisão vêm do último mês anotado. Um gasto
  * anotado à mão com o mesmo nome conta como pago, e um mês que já passou sem nenhum
  * lançamento não cobra nada.
@@ -87,12 +103,12 @@ export function gastosPrevistos(m, lancamentosDoMes) {
   if (m < mesAtual() && !lancamentosDoMes.some((t) => !t.as)) return [];
   const pulo = S.entPulo || {};
   return S.gasFixos
-    .filter((e) => m >= e.ini && (!e.fim || m <= e.fim) && !pulo[m + '|' + e.id])
+    .filter((e) => m >= e.ini && (!e.fim || m <= e.fim) && !pulo[m + '|' + e.id] && !(e.so && ultimo(e.id)))
     .map((e) => ({ e, b: ultimo(e.id, m) || e }))
     .filter(({ e, b }) => !lancamentosDoMes.some((t) => t.ef === e.id || (ehGasto(t) && !t.as && !t.par && !t.ef && norm(t.d) === norm(b.d))))
     .map(({ e, b }) => ({
       id: e.id, d: b.d, v: b.v, c: b.c || '', pay: b.pay || '', os: b.os || (b.o ? [b.o] : []),
-      dia: e.dia, date: dataPrevista(m, e.dia, b.pay), m,
+      dia: e.dia, date: dataPrevista(m, e.dia, b.pay), m, so: e.so,
     }));
 }
 
@@ -117,7 +133,7 @@ export function ligarAoPrevisto(t) {
   const m = mesDe(t);
   const p = gastosPrevistos(m, S.tx.filter((x) => mesDe(x) === m)).find((x) => norm(x.d) === norm(t.d));
   if (p) t.ef = p.id;
-  return !!p;
+  return !!p && !p.so;
 }
 
 /** Faz repetir os gastos escolhidos na pergunta da primeira vez, só do mês atual em diante. */

@@ -1,12 +1,14 @@
 // Página "Mês": jornada, saldo, as listas do mês (entradas, gastos, guardado)
 // e, ao lado, faturas, divididos e categorias. Novo lançamento é um botão flutuante.
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { calc, ofs, ovs } from '../lib/calc.js';
 import { buscarTudo, filtroBusca, nomePagamento, tituloRecebido, textosTx } from '../lib/busca.js';
 import { MN, R, addM, br, hoje, lbl, mesAtual, nomeMes, norm, sum } from '../lib/util.js';
-import { agendaMes, pagar } from '../lib/dividas.js';
+import { pagar } from '../lib/dividas.js';
+import { aindaPrevisto, dividasAPagar, sobraPrevista } from '../lib/previsao.js';
+import { limiteDe, limitesDoMes, situacaoLimite, totaisPorCategoria } from '../lib/limites.js';
 import { useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { Recolhivel, Vazio } from '../ui/comuns.jsx';
@@ -18,6 +20,7 @@ import { BuscaGeral } from '../ui/BuscaGeral.jsx';
 import { Conta } from '../ui/Conta.jsx';
 import { LinhaGastoPrevisto, LinhaPrevista } from '../ui/Previstos.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
+import { LimiteCategoria } from '../dialogos/LimiteCategoria.jsx';
 import Icone from '../ui/Icone.jsx';
 import { Jornada } from '../ui/Jornada.jsx';
 
@@ -218,7 +221,19 @@ function Resumo({ c }) {
   const gAtual = gastosDoMes(c);
   const gAnt = gastosDoMes(calc(mesAnt));
   const atual = mesAtual();
-  const nomes = (l) => l.map((p) => p.d).join(', ');
+  // O que ainda deve acontecer (a mesma conta de Próximos meses e do saldo no banco)
+  const p = aindaPrevisto(ym, c);
+  const nomes = (l) => {
+    const u = [...new Set(l)];
+    return u.length > 4 ? u.slice(0, 3).join(', ') + ' e mais ' + (u.length - 3) : u.join(', ');
+  };
+  const previsto = [
+    c.prev > 0.004 && <>entrar <b>{R(c.prev)}</b> ({nomes(c.prevLst.map((x) => x.d))})</>,
+    p.volta > 0.004 && <>receber <b>{R(p.volta)}</b> ({nomes(p.voltaLst.map((x) => x.w))})</>,
+    c.gprev > 0.004 && <>pagar <b>{R(c.gprev)}</b> ({nomes(c.gprevLst.map((x) => x.d))})</>,
+    p.dividas > 0.004 && <>pagar <b>{R(p.dividas)}</b> de dívidas ({nomes(p.dividasLst.map((x) => x.dv.pessoa))})</>,
+    p.dia > 0.004 && <>gastar uns <b>{R(p.dia)}</b> no dia a dia, pela sua média</>,
+  ].filter(Boolean);
 
   // Comparação curta com o mês anterior (a porcentagem só depois que o mês fecha).
   let comparacao = null;
@@ -258,13 +273,9 @@ function Resumo({ c }) {
         </div>
         {comparacao}
         {c.ret > 0.004 && <p>Voltou das metas para o saldo: <b>{R(c.ret)}</b>.</p>}
-        {c.prev + c.gprev > 0.004 && (
+        {previsto.length > 0 && (
           <p>
-            Ainda previsto:{' '}
-            {c.prev > 0.004 && <>entrar <b>{R(c.prev)}</b> ({nomes(c.prevLst)})</>}
-            {c.prev > 0.004 && c.gprev > 0.004 && ' e '}
-            {c.gprev > 0.004 && <>pagar <b>{R(c.gprev)}</b> ({nomes(c.gprevLst)})</>}
-            . Com isso, o mês fecha com <b>{R(proj + c.prev - c.gprev)}</b>.
+            Ainda previsto: {previsto.map((x, i) => <Fragment key={i}>{i > 0 && (i === previsto.length - 1 ? ' e ' : ', ')}{x}</Fragment>)}. Com isso, o mês fecha com <b>{R(sobraPrevista(c, p))}</b>.
           </p>
         )}
         {proj < 0 && comFaturas && (
@@ -395,21 +406,6 @@ function LinhaRecebido({ g }) {
   );
 }
 
-/**
- * Pagamentos combinados em Dívidas (valor por mês ou parcela) que ainda não
- * foram feitos no mês m. Só do mês atual em diante: num mês que já passou, o
- * pagamento pode ter sido feito junto com o do mês seguinte.
- * [{dv, dia, v, parcela, atrasado}]
- */
-function dividasAPagar(m) {
-  const cur = mesAtual();
-  if (m < cur) return [];
-  const hj = +hoje().slice(8);
-  return agendaMes(m)
-    .filter((it) => !it.feito && !it.livre) // "quando puder" fica só em Dívidas
-    .map((it) => ({ ...it, atrasado: m === cur && !!it.dia && it.dia < hj }));
-}
-
 function nomeRecebido(g) {
   return g.as ? 'Assinaturas' : 'Recebido de ' + g.w;
 }
@@ -493,23 +489,6 @@ function gastosDoMes(c) {
   return sum(c.sp) + sum(c.abg);
 }
 
-/** Total por categoria (cat) e só a sua parte (catm) */
-function totaisPorCategoria(c) {
-  const cat = {};
-  const catm = {};
-  c.sp.forEach((x) => {
-    const k = x.c || 'Sem categoria';
-    cat[k] = (cat[k] || 0) + x.v;
-    catm[k] = (catm[k] || 0) + x.v - ovs(x);
-  });
-  c.abg.forEach((x) => {
-    const k = x.c || 'Sem categoria';
-    cat[k] = (cat[k] || 0) + x.v;
-    catm[k] = (catm[k] || 0) + x.v;
-  });
-  return { cat, catm };
-}
-
 /** "▲ R$ 80,00 a mais que em nov" comparando com o mês anterior */
 function Variacao({ agora, antes, nomeAnt }) {
   const dif = agora - (antes || 0);
@@ -532,7 +511,7 @@ const GRAFICOS = [
 const MAX_FATIAS = 5; // a rosca mostra as 5 maiores; o resto vira "Outras"
 
 function PorCategoria({ c }) {
-  const { ym } = useUI();
+  const { ym, abrir } = useUI();
   const { cat, catm } = totaisPorCategoria(c);
   const mesAnt = addM(ym, -1);
   const cAnt = calc(mesAnt);
@@ -547,16 +526,41 @@ function PorCategoria({ c }) {
   const peloQueEntrou = c.ent > 0.004 && c.ent >= total;
   const base = (peloQueEntrou ? c.ent : total) || 1;
 
-  const linha = (k) => (
+  // Limites: só na visão em barras. Categoria com limite aparece mesmo sem gasto no mês,
+  // e a que está perto ou passou aparece mesmo fora das 5 maiores.
+  const limites = limitesDoMes(ym, catm);
+  const daqui = ym >= mesAtual();
+  const mudarLimite = (k) => abrir(<LimiteCategoria c={k} />);
+  const linhaLimite = (k) => {
+    const lim = limiteDe(k, ym);
+    const usado = catm[k] || 0;
+    const outros = (cat[k] || 0) - usado;
+    const s = situacaoLimite(usado, lim);
+    return (
+      <div key={k} className={'row lim' + (s.est === 'passou' ? ' passou' : '')}>
+        <b className="lim-n" title={k}>{k}</b>
+        {s.est && <span className={'bd ' + (s.est === 'passou' ? 'r' : 'y')}>{s.est === 'cheio' ? 'no limite' : s.est}</span>}
+        <span className="v">{R(usado)}{' '}
+          {daqui ? <button type="button" className="lnk" title="Mudar o limite" onClick={() => mudarLimite(k)}>de {R(lim)}</button> : <small className="mu">de {R(lim)}</small>}
+        </span>
+        <div className="bar cb"><i style={{ width: s.pct + '%' }} /></div>
+        <div className="m">
+          <span className="lim-s">{s.est === 'passou' ? 'passou ' + R(-s.resta) : 'restam ' + R(s.resta)}</span>
+          {outros > 0.004 && <span>{R(cat[k])} com a parte dos outros</span>}
+          {ant && usado > 0.004 && <Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} />}
+        </div>
+      </div>
+    );
+  };
+  const linha = (k) => limiteDe(k, ym) ? linhaLimite(k) : (
     <div key={k} className="row cat">
       <div className="d">
         <b>{k}</b>
-        {(cat[k] - catm[k] > 0.004 || ant) && (
-          <div className="m">
-            {cat[k] - catm[k] > 0.004 && <span>sua parte {R(catm[k])}</span>}
-            {ant && <Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} />}
-          </div>
-        )}
+        <div className="m">
+          {cat[k] - catm[k] > 0.004 && <span>sua parte {R(catm[k])}</span>}
+          {ant && <Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} />}
+          {daqui && k !== 'Sem categoria' && <button type="button" className="lnk" aria-label={'Definir limite para ' + k} onClick={() => mudarLimite(k)}>Definir limite</button>}
+        </div>
       </div>
       <div className="bar cb"><i style={{ width: Math.min(100, (cat[k] / base) * 100) + '%' }} /></div>
       <span className="pcn">{Math.round((cat[k] / base) * 100)}%</span>
@@ -577,9 +581,10 @@ function PorCategoria({ c }) {
     </button>
   );
   const visiveis = todas ? ck : ck.slice(0, 5);
+  const barras = visiveis.concat(limites.filter((x) => !visiveis.includes(x.c) && (x.est || !(x.c in cat))).map((x) => x.c));
 
   let corpo;
-  if (!ck.length) corpo = <Vazio>Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</Vazio>;
+  if (!ck.length && !limites.length) corpo = <Vazio>Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</Vazio>;
   else if (tipo === 'rosca') corpo = <Rosca cat={cat} ck={ck} total={total} />;
   else if (tipo === 'comparar') {
     const maior = Math.max(...visiveis.map((k) => Math.max(cat[k], (ant && ant[k]) || 0)), 1);
@@ -612,14 +617,15 @@ function PorCategoria({ c }) {
             : c.ent > 0.004
               ? 'Os gastos passaram do que entrou no mês, então a barra mostra a parte de cada categoria nos gastos.'
               : 'Ainda não entrou nada neste mês, então a barra mostra a parte de cada categoria nos gastos.'}
+          {limites.length > 0 && ' Nas que têm limite, mostra quanto dele você já usou.'}
         </p>
-        {visiveis.map(linha)}
+        {barras.map(linha)}
         {verTodas}
       </>
     );
 
   return (
-    <Recolhivel chave="cat" titulo={<>Gastos por categoria / local <span className="mu">{R(total)}</span></>}>
+    <Recolhivel id="sec-cat" chave="cat" titulo={<>Gastos por categoria / local <span className="mu">{R(total)}</span></>}>
       {ck.length > 0 && (
         <div className="segc" role="group" aria-label="Tipo de gráfico">
           {GRAFICOS.map(([k, rotulo]) => (
