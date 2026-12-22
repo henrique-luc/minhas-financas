@@ -498,7 +498,7 @@ function Categorias({ p, y }) {
     <section ref={ref} className={'sec ano-cats' + (todas ? ' todas' : '')} aria-label="Onde mais gastou">
       <div className="sec-top">
         <h2>Onde mais gastou</h2>
-        {p.cats.length > 0 && <span className="mu" style={{ fontSize: 13 }}>média por mês</span>}
+        {p.cats.length > 0 && <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>média por mês</span>}
       </div>
       {!p.cats.length ? (
         <Vazio>Ainda não há gastos neste ano.</Vazio>

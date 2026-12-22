@@ -164,7 +164,7 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
           <div className="filtros" role="group" aria-label="Onde buscar">
             {[['mes', ym === mesAtual() ? 'Neste mês' : 'Em ' + lbl(ym), achados], ['todos', 'Todos os meses', geral.total]].map(([k, rotulo, n]) => (
               <button key={k} type="button" className={'filtro' + ((k === 'todos') === todos ? ' on' : '')} aria-pressed={(k === 'todos') === todos} onClick={() => setEscopo(k)}>
-                {rotulo}<small>{n === 1 ? '1 item' : n + ' itens'}</small>
+                {(k === 'todos') === todos && <Icone n="ok" />}{rotulo}<small>{n === 1 ? '1 item' : n + ' itens'}</small>
               </button>
             ))}
           </div>
@@ -187,7 +187,7 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
           const vazio = k === 'parc' && !grupos.parc.length;
           return (
             <button key={k} type="button" className={'filtro' + (filtro === k ? ' on' : '')} aria-pressed={filtro === k} disabled={vazio} onClick={() => setFiltro(k)}>
-              {rotulo}<small>{vazio ? 'nenhum' : R(sum(grupos[k]))}</small>
+              {filtro === k && <Icone n="ok" />}{rotulo}<small>{vazio ? 'nenhum' : R(sum(grupos[k]))}</small>
             </button>
           );
         })}
@@ -204,7 +204,7 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
         <Vazio>{VAZIO[filtro]}</Vazio>
       )}
       {filtro === 'parc' && falta > 0.004 && <p className="mu" style={{ margin: '8px 0 0' }}>Ainda faltam {R(falta)} em parcelas depois deste mês.</p>}
-      <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Para dividir um gasto com alguém, abra o lápis (Editar).</p>
+      <p className="mu" style={{ margin: '10px 0 0', fontSize: 'var(--t-apoio)' }}>Para dividir um gasto com alguém, abra o lápis (Editar).</p>
       </>}
     </div>
   );

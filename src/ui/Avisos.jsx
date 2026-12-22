@@ -37,28 +37,28 @@ function Aviso({ a }) {
     commit();
     toast('Fatura do ' + f.cartao + ' marcada como paga. Para desfazer, desmarque em Faturas.');
   };
-  const bt = (rotulo, acao, pri) => <button type="button" className={'btn sm' + (pri ? ' pri' : '')} onClick={acao}>{rotulo}</button>;
+  const bt = (rotulo, acao) => <button type="button" className="btn sm" onClick={acao}>{rotulo}</button>;
 
   if (a.tipo === 'fatura') {
-    return <Linha urg icone="cartao" titulo={'Fatura do ' + a.cartao + ' ' + quando(a.dias)} sub={'dia ' + br(a.vence) + ' · ' + R(a.v)}>{bt('Paguei', () => paguei(a), 1)}</Linha>;
+    return <Linha urg icone="cartao" titulo={'Fatura do ' + a.cartao + ' ' + quando(a.dias)} sub={'dia ' + br(a.vence) + ' · ' + R(a.v)}>{bt('Paguei', () => paguei(a))}</Linha>;
   }
   if (a.tipo === 'antiga') {
     return (
       <Linha urg icone="alerta" titulo={'Fatura do ' + a.cartao + ' de ' + nomeMes(a.m) + ' sem marcar como paga'} sub={(a.vence ? 'venceu dia ' + br(a.vence) + ' · ' : '') + R(a.v)}>
         {bt('Ver', () => verMes(a.m, 'sec-fat'))}
-        {bt('Paguei', () => paguei(a), 1)}
+        {bt('Paguei', () => paguei(a))}
       </Linha>
     );
   }
   if (a.tipo === 'antigas') {
     const ms = [...new Set(a.l.map((f) => f.m))].sort();
-    return <Linha urg icone="alerta" titulo={a.l.length + ' faturas antigas sem marcar como pagas'} sub={mesesTxt(ms) + ' · ' + R(a.v)}>{bt('Ver', () => abrir(<FaturasAntigas />), 1)}</Linha>;
+    return <Linha urg icone="alerta" titulo={a.l.length + ' faturas antigas sem marcar como pagas'} sub={mesesTxt(ms) + ' · ' + R(a.v)}>{bt('Ver', () => abrir(<FaturasAntigas />))}</Linha>;
   }
   if (a.tipo === 'divida') {
     const n = a.meses.length;
     const titulo = a.dv.pessoa + ': ' + (n > 1 ? n + ' parcelas atrasadas' : a.dv.parc ? 'parcela atrasada' : 'pagamento atrasado');
     const venc = n > 1 || !a.dia ? mesesTxt(a.meses) : 'venceu dia ' + a.dia + (a.meses[0] === mesAtual() ? '' : ' de ' + nomeMes(a.meses[0]));
-    return <Linha urg icone="alerta" titulo={titulo} sub={venc + ' · ' + R(a.v)}>{bt('Ver em Dívidas', () => setTab('mae'), 1)}</Linha>;
+    return <Linha urg icone="alerta" titulo={titulo} sub={venc + ' · ' + R(a.v)}>{bt('Ver em Dívidas', () => setTab('mae'))}</Linha>;
   }
   if (a.tipo === 'confirmar') {
     return (

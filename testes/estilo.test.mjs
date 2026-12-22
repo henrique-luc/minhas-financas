@@ -1,0 +1,35 @@
+// Regras do visual: sete tamanhos de letra, um caramelo por vez e contorno que aparece no escuro.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const raiz = new URL('../src/', import.meta.url);
+const css = readFileSync(new URL('estilos.css', raiz), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+test('letras: só os sete tamanhos das variáveis --t-*', () => {
+  const tamanhos = [...css.matchAll(/--t-[a-z]+:(\d+)px/g)].map((x) => +x[1]);
+  assert.deepEqual(tamanhos, [12, 14, 16, 20, 30, 40, 56]);
+  const soltos = [...css.matchAll(/[{;]\s*(font-size|font):([^;}]*)/g)].filter(([, , v]) => /\d(px|rem|em)\b/.test(v.replace(/\/[\d.]+px/, '')));
+  assert.deepEqual(soltos.map((x) => x[0]), []);
+  const telas = readdirSync(raiz, { recursive: true }).filter((f) => f.endsWith('.jsx'));
+  assert.ok(telas.length > 20);
+  assert.deepEqual(telas.filter((f) => /fontSize: ?['"]?\d/.test(readFileSync(new URL(f.replaceAll('\\', '/'), raiz), 'utf8'))), []);
+});
+
+test('um caramelo por vez: o que está escolhido não usa caramelo', () => {
+  const regras = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, r]) => /\.(on|atual)\b/.test(sel) && /background[^;]*--caramelo/.test(r));
+  assert.deepEqual(regras.map((x) => x[1].trim()), []);
+});
+
+test('contorno visível nos dois temas (contraste mínimo de 3 para 1)', () => {
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const razao = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const temas = [css.match(/:root\{([^}]*)\}/)[1], css.match(/:root\[data-tema="escuro"\]\{([^}]*)\}/)[1]];
+  temas.forEach((t) => {
+    const cor = (n) => t.match(new RegExp('--' + n + ':(#[0-9A-Fa-f]{6})'))[1];
+    for (const f of ['fundo', 'superficie', 'leite']) {
+      assert.ok(razao(cor('contorno'), cor(f)) >= 3, 'contorno x ' + f + ': ' + razao(cor('contorno'), cor(f)).toFixed(2));
+      assert.ok(razao(cor('tinta-suave'), cor(f)) >= 4.5, 'texto suave x ' + f + ': ' + razao(cor('tinta-suave'), cor(f)).toFixed(2));
+    }
+  });
+});

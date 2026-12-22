@@ -89,10 +89,10 @@ function Pessoa({ p, ym, cobrar }) {
             <span>{nItens === 1 ? '1 item' : nItens + ' itens'}</span>
           </div>
         </div>
-        <span className="v">{aReceber > 0.004 ? R(aReceber) : <span className="mu" style={{ fontSize: 14 }}>em dia</span>}</span>
+        <span className="v">{aReceber > 0.004 ? R(aReceber) : <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>em dia</span>}</span>
         {pendentes.length > 0 && (
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }} onClick={parar}>
-            {cobrar && <button className="btn pri sm" title="Montar a mensagem com tudo o que esta pessoa deve" onClick={() => abrir(<CobrarPessoa w={p.w} />)}>Cobrar</button>}
+            {cobrar && <button className="btn sm" title="Montar a mensagem com tudo o que esta pessoa deve" onClick={() => abrir(<CobrarPessoa w={p.w} />)}>Cobrar</button>}
             <button className="btn sm" title="Marcar tudo o que esta pessoa deve como recebido" onClick={receberTudo}>Receber tudo</button>
             <button className="btn sm" title="Descontar um valor que você deve a esta pessoa" onClick={() => abrir(<Abater w={p.w} grupos={pendentes} />)}>Abater</button>
           </span>
@@ -160,7 +160,7 @@ function LinhaGrupo({ g, ym }) {
           {abatimentos(g.key).map((a) => (
             <span key={a.id}>
               abatido {R(a.v)}{a.d ? ' (' + a.d + ')' : ''}{a.g ? ' · gasto em ' + (a.c || 'Sem categoria') : ''}
-              <button className="x" style={{ fontSize: 14, padding: '0 4px' }} aria-label="Desfazer abatimento" title="Desfazer abatimento" onClick={() => desfazerAbatimento(a.id)}><Icone n="desfazer" tam={14} /></button>
+              <button className="x" style={{ fontSize: 'var(--t-apoio)', padding: '0 4px' }} aria-label="Desfazer abatimento" title="Desfazer abatimento" onClick={() => desfazerAbatimento(a.id)}><Icone n="desfazer" tam={14} /></button>
             </span>
           ))}
         </div>

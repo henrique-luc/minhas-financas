@@ -104,7 +104,7 @@ export default function Dividas() {
                   <span />
                 </div>
                 {abertas.map((dv) => <LinhaDivida key={dv.id} dv={dv} />)}
-                <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Clique numa dívida para ver os itens, as parcelas e registrar pagamentos.</p>
+                <p className="mu" style={{ margin: '10px 0 0', fontSize: 'var(--t-apoio)' }}>Clique numa dívida para ver os itens, as parcelas e registrar pagamentos.</p>
               </>
             ) : (
               <Vazio titulo="Tudo quitado. Agora o café desce leve.">
@@ -242,7 +242,7 @@ function PagamentosMes({ agenda }) {
     <section className="sec" aria-label="Pagamentos do mês">
       <div className="sec-top">
         <h2>Pagamentos de {MN[+ym.slice(5) - 1].toLowerCase()}</h2>
-        {atual && <span className="mu" style={{ fontSize: 13 }}>hoje é dia {hj}</span>}
+        {atual && <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>hoje é dia {hj}</span>}
       </div>
       {agenda.map((it) => {
         const { dv } = it;
@@ -281,7 +281,7 @@ function PagamentosMes({ agenda }) {
           </div>
         );
       })}
-      <p className="mu" style={{ margin: '8px 0 0', fontSize: 13 }}>"Paguei" registra o pagamento e ele entra em Pagamentos de dívidas no Mês.</p>
+      <p className="mu" style={{ margin: '8px 0 0', fontSize: 'var(--t-apoio)' }}>"Paguei" registra o pagamento e ele entra em Pagamentos de dívidas no Mês.</p>
     </section>
   );
 }
@@ -295,7 +295,7 @@ function Quitadas({ l }) {
     <section className="sec" aria-label="Dívidas quitadas">
       <div className="sec-top">
         <h2>Quitadas</h2>
-        {noAno > 0.004 && <span className="mu" style={{ fontSize: 13 }}>{R(noAno)} em {ano}</span>}
+        {noAno > 0.004 && <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>{R(noAno)} em {ano}</span>}
       </div>
       {l.map((dv) => {
         const r = resumo(dv);

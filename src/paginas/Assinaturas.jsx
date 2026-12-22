@@ -134,7 +134,7 @@ export default function Assinaturas() {
               <span />
             </div>
             {A.map((a) => <LinhaAssinatura key={a.id} A={a} />)}
-            <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>Clique numa assinatura para ver o rodízio, os participantes e marcar quem repassou.</p>
+            <p className="mu" style={{ margin: '10px 0 0', fontSize: 'var(--t-apoio)' }}>Clique numa assinatura para ver o rodízio, os participantes e marcar quem repassou.</p>
           </section>
         </div>
         <div className="col-lado">
@@ -248,7 +248,7 @@ function Cobrancas({ A }) {
     <section className="sec" aria-label="Cobranças do mês">
       <div className="sec-top">
         <h2>Cobranças de {MN[+ym.split('-')[1] - 1].toLowerCase()}</h2>
-        {atual && <span className="mu" style={{ fontSize: 13 }}>hoje é dia {+hoje().slice(8)}</span>}
+        {atual && <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>hoje é dia {+hoje().slice(8)}</span>}
       </div>
       {l.map(({ A: a, c }) => {
         const q = quando(a, ym);
@@ -299,7 +299,7 @@ function QuemDeve() {
                 <span className="n"><b>{w}</b><small>{resumo.join(' · ')}</small></span>
               </button>
               <span className="v">{R(dv[w].tot)}</span>
-              <button className="btn pri sm" onClick={() => abrir(<CobrarPessoa w={w} />)}>Cobrar</button>
+              <button className="btn sm" onClick={() => abrir(<CobrarPessoa w={w} />)}>Cobrar</button>
             </div>
             {ab && (
               <div className="deve-det">
@@ -355,7 +355,7 @@ function DetalheAssinatura({ id }) {
             </div>
           </div>
         </div>
-        <p className="mu" style={{ margin: '0 0 10px', fontSize: 13 }}>{extras.join(' · ')}</p>
+        <p className="mu" style={{ margin: '0 0 10px', fontSize: 'var(--t-apoio)' }}>{extras.join(' · ')}</p>
         <VagasLivres a={a} r={r} us={us} />
         <HistoricoPreco A={A} />
         {a.modo !== 'sozinho' && (

@@ -159,7 +159,7 @@ function Cartoes() {
     <section className="sec">
       <Cabeca titulo="Cartões" sub="a cor marca os gastos de cada cartão no app">
         {!novo && (
-          <button className="btn pri" onClick={() => setNovo({ n: '', c: CORES[S.cards.length % CORES.length] })}>
+          <button className="btn" onClick={() => setNovo({ n: '', c: CORES[S.cards.length % CORES.length] })}>
             <Icone n="mais" /> Novo cartão
           </button>
         )}
@@ -353,7 +353,7 @@ function Pessoas() {
           </span>
           <span className="ac">
             <button
-              className="btn pri sm"
+              className="btn sm"
               onClick={() => {
                 renomearPessoa(dup.de, dup.para);
                 commit();
@@ -389,7 +389,7 @@ function Pessoas() {
             {p.voceDeve > 0.004 && <small className="aj-vd">você deve {R(p.voceDeve)}</small>}
           </span>
           <span className="ac">
-            {p.deve > 0.004 && <button className="btn pri sm" onClick={() => abrir(<CobrarPessoa w={p.n} />)}>Cobrar</button>}
+            {p.deve > 0.004 && <button className="btn sm" onClick={() => abrir(<CobrarPessoa w={p.n} />)}>Cobrar</button>}
             <button className="x" title="Renomear" aria-label={'Renomear ' + p.n} onClick={() => abrir(<RenomearPessoa nome={p.n} />)}>
               <Icone n="editar" />
             </button>
@@ -497,7 +497,7 @@ function Categorias() {
       <Cabeca titulo="Categorias" sub={plural(S.cats.length, 'categoria', 'categorias') + ' · da mais usada para a menos usada'}>
         <div className="aj-linha">
           <input aria-label="Nova categoria" placeholder="Nova categoria" value={nova} onChange={(e) => setNova(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && adicionar()} />
-          <button className="btn pri" onClick={adicionar}>Adicionar</button>
+          <button className="btn" onClick={adicionar}>Adicionar</button>
         </div>
       </Cabeca>
       <div className="aj-cats">

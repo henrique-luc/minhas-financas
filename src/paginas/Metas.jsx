@@ -291,7 +291,7 @@ function QueroComprar() {
           <option value="Alta">Prioridade alta</option>
           <option value="Baixa">Prioridade baixa</option>
         </select>
-        <button className="btn pri sm">Adicionar</button>
+        <button className="btn sm">Adicionar</button>
       </form>
       {pend.length > 0 && (
         <div className="mt-qc th">
