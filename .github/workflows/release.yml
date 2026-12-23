@@ -4,6 +4,14 @@ on:
   push:
     tags:
       - 'v*'
+  # Gera só o instalador do Mac de uma versão que já saiu (quando o GitHub ficou sem máquina Mac):
+  #   gh workflow run release.yml -f versao=v2.17.1
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Versão que ficou sem o instalador do Mac (ex.: v2.17.1)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -16,6 +24,8 @@ jobs:
     steps:
       - name: Baixar código do repositório
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.versao || github.ref }}
 
       - name: Configurar Node.js
         uses: actions/setup-node@v7
@@ -32,7 +42,7 @@ jobs:
       - name: Criar a página da versão
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.versao || github.ref_name }}
         run: |
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "${TAG#v}" --notes ""
@@ -42,13 +52,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # O Mac usa uma máquina Intel, que gera os dois instaladores (Intel e chip Apple). As de chip
+        # Apple ("macos-latest") vivem em falta no GitHub: da 2.15.1 à 2.17.1, o Mac não saiu.
+        os: ${{ fromJSON(github.event_name == 'push' && '["windows-latest","macos-26-intel"]' || '["macos-26-intel"]') }}
 
     runs-on: ${{ matrix.os }}
 
     steps:
       - name: Baixar código do repositório
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.versao || github.ref }}
 
       - name: Configurar Node.js
         uses: actions/setup-node@v7
@@ -66,4 +80,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          # Sem isto, uma versão que saiu há mais de 2 horas não recebe os arquivos, e sem dar erro
+          EP_GH_IGNORE_TIME: true
         run: npx electron-builder --publish always

@@ -87,6 +87,8 @@ Quem gera e publica os instaladores é o **GitHub**, para Windows e Mac ao mesmo
    O `git status` mostra o que vai ser enviado. Se você criou um arquivo novo fora de `src/` e `testes/`, acrescente o nome dele com `git add`. Não use `git add .`: ele enviaria também pastas de trabalho, como a `.claude`, e o repositório é público.
 3. Acompanhe em **GitHub → Actions**. Primeiro rodam os testes; depois saem os instaladores. Em poucos minutos a Release aparece em **GitHub → Releases**.
 
+Se só o instalador do Mac falhar (o GitHub às vezes fica sem máquina Mac), não precisa lançar outra versão: em **GitHub → Actions → Build e Release → Run workflow**, digite a versão (por exemplo, `v1.3.1`), e ele gera só o do Mac.
+
 > Não use o `npm.cmd run publicar` para lançar versões: ele só gera a versão de Windows e pode publicar em duplicidade com o GitHub. Ele continua no `package.json` só como alternativa de emergência.
 
 Para gerar um instalador só para testar no seu computador: `npm.cmd run dist` (Windows) ou `npm.cmd run dist:mac` (num Mac). O instalador fica em `dist/`.
