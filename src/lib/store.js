@@ -159,6 +159,7 @@ function migrar(S) {
   });
   // E nas datas de recebimento dos divididos.
   Object.keys(S.rc || {}).forEach((k) => typeof S.rc[k] === 'string' && ano(S.rc, k));
+  guardarRecebidos(S);
   S.lista = S.lista || [];
   S.str = S.str || [];
   if (!S.assin) {
@@ -182,6 +183,43 @@ function migrar(S) {
       };
     });
   }
+}
+
+/**
+ * Até a 2.16 o "recebido" valia por tudo o que a pessoa tivesse no mês, até o que fosse dividido depois
+ * de ela pagar. Agora ele guarda o que foi pago (src/lib/recebidos.js): o que já estava marcado vira um
+ * pagamento com os gastos de agora, e os números continuam os mesmos. As assinaturas (chave com três
+ * partes) continuam só com a marca.
+ */
+function guardarRecebidos(S) {
+  S.rcPg = S.rcPg || {};
+  Object.keys(S.rcPg).forEach((k) => {
+    const u = S.rcPg[k][S.rcPg[k].length - 1];
+    if (!u || S.rc[k] !== (u.dt || true)) delete S.rcPg[k]; // desmarcado, ou marcado de novo, numa versão antiga
+  });
+  const marcas = Object.keys(S.rc).filter((k) => S.rc[k] && k.split('|').length === 2 && !S.rcPg[k]);
+  if (!marcas.length) return;
+  const partes = {};
+  S.tx.forEach((t) => {
+    if (t.k !== 'fixo' && t.k !== 'var') return;
+    (t.os || (t.o ? [t.o] : [])).forEach((o) => {
+      const k = (t.m || (t.date || '').slice(0, 7)) + '|' + o.w;
+      const it = (partes[k] = partes[k] || {});
+      it[t.id] = Math.round(((it[t.id] || 0) + o.v) * 100) / 100;
+    });
+  });
+  marcas.forEach((k) => {
+    const it = partes[k];
+    const mes = S.rcMes && S.rcMes[k];
+    if (!it) {
+      // Sem nenhum gasto, a marca não aparecia em lugar nenhum: se ficasse, o próximo já nasceria pago.
+      S.rc[k] = false;
+      if (mes) delete S.rcMes[k];
+      return;
+    }
+    const deve = Object.values(it).reduce((s, v) => s + v, 0) - sum((S.ab && S.ab[k]) || []);
+    S.rcPg[k] = [{ id: uid(), dt: typeof S.rc[k] === 'string' ? S.rc[k] : '', m: mes || k.slice(0, 7), v: Math.max(0, Math.round(deve * 100) / 100), it }];
+  });
 }
 
 /** Lançamentos chamados "Mãe" em "Guardar e investir" (versões antigas usavam assim para dívidas). */

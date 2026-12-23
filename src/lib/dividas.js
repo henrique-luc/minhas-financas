@@ -130,7 +130,7 @@ export function alternarAuto(dv) {
 
 /** O que a pessoa w ainda te deve: [{key, m, v}] do mais antigo ao mais novo */
 export function deveAMim(w) {
-  return gruposPendentes().filter((g) => g.w === w).map((g) => ({ key: g.key, m: g.m, v: g.v, ...(g.as ? { as: g.nomes.join(', ') } : {}) }));
+  return gruposPendentes().filter((g) => g.w === w).map((g) => ({ key: g.key, m: g.m, v: g.aberto, ...(g.as ? { as: g.nomes.join(', ') } : {}) }));
 }
 
 /** Quanto dá para acertar com a pessoa da dívida (0 = nada) */

@@ -19,10 +19,11 @@ import { EscolherMeta } from './MetaPecas.jsx';
 import { definirRepeticao } from '../lib/entradasFixas.js';
 import { ligarAoPrevisto, repetirGasto } from '../lib/gastosFixos.js';
 import { mesSugerido } from '../lib/faturas.js';
+import { incluirNoPagamento } from '../lib/recebidos.js';
 import { MesDestino } from './MesDestino.jsx';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
 import { DicaVale, ValeNaoCobre, avisoPartes, faltaNoVale } from '../dialogos/Vale.jsx';
-import { anotarEmPartes, ehVale } from '../lib/vales.js';
+import { anotarEmPartes, ehVale, vdDaCompra } from '../lib/vales.js';
 
 let rascunho = null; // { ym, f }
 
@@ -156,6 +157,8 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
   const data = f.dt ? arrumarData(f.dt) : ym + '-01';
   const sugerido = data ? mesSugerido(f.k, f.pay, data) : ym;
   const destino = (!vale && f.mes) || sugerido;
+  // "Já me pagou esta parte também", marcado ao dividir: só vale para o mês em que foi perguntado
+  const jaPagou = f.jaPagou && f.jaPagou.m === destino ? f.jaPagou.l : [];
 
   const mudarTipo = (k) => {
     setF((x) => {
@@ -184,7 +187,8 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
       toast('Informe o valor do gasto antes de dividir.');
       return;
     }
-    abrir(<DividirComPessoas titulo="Dividir gasto" total={v} lista={f.divisao} aoSalvar={(l) => setTimeout(() => reabrir({ ...f, divisao: l }), 0)} aoRemover={null} />);
+    const aoSalvar = (l, _, pagos) => setTimeout(() => reabrir({ ...f, divisao: l, jaPagou: { m: destino, l: pagos } }), 0);
+    abrir(<DividirComPessoas titulo="Dividir gasto" total={v} lista={f.divisao} mes={destino} jaPagou={jaPagou} aoSalvar={aoSalvar} aoRemover={null} />);
   };
 
   const adicionar = () => {
@@ -232,6 +236,8 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
       return;
     }
     const grp = n > 1 ? uid() : undefined; // liga as parcelas da mesma compra
+    const antes = S.tx.length;
+    const somarAoPago = () => S.tx.slice(antes).forEach((t) => t.m === destino && jaPagou.forEach((w) => incluirNoPagamento(t, w)));
     const naTela = destino === ymTela; // foi para outro mês: diz qual, porque some da lista aberta
     const anotado = naTela ? 'Anotado!' : 'Anotado em ' + lbl(destino) + '.';
     if (k === 'in') {
@@ -243,17 +249,18 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
       return;
     }
     if (vale || (k === 'fixo' && n === 1)) {
-      const t = { id: uid(), k, date: dt, m: destino, d: desc, c: f.c, pay: f.pay, par: '', v, paid: false, os: dvs.length ? dvs.map((q) => ({ w: q.w, v: q.v })) : undefined };
+      const t = { id: uid(), k, date: dt, m: destino, d: desc, c: f.c, pay: f.pay, par: '', v, paid: false, os: dvs.length ? dvs.map((q) => ({ w: q.w, v: q.v })) : undefined, vd: vdDaCompra(f.pay, dt, { desconta: f.desconta }) };
       // partes = [{ pay, v }] quando o vale não cobriu tudo
       const gravar = (partes) => {
         const repete = k === 'fixo' && (ligarAoPrevisto(t) || f.fixa);
         if (repete) repetirGasto(t, true, !t.ef);
         if (partes) anotarEmPartes(t, partes);
         else S.tx.push(t);
+        somarAoPago();
         commit();
         concluir((partes ? avisoPartes(partes, dt) : anotado) + (repete ? ' ' + desc + ' aparece como previsto nos próximos meses.' : ''));
       };
-      if (vale && faltaNoVale(f.pay, dt, v) > 0) abrir(<ValeNaoCobre t={t} anotar={gravar} voltar={() => reabrir(f)} />);
+      if (vale && faltaNoVale(f.pay, dt, v, f.desconta) > 0) abrir(<ValeNaoCobre t={t} anotar={gravar} voltar={() => reabrir(f)} />);
       else gravar();
       return;
     }
@@ -268,6 +275,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
         meta: g ? g.id : undefined,
       });
     }
+    somarAoPago();
     commit();
     if (g) {
       concluir(guardado(g) >= g.t - 0.004 ? 'A meta ' + g.n + ' chegou! Parabéns!' : 'Anotado! Já soma em ' + g.n + '.', g.id === meta ? volta : undefined);
@@ -329,7 +337,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
             </>
           )}
         </div>
-        {vale && <DicaVale pay={f.pay} data={data} valor={ev(f.v)} />}
+        {vale && <DicaVale pay={f.pay} data={data} valor={ev(f.v)} desconta={f.desconta} onDesconta={(x) => mudar('desconta', x)} />}
         {f.k !== 'divpag' && !vale && data && (
           <MesDestino gasto={!semDetalhes} pay={f.pay} sugerido={sugerido} valor={destino} onChange={(m) => mudar('mes', m)} />
         )}
@@ -364,7 +372,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
                 <div className="fl">
                   Divisão
                   <button type="button" className="btn" onClick={dividir}>Dividir com pessoas…</button>
-                  <small className="mu">{f.divisao.length ? 'com ' + f.divisao.map((q) => q.w + ' ' + R(q.v)).join(', ') : 'Não dividido'}</small>
+                  <small className="mu">{f.divisao.length ? 'com ' + f.divisao.map((q) => q.w + ' ' + R(q.v) + (jaPagou.includes(q.w) ? ' (já pagou)' : '')).join(', ') : 'Não dividido'}</small>
                 </div>
               </div>
             )}

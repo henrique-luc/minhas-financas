@@ -40,9 +40,9 @@ export function buscarTudo(busca, fora) {
   const meses = new Set(Object.keys(S.rc).filter((k) => S.rc[k]).map((k) => k.slice(0, 7)));
   meses.forEach((m) =>
     gruposAReceber(m).forEach((g) => {
-      if (!g.recebido || !acha([tituloRecebido(g), g.w, ...g.nomes], g.v)) return;
-      const data = typeof S.rc[g.key] === 'string' ? S.rc[g.key] : '';
-      por(g.recebidoEm, { id: 'rc' + g.key, data, v: g.v, d: tituloRecebido(g), tag: 'recebido' });
+      g.pgs.forEach((p) => {
+        if (acha([tituloRecebido(g), g.w, ...g.nomes], p.v)) por(p.m, { id: 'rc' + g.key + p.id, data: p.dt, v: p.v, d: tituloRecebido(g), tag: 'recebido' });
+      });
     })
   );
 

@@ -4,6 +4,7 @@
 
 import { S } from './store.js';
 import { aReceber, abatimentos, calc, dividaSaldo, isMe, ofs, pagamentosDivida } from './calc.js';
+import { detalharMarcas, moverRecebidos } from './recebidos.js';
 import { CASH, lbl, mesAtual, norm, sum } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -143,6 +144,7 @@ export function renomearPessoa(de, para) {
   if (!de || !para || de === para) return;
   const troca = (w) => (w === de ? para : w);
   const semRepetir = (l) => l.filter((x, i) => l.indexOf(x) === i);
+  detalharMarcas(de, para);
 
   S.tx.forEach((t) => {
     if (t.os) {
@@ -187,10 +189,9 @@ export function renomearPessoa(de, para) {
       delete obj[k];
     });
   };
-  // Recebido só fica marcado se as duas partes já estavam recebidas.
-  moverMapa(S.rc, (a, b) => (a && b ? a : false));
-  moverMapa(S.rcMes, (a) => a);
+  Object.keys(S.rc).forEach((k) => novaChave(k) !== k && moverRecebidos(k, novaChave(k)));
   moverMapa(S.ab, (a, b) => a.concat(b));
+  Object.values(S.ab || {}).forEach((l) => l.forEach((a) => a.de && (a.de = novaChave(a.de))));
   if (S.cl) {
     if (S.cl['dv|' + de]) S.cl['dv|' + para] = S.cl['dv|' + de];
     delete S.cl['dv|' + de];

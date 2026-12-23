@@ -3,14 +3,17 @@
 // mês, do saldo do banco e das previsões (é o que doBolso() separa).
 // O calc.js usa este arquivo, então aqui não se importa nada de lá.
 //
-// S.vales = [{ id, n, c, sd: [{ dt, v }], rec: [{ m, v, dia, z? }], arq? }]
+// S.vales = [{ id, n, c, sd: [{ dt, v, ok? }], rec: [{ m, v, dia, z? }], arq? }]
 //   n = nome, que é também a forma de pagamento (tx.pay); c = cor, como nos cartões
 //   sd = saldos informados, o primeiro no cadastro. v = quanto havia no COMEÇO do dia dt (já com
-//     o que entrou nele): assim o saldo acompanha as correções nos lançamentos do dia, e uma
-//     compra de antes, anotada depois, não desconta de novo
+//     o que entrou nele): assim o saldo acompanha as correções nos lançamentos do dia.
+//     ok: 1 = conferido no aplicativo do vale ("Corrigir saldo"): já conta com tudo o que veio antes
 //   rec = quanto entra por mês e em que dia. Cada regra vale do mês m em diante: mudar o valor
 //     não mexe no que já entrou. z: 1 = o que sobrou se perde quando entra o novo
 //   arq: 1 = arquivado (sai das opções de pagamento, mas o histórico continua)
+//
+// tx.vd, só em compra de antes do saldo informado: o dia desse saldo, quando ela também sai dele,
+//   ou 0, quando ele já contava com ela. Sem vd ela não desconta, e no mês do cadastro o app pergunta.
 
 import { S } from './store.js';
 import { mesDaCompra } from './faturas.js';
@@ -29,6 +32,8 @@ export const doBolso = (x) => !ehVale(x.pay);
 export const valesAtivos = () => (S.vales || []).filter((v) => !v.arq);
 
 const comprasDe = (vale) => S.tx.filter((t) => t.pay === vale.n && ehGasto(t));
+/** O dia em que a compra sai do vale: o dela, ou o do saldo informado que não contava com ela */
+const diaNoVale = (t) => (t.vd > t.date ? t.vd : t.date);
 
 // ---------------------------------------------------------------------------
 // Saldo
@@ -52,7 +57,7 @@ function passos(vale, ate, sem) {
     const dt = diaNoMes(m, r.dia);
     if (r.v > 0 && dt > ini) l.push({ dt, tipo: 'entrou', v: r.v, z: r.z });
   }
-  comprasDe(vale).forEach((t) => t.id !== sem && t.date >= ini && l.push({ dt: t.date, tipo: 'compra', v: t.v, t }));
+  comprasDe(vale).forEach((t) => t.id !== sem && diaNoVale(t) >= ini && l.push({ dt: diaNoVale(t), tipo: 'compra', v: t.v, t }));
   let saldo = 0;
   return l
     .filter((x) => x.dt <= ate)
@@ -131,7 +136,7 @@ export function vaiAcabar(vale) {
  * O vale no mês m, que já começou: { saldo (no fim do mês, ou hoje), base, est, pct, gastou, veio, itens }
  *   base = o que teve no mês e pct = quanto sobrou disso; veio = o que passou do mês anterior
  *     (null = o vale foi cadastrado neste mês, ou depois)
- *   itens, do mais novo ao mais antigo: [{ tipo, dt, v, t?, fora?, depois? }]
+ *   itens, do mais novo ao mais antigo: [{ tipo, dt (quando saiu do vale), v, t?, fora?, depois? }]
  *     'compra' (fora = de antes do cadastro, não muda o saldo; depois = tem data que ainda vem),
  *     'entrou', 'zerou' (o que tinha sobrado e se perdeu), 'acerto' (saldo corrigido) e 'cadastro'
  */
@@ -158,7 +163,7 @@ export function valeNoMes(vale, m) {
       else if (Math.abs(dif) > MIN) itens.push({ tipo: 'acerto', dt: x.dt, v: dif });
     }
   });
-  const fora = comprasDe(vale).filter((t) => t.date < ini && t.date.slice(0, 7) === m).map((t) => ({ tipo: 'compra', dt: t.date, v: -t.v, t, fora: true }));
+  const fora = comprasDe(vale).filter((t) => diaNoVale(t) < ini && t.date.slice(0, 7) === m).map((t) => ({ tipo: 'compra', dt: t.date, v: -t.v, t, fora: true }));
   const saldo = valeu ? valeu.saldo : 0;
   return {
     saldo, base, ...situacao(saldo, base),
@@ -172,40 +177,73 @@ export function valeNoMes(vale, m) {
 export function valesDoMes(m) {
   const cur = mesAtual();
   if (m > cur) return [];
-  return (S.vales || []).filter((v) => v.sd[0].dt.slice(0, 7) <= m && (!v.arq || (m < cur && comprasDe(v).some((t) => t.date.slice(0, 7) === m))));
+  return (S.vales || []).filter((v) => v.sd[0].dt.slice(0, 7) <= m && (!v.arq || (m < cur && comprasDe(v).some((t) => diaNoVale(t).slice(0, 7) === m))));
 }
 
 /** O primeiro mês com algo do vale (o do cadastro ou o de uma compra mais antiga) */
-export const primeiroMes = (vale) => comprasDe(vale).reduce((a, t) => (t.date.slice(0, 7) < a ? t.date.slice(0, 7) : a), vale.sd[0].dt.slice(0, 7));
+export const primeiroMes = (vale) => comprasDe(vale).reduce((a, t) => (diaNoVale(t).slice(0, 7) < a ? diaNoVale(t).slice(0, 7) : a), vale.sd[0].dt.slice(0, 7));
+
+// ---------------------------------------------------------------------------
+// Compras de antes do saldo informado
+// ---------------------------------------------------------------------------
+
+/** O dia dt é do mês do cadastro, e o saldo ainda é o informado nele? Aí a compra costuma sair desse saldo. */
+const noMesDoCadastro = (vale, dt) => vale.sd.length === 1 && !vale.sd[0].ok && vale.sd[0].dt.slice(0, 7) === dt.slice(0, 7);
 
 /**
  * O que uma compra no dia dt encontra no vale:
- *   { muda: false, desde, zerou }  é de antes do último saldo informado (ou de ele zerar): não desconta
  *   { muda: true, quando: 'agora' | 'depois', tem, cabe }  tem = saldo de hoje, ou do dia quando é uma
  *     data que ainda vem; cabe = quanto dá para gastar sem o vale ficar negativo em nenhum dia
- * sem = id do lançamento que está sendo editado, para não contar duas vezes.
+ *   { muda: false, desde, zerou: true }  é de antes de o saldo zerar: não desconta
+ *   { antes: true, desde, vd, muda, ... }  é de antes do último saldo informado, no dia `desde`. A pessoa
+ *     diz se ela sai dele (desconta) ou se ele já contava com ela; vd é o que guardar no lançamento
+ * t = o lançamento que está sendo editado, para não contar duas vezes. desconta = a escolha da pessoa;
+ * sem ela, vale o que o lançamento já tem ou, na compra do mês do cadastro, que ela desconta.
  */
-export function compraNoVale(vale, dt, sem) {
+export function compraNoVale(vale, dt, { t, desconta } = {}) {
   const hj = hoje();
-  const ate = dt > hj ? dt : hj;
-  const l = passos(vale, ate, sem);
+  const l = passos(vale, dt > hj ? dt : hj, t && t.id);
   const marco = l.filter((x) => x.tipo === 'saldo' || (x.tipo === 'entrou' && x.z)).pop() || { dt: vale.sd[0].dt };
-  if (dt < marco.dt) return { muda: false, desde: marco.dt, zerou: marco.tipo === 'entrou' };
-  const noDia = ultimo(l.filter((x) => x.dt <= dt)).saldo;
-  const cabe = l.reduce((a, x) => (x.dt > dt ? Math.min(a, x.saldo) : a), noDia);
-  return { muda: true, quando: dt > hj ? 'depois' : 'agora', tem: ultimo(l).saldo, cabe: Math.max(0, cabe) };
+  const antes = dt < marco.dt;
+  if (antes && marco.tipo === 'entrou') return { muda: false, desde: marco.dt, zerou: true };
+  const era = t && t.vd;
+  const sai = antes && (desconta ?? (era === undefined ? noMesDoCadastro(vale, dt) : era >= marco.dt));
+  const deAntes = antes && { antes: true, desde: marco.dt, vd: sai ? marco.dt : era > dt && era < marco.dt ? era : 0 };
+  if (antes && !sai) return { muda: false, ...deAntes };
+  const dia = antes ? marco.dt : dt;
+  const noDia = ultimo(l.filter((x) => x.dt <= dia)).saldo;
+  const cabe = l.reduce((a, x) => (x.dt > dia ? Math.min(a, x.saldo) : a), noDia);
+  return { muda: true, quando: dt > hj ? 'depois' : 'agora', tem: ultimo(l).saldo, cabe: Math.max(0, cabe), ...deAntes };
+}
+
+/** O vd de uma compra paga com `pay` no dia dt (undefined = não é vale, ou não é de antes do saldo informado) */
+export function vdDaCompra(pay, dt, o) {
+  const vale = acharVale(pay);
+  return vale ? compraNoVale(vale, dt, o).vd : undefined;
+}
+
+/** Compras do mês do cadastro, de antes dele, que ninguém disse se o saldo informado já contava */
+export function semResposta(vale) {
+  if (vale.arq || passos(vale, hoje()).some((x) => x.tipo === 'entrou' && x.z)) return [];
+  return comprasDe(vale).filter((t) => t.vd === undefined && t.date < vale.sd[0].dt && noMesDoCadastro(vale, t.date));
 }
 
 // ---------------------------------------------------------------------------
 // Mudar (quem chama faz o commit())
 // ---------------------------------------------------------------------------
 
-/** Informa quanto o vale tem hoje, sem mexer nos gastos */
-export function acertarSaldo(vale, v) {
+/** Guarda quanto o vale tem hoje: o que já saiu dele hoje volta para o valor do começo do dia */
+function informar(vale, v, conferido) {
   const dt = hoje();
-  const doDia = sum(comprasDe(vale).filter((t) => t.date === dt));
-  vale.sd = vale.sd.filter((x) => x.dt < dt).concat({ dt, v: r2(v + doDia) });
+  const doDia = sum(comprasDe(vale).filter((t) => diaNoVale(t) === dt));
+  vale.sd = vale.sd.filter((x) => x.dt < dt).concat({ dt, v: r2(v + doDia), ...(conferido ? { ok: 1 } : {}) });
 }
+
+/** "Corrigir saldo": vale o que aparece no aplicativo do vale, sem mexer nos gastos */
+export const acertarSaldo = (vale, v) => informar(vale, v, true);
+
+/** As compras l, de antes do cadastro: descontam do saldo informado, ou ele já contava com elas */
+export const responder = (vale, l, desconta) => l.forEach((t) => (t.vd = desconta ? vale.sd[0].dt : 0));
 
 const regra = (m, { v, dia, z }) => ({ m, v, dia, ...(z ? { z: 1 } : {}) });
 
@@ -213,7 +251,7 @@ const regra = (m, { v, dia, z }) => ({ m, v, dia, ...(z ? { z: 1 } : {}) });
 export function criarVale({ n, c, s, v, dia, z }) {
   const vale = { id: uid(), n, c, sd: [], rec: [regra(mesAtual(), { v, dia, z })] };
   S.vales = (S.vales || []).concat(vale);
-  acertarSaldo(vale, s);
+  informar(vale, s);
   return vale;
 }
 
@@ -271,7 +309,7 @@ export function anotarEmPartes(t, partes) {
     const ef = i ? undefined : t.ef;
     S.tx.push({
       ...t, id: i ? uid() : id, pay, v, m: ef || pay === t.pay ? t.m : mesDaCompra(pay, t.date),
-      os: os.length ? os : undefined, ef, pt: i ? id : undefined,
+      os: os.length ? os : undefined, ef, pt: i ? id : undefined, vd: ehVale(pay) ? t.vd : undefined,
     });
   });
 }

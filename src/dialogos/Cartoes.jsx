@@ -122,7 +122,7 @@ export function NovoCartao() {
         <p className="mu vale-p">{vale ? 'Vale: tem um saldo que diminui a cada compra. Não tem fatura.' : 'Crédito: as compras se juntam numa fatura, que você paga no vencimento.'}</p>
         {vale ? (
           <CamposVale f={{ ...f, c: cor }} mudar={mudar}>
-            <CampoValor rotulo="Quanto tem hoje" valor={f.s} onChange={(s) => mudar({ s })} ajuda="Veja no aplicativo do vale. Conta daqui para a frente." />
+            <CampoValor rotulo="Quanto tem hoje" valor={f.s} onChange={(s) => mudar({ s })} ajuda="Veja no aplicativo do vale. Cada compra anotada desconta daqui." />
           </CamposVale>
         ) : (
           <>

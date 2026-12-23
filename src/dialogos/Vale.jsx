@@ -14,9 +14,9 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const MIN = 0.004;
 
 /** Quanto a compra passa do que o vale cobre no dia dela (0 = cabe, ou não mexe no saldo) */
-export function faltaNoVale(pay, data, valor) {
+export function faltaNoVale(pay, data, valor, desconta) {
   const vale = acharVale(pay);
-  const x = vale && compraNoVale(vale, data);
+  const x = vale && compraNoVale(vale, data, { desconta });
   return x && x.muda ? Math.max(0, r2(valor - x.cabe)) : 0;
 }
 
@@ -27,16 +27,20 @@ export function avisoPartes(partes, data) {
   return 'Anotado! ' + partes.map((p) => R(p.v) + ' no ' + p.pay).join(' e ') + (fatura ? ', na fatura de ' + lbl(fatura) : '') + '.';
 }
 
-/** Embaixo do pagamento: quanto o vale tem e com quanto fica. sem = id do lançamento que está sendo editado */
-export function DicaVale({ pay, data, valor, sem }) {
+/**
+ * Embaixo do pagamento: quanto o vale tem e com quanto fica. t = o lançamento que está sendo editado.
+ * Compra de antes do saldo informado: a pessoa diz se ela desconta dele (desconta, onDesconta).
+ */
+export function DicaVale({ pay, data, valor, t, desconta, onDesconta }) {
   const vale = acharVale(pay);
   if (!vale || !data) return null;
-  const x = compraNoVale(vale, data, sem);
+  const x = compraNoVale(vale, data, { t, desconta });
   const v = valor > 0 ? valor : 0;
   const passa = r2(v - x.cabe);
   let texto;
-  if (!x.muda) texto = <>Esta compra é de antes de <b>{br(x.desde)}</b>, quando {x.zerou ? 'o saldo zerou' : 'você informou o saldo'}. Ele não muda.</>;
-  else if (sem) texto = passa > MIN ? <>Esta compra passa <b>{R(passa)}</b> do que o vale tem.</> : <>Com esta compra, {x.quando === 'depois' ? 'em ' + br(data) + ' ' : ''}o vale fica com <b>{R(x.tem - v)}</b>.</>;
+  if (x.zerou) texto = <>Esta compra é de antes de <b>{br(x.desde)}</b>, quando o saldo zerou. Ele não muda.</>;
+  else if (!x.muda) texto = <>O saldo que você informou em <b>{br(x.desde)}</b> já contava com esta compra. Ele não muda.</>;
+  else if (t) texto = passa > MIN ? <>Esta compra passa <b>{R(passa)}</b> do que o vale tem.</> : <>Com esta compra, {x.quando === 'depois' ? 'em ' + br(data) + ' ' : ''}o vale fica com <b>{R(x.tem - v)}</b>.</>;
   else {
     const curto = passa > MIN && x.cabe < x.tem - MIN; // compra de um dia em que havia menos que hoje
     texto = (
@@ -46,7 +50,16 @@ export function DicaVale({ pay, data, valor, sem }) {
       </>
     );
   }
-  return <p className="vale-dica" role="status">{texto}</p>;
+  if (!x.antes) return <p className="vale-dica" role="status">{texto}</p>;
+  return (
+    <div className="vale-dica">
+      <label className="vale-desc">
+        <input type="checkbox" className="chk" checked={x.muda} onChange={(e) => onDesconta(e.target.checked)} />
+        <span><b>Descontar do vale</b><small>É de antes de {br(x.desde)}, quando você informou o saldo.</small></span>
+      </label>
+      <p role="status">{texto}</p>
+    </div>
+  );
 }
 
 /**
@@ -58,7 +71,7 @@ export function ValeNaoCobre({ t, anotar, voltar }) {
   const vale = acharVale(t.pay);
   const pays = formasPagamento().filter((n) => !ehVale(n));
   const [outra, setOutra] = useState('Pix');
-  const { tem, cabe, quando } = compraNoVale(vale, t.date);
+  const { tem, cabe, quando, antes, desde } = compraNoVale(vale, t.date, { desconta: t.vd === undefined ? undefined : !!t.vd });
   const resto = r2(t.v - cabe);
   const tudo = cabe <= MIN;
   // Um gasto que se repete e foi pago inteiro no cartão fica no mês em que estava previsto
@@ -72,7 +85,7 @@ export function ValeNaoCobre({ t, anotar, voltar }) {
       aoCancelar={voltar}
     >
       <p className="vale-p">
-        A compra deu <b>{R(t.v)}</b>, e {quando === 'depois' ? <>em {br(t.date)} o vale deve ter {quanto}</> : cabe < tem - MIN ? <>em {br(t.date)} o vale só tinha {quanto}</> : tudo ? 'o vale não tem saldo' : <>o vale tem {quanto}</>}.
+        A compra deu <b>{R(t.v)}</b>, e {quando === 'depois' ? <>em {br(t.date)} o vale deve ter {quanto}</> : cabe < tem - MIN ? <>em {br(antes ? desde : t.date)} o vale só tinha {quanto}</> : tudo ? 'o vale não tem saldo' : <>o vale tem {quanto}</>}.
       </p>
       {!tudo && <div className="vale-parte"><Chip n={vale.n} /><b>{R(cabe)}</b></div>}
       <div className="vale-parte">

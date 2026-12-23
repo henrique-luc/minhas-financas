@@ -12,7 +12,8 @@ import {
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { definirIcone, iconeDe } from '../lib/categorias.js';
 import { copiarTexto } from '../ui/comuns.jsx';
-import { DesenhoCategoria, ICONES_CATEGORIA, IconeCategoria } from '../ui/IconeCategoria.jsx';
+import { EscolherIcone } from '../ui/EscolherIcone.jsx';
+import { IconeCategoria } from '../ui/IconeCategoria.jsx';
 import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
 import { EditarVale, NovoCartao, Paleta } from '../dialogos/Cartoes.jsx';
 import { CorrigirVale } from '../dialogos/Vale.jsx';
@@ -541,18 +542,7 @@ function EditarCategoria({ nome }) {
         Nome
         <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
       </label>
-      {!existe && (
-        <>
-          <p className="fl ic-rot">Ícone</p>
-          <div className="ic-grade" role="radiogroup" aria-label="Ícone">
-            {Object.keys(ICONES_CATEGORIA).map((id) => (
-              <button key={id} type="button" role="radio" aria-checked={icone === id} className={icone === id ? 'on' : undefined} aria-label={ICONES_CATEGORIA[id][0]} title={ICONES_CATEGORIA[id][0]} onClick={() => setIcone(id)}>
-                <DesenhoCategoria id={id} tam={24} />
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      {!existe && <EscolherIcone valor={icone} onChange={setIcone} />}
       <p className="mu">{existe ? 'Já existe “' + para + '”: as duas viram uma só, com o ícone dela.' : n ? 'O nome novo vale em ' + plural(n, 'lançamento', 'lançamentos') + '.' : 'Nenhum lançamento usa esta categoria ainda.'}</p>
     </Dialogo>
   );

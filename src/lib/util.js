@@ -83,6 +83,13 @@ export function nomeMes(m) {
   return MN[+m.split('-')[1] - 1];
 }
 
+/** "AAAA-MM" -> "dezembro", ou "dezembro de 2025" quando só o nome deixaria dúvida */
+export function mesTexto(m) {
+  const d = mIdx(m) - mIdx(mesAtual());
+  const claro = d >= 0 ? d < 6 : m.slice(0, 4) === mesAtual().slice(0, 4);
+  return nomeMes(m).toLowerCase() + (claro ? '' : ' de ' + m.slice(0, 4));
+}
+
 /** "AAAA-MM-DD" -> "1º de janeiro" */
 export function diaMes(dt) {
   const d = +dt.slice(8);

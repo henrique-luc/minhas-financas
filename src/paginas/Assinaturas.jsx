@@ -6,8 +6,9 @@
 import { useState } from 'react';
 import { S, commit, useDados } from '../lib/store.js';
 import {
-  aPeople, aReceber, abatimentos, asCalc, cfgFor, chaveReceber, contrato, mensagemCobranca, mesesTxt, mudancasPreco, nextCharge, pc, pnome, porNome, respDe,
+  aPeople, aReceber, asCalc, cfgFor, contrato, mensagemCobranca, mesesTxt, mudancasPreco, nextCharge, pc, pnome, porNome, repasse, respDe,
 } from '../lib/calc.js';
+import { desfazerPagamento, receber } from '../lib/recebidos.js';
 import { CASH, MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Chip, TelaVazia } from '../ui/comuns.jsx';
@@ -76,13 +77,11 @@ export default function Assinaturas() {
     tot += r.cfg.v;
     sua += r.sua;
     r.os.forEach((o) => {
-      const key = chaveReceber(ym, o.w, a.id);
-      const v = Math.max(0, o.v - sum(abatimentos(key)));
+      const g = repasse(a, o.w, ym, o.v);
       nRep++;
-      if (S.rc[key]) {
-        rec += v;
-        nRec++;
-      } else pen += v;
+      rec += g.v - g.aberto;
+      pen += g.aberto;
+      if (g.recebido) nRec++;
     });
   });
 
@@ -163,11 +162,11 @@ function Situacao({ A, ym }) {
   if (a.modo === 'rodizio') {
     if (!r.resp) return <span className="bd n">sem participantes</span>;
     if (r.resp === 'Eu') return <span className="bd n">{mes3(ym)}: você paga</span>;
-    return S.rc[chaveReceber(ym, r.resp, A.id)] ? <span className="bd ok">{pnome(r.resp)} repassou</span> : <span className="bd rec">{pnome(r.resp)} a receber</span>;
+    return repasse(A, r.resp, ym, a.v).recebido ? <span className="bd ok">{pnome(r.resp)} repassou</span> : <span className="bd rec">{pnome(r.resp)} a receber</span>;
   }
   if (a.modo === 'igual') {
     if (!r.os.length) return <span className="bd n">sem participantes</span>;
-    const pend = r.os.filter((o) => !S.rc[chaveReceber(ym, o.w, A.id)]);
+    const pend = r.os.filter((o) => !repasse(A, o.w, ym, o.v).recebido);
     if (!pend.length) return <span className="bd ok">todos repassaram</span>;
     return <span className="bd rec">{pend.length === 1 ? pnome(pend[0].w) + ' a receber' : pend.length + ' a receber'}</span>;
   }
@@ -385,9 +384,9 @@ function DetalheAssinatura({ id }) {
 
 function LinhaRepasse({ nome, texto, valor, aid }) {
   const { ym, abrir } = useUI();
-  const chave = ym + '|' + nome + '|' + aid;
-  const rc = !!S.rc[chave];
   const A = S.assin.find((x) => x.id === aid);
+  const g = repasse(A, nome, ym, valor);
+  const rc = g.recebido;
   return (
     <div className="row rep">
       <input
@@ -396,14 +395,14 @@ function LinhaRepasse({ nome, texto, valor, aid }) {
         aria-label={nome + ' repassou'}
         checked={rc}
         onChange={() => {
-          S.rc[chave] = S.rc[chave] ? false : hoje();
-          if (S.rcMes) delete S.rcMes[chave];
+          if (rc) g.pgs.forEach((p) => desfazerPagamento(g.key, p.id));
+          else receber(g, ym);
           commit();
         }}
       />
       <div className="d">
         <b>{nome}</b>
-        <div className="m"><span>{rc ? 'repassou (já entra nas Entradas)' : texto}</span></div>
+        <div className="m"><span>{rc ? 'repassou (já entra nas Entradas)' : g.pgs.length ? 'repassou ' + R(g.pago) + ', falta ' + R(g.aberto) : texto}</span></div>
       </div>
       <span className="v">{R(valor)}</span>
       <button

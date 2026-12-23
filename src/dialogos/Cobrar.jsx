@@ -93,6 +93,7 @@ export function CobrarPessoa({ w }) {
                   <small className="mu">
                     {lbl(x.m)}{x.par ? ' · parcela ' + x.par : ''}{x.as ? ' · assinatura' : ''}
                     {x.m < cur && <> · <span className="atraso">atrasado</span></>}
+                    {x.pago > 0.004 && ' · já pagou ' + R(x.pago)}
                     {x.abat > 0.004 && ' · já sem ' + R(x.abat) + ' de abatimento'}
                   </small>
                 </span>

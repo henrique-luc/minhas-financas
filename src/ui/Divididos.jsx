@@ -1,19 +1,23 @@
 // Seção "Divididos com outras pessoas" da página Mês.
 //
 // Cada pessoa aparece do mesmo jeito: uma linha com o nome e o resumo (clique para
-// abrir) e, aberta, uma linha para cada grupo que ela deve (gastos divididos do mês,
-// cada assinatura e os atrasados de meses anteriores), com a caixinha de "recebido".
+// abrir) e, aberta, cada grupo que ela deve (gastos divididos do mês, cada assinatura e
+// os atrasados de meses anteriores): o que falta numa linha com a caixinha vazia e uma
+// linha marcada para cada pagamento, com o lápis para corrigir quanto a pessoa pagou.
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { aReceber, abatimentos, pc } from '../lib/calc.js';
-import { R, ev, hoje, lbl, sum, uid } from '../lib/util.js';
+import { aReceber, pc } from '../lib/calc.js';
+import { abatimentos, descontar, desfazerPagamento, ondeDescontar, receber, tirarAbatimento } from '../lib/recebidos.js';
+import { R, br, ev, hoje, lbl, mesTexto, sum, uid } from '../lib/util.js';
 import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
+import { QuantoPagou } from '../dialogos/Recebidos.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
 import { Campo, SelectCategoria, Seta } from './comuns.jsx';
 import Icone from './Icone.jsx';
 
-const soma = (gs) => sum(gs.map((g) => ({ v: g.v })));
+const MIN = 0.004;
+const soma = (gs) => gs.reduce((s, g) => s + g.aberto, 0);
 
 export function Divididos({ c }) {
   const { ym } = useUI();
@@ -27,21 +31,21 @@ export function Divididos({ c }) {
     return null; // só aparece quando alguém te deve
   }
   const cobrar = aReceber(); // sempre o total de hoje, mesmo com outro mês aberto
-  const doMes = soma(c.grupos);
-  const emAtraso = soma(c.atrasados.filter((g) => !g.recebido));
+  const doMes = sum(c.grupos);
+  const emAtraso = soma(c.atrasados);
   return (
     <div className="sec" id="sec-rec">
       <h2>
         Divididos com outras pessoas{' '}
-        <span className="mu">{R(doMes)} no mês{emAtraso > 0.004 ? ' · ' + R(emAtraso) + ' em atraso' : ''}</span>
+        <span className="mu">{R(doMes)} no mês{emAtraso > MIN ? ' · ' + R(emAtraso) + ' em atraso' : ''}</span>
       </h2>
       {pessoas.map((p) => <Pessoa key={p.w} p={p} ym={ym} cobrar={!!cobrar[p.w]} />)}
     </div>
   );
 }
 
-// "Está pendente" = ainda não recebido e com valor a receber (depois dos abatimentos)
-const pendente = (g) => !g.recebido && g.v > 0.004;
+// Os pagamentos que aparecem no mês da tela: no mês do gasto, todos; num mês seguinte, só os que entraram nele
+const pagosAqui = (g, ym) => (g.m === ym ? g.pgs : g.pgs.filter((p) => p.m === ym));
 
 function Pessoa({ p, ym, cobrar }) {
   const { abrir, ask } = useUI();
@@ -53,28 +57,24 @@ function Pessoa({ p, ym, cobrar }) {
     else S.cl[chave] = 1;
     commit();
   };
-  const pendentes = p.grupos.filter(pendente);
+  const pendentes = p.grupos.filter((g) => g.aberto > MIN);
   const aReceber = soma(pendentes);
   const emAtraso = soma(pendentes.filter((g) => g.m !== ym));
-  const recebido = soma(p.grupos.filter((g) => g.recebido && g.recebidoEm === ym));
-  const abatido = sum(p.grupos.map((g) => ({ v: g.abat })));
-  const nPend = pendentes.reduce((n, g) => n + g.itens.length, 0);
-  const nItens = p.grupos.reduce((n, g) => n + g.itens.length, 0);
+  const pagos = p.grupos.flatMap((g) => pagosAqui(g, ym));
+  const recebido = sum(pagos.filter((x) => x.m === ym));
+  const abatido = sum(p.grupos.flatMap((g) => g.abats).concat(pagos.flatMap((x) => x.abats)));
+  const nPend = pendentes.reduce((n, g) => n + g.abertos.length, 0);
+  const nItens = p.grupos.reduce((n, g) => n + new Set(g.abertos.concat(...pagosAqui(g, ym).map((x) => x.itens)).map((q) => q.x.id)).size, 0);
   const resumo = [];
-  if (aReceber > 0.004) resumo.push(R(aReceber) + ' a receber');
-  if (emAtraso > 0.004) resumo.push(R(emAtraso) + ' em atraso');
-  if (recebido > 0.004) resumo.push(R(recebido) + ' recebido');
-  if (abatido > 0.004) resumo.push(R(abatido) + ' abatido');
+  if (aReceber > MIN) resumo.push(R(aReceber) + ' a receber');
+  if (emAtraso > MIN) resumo.push(R(emAtraso) + ' em atraso');
+  if (recebido > MIN) resumo.push(R(recebido) + ' recebido');
+  if (abatido > MIN) resumo.push(R(abatido) + ' abatido');
   const receberTudo = () =>
     ask(
       'Marcar como recebido tudo o que ' + p.w + ' deve (' + R(aReceber) + ', ' + (nPend === 1 ? '1 item' : nPend + ' itens') + ')? Entra nas Entradas deste mês.',
       () => {
-        S.rcMes = S.rcMes || {};
-        pendentes.forEach((g) => {
-          S.rc[g.key] = hoje();
-          if (g.m !== ym) S.rcMes[g.key] = ym;
-          else delete S.rcMes[g.key];
-        });
+        pendentes.forEach((g) => receber(g, ym));
         commit();
       }
     );
@@ -85,11 +85,11 @@ function Pessoa({ p, ym, cobrar }) {
         <div className="d">
           <b><Seta fechado={!aberto} /> {p.w}</b>
           <div className="m">
-            <span style={emAtraso > 0.004 ? { color: 'var(--rd)' } : undefined}>{resumo.join(' · ') || 'nada a receber'}</span>
-            <span>{nItens === 1 ? '1 item' : nItens + ' itens'}</span>
+            <span style={emAtraso > MIN ? { color: 'var(--rd)' } : undefined}>{resumo.join(' · ') || 'nada a receber'}</span>
+            {nItens > 0 && <span>{nItens === 1 ? '1 item' : nItens + ' itens'}</span>}
           </div>
         </div>
-        <span className="v">{aReceber > 0.004 ? R(aReceber) : <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>em dia</span>}</span>
+        <span className="v">{aReceber > MIN ? R(aReceber) : <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>em dia</span>}</span>
         {pendentes.length > 0 && (
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }} onClick={parar}>
             {cobrar && <button className="btn sm" title="Montar a mensagem com tudo o que esta pessoa deve" onClick={() => abrir(<CobrarPessoa w={p.w} />)}>Cobrar</button>}
@@ -98,77 +98,136 @@ function Pessoa({ p, ym, cobrar }) {
           </span>
         )}
       </div>
-      {aberto && p.grupos.map((g) => <LinhaGrupo key={g.key} g={g} ym={ym} />)}
+      {aberto && p.grupos.map((g) => (
+        <Fragment key={g.key}>
+          {(g.aberto > MIN || !g.pgs.length) && <LinhaAberta g={g} ym={ym} vaga={pagos.length > 0} />}
+          {pagosAqui(g, ym).slice().reverse().map((x) => <LinhaPaga key={x.id} g={g} p={x} ym={ym} />)}
+        </Fragment>
+      ))}
     </>
   );
 }
 
-function situacao(g, ym) {
-  const verbo = g.as ? 'repassou' : 'recebido';
-  if (g.recebido) {
-    if (g.recebidoEm === ym) return verbo + ' (já entra nas Entradas)';
-    return verbo + ' em ' + lbl(g.recebidoEm) + ' (entra nas Entradas de lá)';
-  }
-  if (g.v <= 0.004) return 'quitado com abatimento';
-  return 'a receber';
+const Atrasado = ({ g }) => <span className="bd r">atrasado · {lbl(g.m)}</span>;
+
+function Desfazer({ rotulo, onClick }) {
+  return (
+    <button className="x" style={{ fontSize: 'var(--t-apoio)', padding: '0 4px' }} aria-label={rotulo} title={rotulo} onClick={onClick}><Icone n="desfazer" tam={14} /></button>
+  );
 }
 
-function LinhaGrupo({ g, ym }) {
-  const atrasado = g.m !== ym;
-  const alternar = () => {
-    S.rcMes = S.rcMes || {};
-    if (S.rc[g.key]) {
-      S.rc[g.key] = false;
-      delete S.rcMes[g.key];
-    } else {
-      S.rc[g.key] = hoje();
-      // Recebido num mês depois do original: entra nas Entradas do mês em que foi marcado.
-      if (g.m !== ym) S.rcMes[g.key] = ym;
-      else delete S.rcMes[g.key];
-    }
-    commit();
-  };
-  const desfazerAbatimento = (id) => {
-    S.ab[g.key] = abatimentos(g.key).filter((a) => a.id !== id);
-    if (!S.ab[g.key].length) delete S.ab[g.key];
-    commit();
-  };
-  const quitado = !g.recebido && g.v <= 0.004;
+const tirarAbat = (chave, id) => {
+  tirarAbatimento(chave, id);
+  commit();
+};
+
+/** Os abatimentos de uma linha, cada um com o seu desfazer */
+function Abatidos({ g, l }) {
+  return l.map((a) => (
+    <span key={a.id}>
+      abatido {R(a.v)}{a.d ? ' (' + a.d + ')' : ''}{a.g ? ' · gasto em ' + (a.c || 'Sem categoria') : ''}
+      <Desfazer rotulo="Desfazer abatimento" onClick={() => tirarAbat(g.key, a.id)} />
+    </span>
+  ));
+}
+
+const Item = ({ x, children }) => <span className="dvi" style={{ '--c': corDe(x) }}>{children}</span>;
+
+/** O que falta de um grupo: tudo, se a pessoa ainda não pagou nada, ou o que entrou na conta depois. */
+function LinhaAberta({ g, ym, vaga }) {
+  const l = g.abertos;
+  const sit = l.every((a) => a.sit === l[0].sit) ? l[0].sit : ''; // o selo só aparece quando vale para a linha toda
+  const era = sit === 'mudou' && l.length === 1;
+  const quitado = g.aberto <= MIN;
+  const sobra = g.pgs.length ? g.desconto - sum(g.abats) : 0; // o que tinha pago a mais em outro gasto do mesmo mês
   return (
-    <div className="row" style={{ paddingLeft: 14 }}>
+    <div className="row dvl">
       <input
         className="chk"
         type="checkbox"
         aria-label={g.as ? 'Repassou' : 'Recebido'}
-        checked={g.recebido}
+        checked={false}
         disabled={quitado}
-        onChange={alternar}
+        onChange={() => {
+          receber(g, ym);
+          commit();
+        }}
       />
       <div className="d">
         <div className="m">
-          {g.as ? (
-            <span className="dvi" style={{ '--c': corDe(g.itens[0].x) }}>{g.nomes.join(', ')}</span>
-          ) : (
-            g.itens.map((q, i) => (
-              <span key={i} className="dvi" style={{ '--c': corDe(q.x) }}>{q.x.d}: {R(q.o.v)}</span>
-            ))
-          )}
+          {g.as ? <Item x={l[0].x}>{g.nomes.join(', ')}</Item> : l.map(({ x, o, v }, i) => (
+            <Item key={i} x={x}>{x.d}: {R(v)}{!era && v < o.v - MIN ? ' de ' + R(o.v) : ''}</Item>
+          ))}
         </div>
         <div className="m">
-          {atrasado && <span className="bd r">atrasado · {lbl(g.m)}</span>}
-          <span>{situacao(g, ym)}</span>
-          {abatimentos(g.key).map((a) => (
-            <span key={a.id}>
-              abatido {R(a.v)}{a.d ? ' (' + a.d + ')' : ''}{a.g ? ' · gasto em ' + (a.c || 'Sem categoria') : ''}
-              <button className="x" style={{ fontSize: 'var(--t-apoio)', padding: '0 4px' }} aria-label="Desfazer abatimento" title="Desfazer abatimento" onClick={() => desfazerAbatimento(a.id)}><Icone n="desfazer" tam={14} /></button>
-            </span>
-          ))}
+          {g.m !== ym ? <Atrasado g={g} /> : sit === 'depois' ? <span className="bd n">anotado depois</span> : sit === 'mudou' && !g.as && <span className="bd n">mudou depois</span>}
+          <span>
+            {quitado ? (g.abat > MIN ? 'quitado com abatimento' : 'nada a receber')
+              : g.as && l[0].v < l[0].o.v - MIN ? 'já repassou ' + R(l[0].o.v - l[0].v) + ' de ' + R(l[0].o.v)
+              : era ? 'era ' + R(l[0].era) + ', agora é ' + R(l[0].o.v)
+              : 'a receber'}
+          </span>
+          {sobra > MIN && <span>menos {R(sobra)} que já tinha pago a mais</span>}
+          <Abatidos g={g} l={g.abats} />
+          {!g.pgs.length && g.aMais > MIN && <span>sobram {R(g.aMais)} para descontar</span>}
         </div>
       </div>
       <span className="v">
-        {R(g.v)}
-        {g.abat > 0.004 && <small className="tt">de {R(g.bruto)}</small>}
+        {R(g.aberto)}
+        {g.desconto > MIN && <small className="tt">de {R(sum(l))}</small>}
       </span>
+      {vaga && <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled><Icone n="editar" /></button>}
+    </div>
+  );
+}
+
+/** Um pagamento: os gastos que ele quitou. O dinheiro é o que chegou: não muda se um gasto mudar. */
+function LinhaPaga({ g, p, ym }) {
+  const { abrir, mudou, toast } = useUI();
+  const daSobra = p === g.daSobra;
+  const onde = daSobra && g.aMais > MIN ? ondeDescontar(g) : null;
+  const verbo = g.as ? 'repassou' : 'recebido';
+  const desmarcar = () => {
+    const voltar = desfazerPagamento(g.key, p.id);
+    commit();
+    mudou('Recebimento de ' + g.w + ' desfeito.', voltar);
+  };
+  const descontarAqui = () => {
+    descontar(g);
+    commit();
+    toast(R(onde.v) + ' a menos na conta de ' + g.w + ' em ' + mesTexto(onde.m) + '.');
+  };
+  return (
+    <div className="row dvl">
+      <input className="chk" type="checkbox" aria-label={g.as ? 'Repassou' : 'Recebido'} checked onChange={desmarcar} />
+      <div className="d">
+        <div className="m">
+          {g.as ? <Item x={g.itens[0].x}>{g.nomes.join(', ')}</Item>
+            : p.itens.length ? p.itens.map(({ x, v }, i) => <Item key={i} x={x}>{x.d}: {R(v)}</Item>)
+            : <span>o gasto foi apagado ou mudou de mês</span>}
+        </div>
+        <div className="m">
+          {g.m !== ym && <Atrasado g={g} />}
+          <span>
+            {p.m === ym ? verbo + (p.dt ? ' em ' + br(p.dt) : '') + (onde ? '' : ' (já entra nas Entradas)') : verbo + ' em ' + lbl(p.m) + ' (entra nas Entradas de lá)'}
+          </span>
+          <Abatidos g={g} l={p.abats} />
+          {daSobra && g.descontos.map((d) => (
+            <span key={d.a.id}>{R(d.a.v)} descontados em {mesTexto(d.chave.slice(0, 7))}<Desfazer rotulo="Desfazer desconto" onClick={() => tirarAbat(d.chave, d.a.id)} /></span>
+          ))}
+        </div>
+        {onde && (
+          <div className="m pg-mais">
+            <span>Pagou {R(g.aMais)} a mais</span>
+            <button className="btn sm" onClick={descontarAqui}>Descontar em {mesTexto(onde.m)}</button>
+          </div>
+        )}
+      </div>
+      <span className="v">
+        {R(p.v)}
+        {p.abats.length > 0 && <small className="tt">de {R(sum(p.itens))}</small>}
+      </span>
+      <button className="x ed" aria-label="Corrigir quanto pagou" title="Corrigir quanto pagou" onClick={() => abrir(<QuantoPagou chave={g.key} id={p.id} />)}><Icone n="editar" /></button>
     </div>
   );
 }
@@ -178,7 +237,7 @@ function corDe(x) {
 }
 
 function rotuloGrupo(g) {
-  return (g.as ? g.nomes.join(', ') : 'Gastos divididos') + ' de ' + lbl(g.m) + ' — ' + R(g.v);
+  return (g.as ? g.nomes.join(', ') : 'Gastos divididos') + ' de ' + lbl(g.m) + ' — ' + R(g.aberto);
 }
 
 /** Descontar do que a pessoa deve um valor que você deve a ela */
@@ -196,8 +255,8 @@ function Abater({ w, grupos }) {
       toast('Informe um valor maior que zero.');
       return;
     }
-    if (v > g.v + 0.004) {
-      toast('O abatimento passa do que ' + w + ' deve aqui (' + R(g.v) + ').');
+    if (v > g.aberto + MIN) {
+      toast('O abatimento passa do que ' + w + ' deve aqui (' + R(g.aberto) + ').');
       return;
     }
     S.ab = S.ab || {};
@@ -218,9 +277,9 @@ function Abater({ w, grupos }) {
           </select>
         </label>
       )}
-      <Campo rotulo={'Valor a abater (R$, até ' + R(g.v) + ')'} inputMode="text" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
+      <Campo rotulo={'Valor a abater (R$, até ' + R(g.aberto) + ')'} inputMode="text" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
       <Campo rotulo="O que você devia (opcional)" placeholder="Ex.: almoço de sábado" value={desc} onChange={(e) => setDesc(e.target.value)} />
-      <button type="button" className="btn sm" onClick={() => setValor(String(g.v).replace('.', ','))}>Abater tudo ({R(g.v)})</button>
+      <button type="button" className="btn sm" onClick={() => setValor(String(g.aberto).replace('.', ','))}>Abater tudo ({R(g.aberto)})</button>
       <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
         <input type="checkbox" style={{ width: 'auto' }} checked={comoGasto} onChange={(e) => setComoGasto(e.target.checked)} /> Contar como gasto meu
       </label>

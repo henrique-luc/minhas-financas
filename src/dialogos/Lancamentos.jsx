@@ -1,10 +1,9 @@
-// Janelas ligadas aos lançamentos: editar, dividir com pessoas, somar valor
-// e data de recebimento.
+// Janelas ligadas aos lançamentos: editar, dividir com pessoas e somar valor.
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { ofs, ovs, formasPagamento, proximasParcelas } from '../lib/calc.js';
-import { R, addM, arrumarData, ev, hoje, lbl, mIdx, sum, uid, valorCampo } from '../lib/util.js';
+import { R, addM, arrumarData, ev, lbl, mIdx, sum, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
@@ -12,8 +11,10 @@ import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
 import { gastoRepete, repetirGasto } from '../lib/gastosFixos.js';
 import { mesAoEditar } from '../lib/faturas.js';
 import { MesDestino } from '../ui/MesDestino.jsx';
-import { ehVale } from '../lib/vales.js';
+import { ehVale, vdDaCompra } from '../lib/vales.js';
 import { DicaVale } from './Vale.jsx';
+import { AvisoJaPagou } from './Recebidos.jsx';
+import { incluirNoPagamento } from '../lib/recebidos.js';
 import Icone from '../ui/Icone.jsx';
 
 function acharLancamento(id) {
@@ -34,6 +35,7 @@ export function EditarLancamento({ id }) {
   const [pay, setPay] = useState(t ? (pays.includes(t.pay) ? t.pay : pays[0]) : '');
   const [repetir, setRepetir] = useState(t ? repeteTodoMes(t) || gastoRepete(t) : false);
   const [mes, setMes] = useState(''); // mês escolhido à mão ('' = segue a data e o cartão)
+  const [desconta, setDesconta] = useState(); // compra de antes do saldo informado do vale
   if (!t) return null;
   const prox = t.par ? proximasParcelas(t) : [];
 
@@ -80,6 +82,8 @@ export function EditarLancamento({ id }) {
       t.k = k;
       t.c = c;
       t.pay = pay;
+      t.vd = vdDaCompra(pay, data, { t, desconta });
+      if (t.vd === undefined) delete t.vd;
     }
     if (t.k === 'in' && (repetir || t.ef)) definirRepeticao(t, repetir);
     if (gasto && !t.par) {
@@ -179,7 +183,7 @@ export function EditarLancamento({ id }) {
               {pays.map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
-          <DicaVale pay={pay} data={dataNova} valor={ev(v)} sem={t.id} />
+          <DicaVale pay={pay} data={dataNova} valor={ev(v)} t={t} desconta={desconta} onDesconta={setDesconta} />
           <div className="fl">
             Divisão
             <button
@@ -229,32 +233,6 @@ export function SomarValor({ id }) {
   );
 }
 
-export function EditarDataRecebimento({ chave }) {
-  const { fechar, toast } = useUI();
-  const atual = S.rc[chave];
-  const [d, setD] = useState(typeof atual === 'string' ? atual : hoje());
-  const salvar = () => {
-    if (!d) {
-      toast('Escolha a data.');
-      return;
-    }
-    const data = arrumarData(d);
-    if (!data) {
-      toast('Confira o ano da data.');
-      return;
-    }
-    S.rc[chave] = data;
-    commit();
-    fechar();
-  };
-  return (
-    <Dialogo titulo="Data do recebimento" botoes={[['Salvar', salvar]]}>
-      <p className="mu">Em que dia você recebeu esse valor?</p>
-      <Campo rotulo="Data" type="date" value={d} onChange={(e) => setD(e.target.value)} />
-    </Dialogo>
-  );
-}
-
 /** Dividir um gasto já lançado (botão ÷ da lista) */
 export function DividirGasto({ id }) {
   const { toast } = useUI();
@@ -277,10 +255,13 @@ export function DividirGasto({ id }) {
       titulo="Dividir gasto"
       total={t.v}
       lista={atuais}
-      aoSalvar={(l, aplicar) => {
+      mes={mesDe(t)}
+      id={t.id}
+      aoSalvar={(l, aplicar, pagos) => {
         delete t.o;
         if (l.length) t.os = l;
         else delete t.os;
+        pagos.forEach((w) => incluirNoPagamento(t, w));
         levar(aplicar);
         commit();
       }}
@@ -302,15 +283,17 @@ export function DividirGasto({ id }) {
 
 /**
  * Janela "Dividir com pessoas": cada linha é uma pessoa e quanto ela paga.
- * aoSalvar recebe [{w: nome, v: valor}].
+ * mes e id (vazio = novo) são do gasto: quem já pagou esse mês ganha um aviso, e o que já foi marcado nele vem em jaPagou.
+ * aoSalvar recebe [{w: nome, v: valor}], se é para as próximas parcelas e os nomes de quem já pagou esta parte também.
  */
-export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover, aoAplicarNasProximas, children }) {
+export function DividirComPessoas({ titulo, total, lista, mes, id, jaPagou = [], aoSalvar, aoRemover, aoAplicarNasProximas, children }) {
   const { fechar, toast } = useUI();
   const [linhas, setLinhas] = useState(() => {
     const l = (lista || []).map((q) => ({ w: q.w, t: valorCampo(q.v) }));
     return l.length ? l : [{ w: '', t: '' }];
   });
   const [incluirVoce, setIncluirVoce] = useState(true);
+  const [ja, setJa] = useState(jaPagou);
 
   const comNome = linhas.filter((r) => r.w.trim());
   // Se só uma pessoa tem nome e o valor está vazio, ela paga o total.
@@ -370,7 +353,7 @@ export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover, a
       toast('A soma das partes passa do valor do gasto (' + R(total) + ').');
       return;
     }
-    aoSalvar(l, aplicar === true);
+    aoSalvar(l, aplicar === true, ja.filter((w) => l.some((q) => q.w === w)));
     fechar();
   };
 
@@ -397,6 +380,7 @@ export function DividirComPessoas({ titulo, total, lista, aoSalvar, aoRemover, a
       <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="checkbox" style={{ width: 'auto' }} checked={incluirVoce} onChange={(e) => setIncluirVoce(e.target.checked)} /> Contar você na divisão igual
       </label>
+      <AvisoJaPagou m={mes} id={id} partes={comNome.map((r) => ({ w: r.w.trim(), v: Math.round(valorDe(r) * 100) / 100 })).filter((q) => q.v > 0)} ja={ja} onJa={setJa} />
       <b style={{ color: sua < -0.004 ? 'var(--rd)' : 'var(--tx)' }}>{sua < -0.004 ? 'Passou do valor em ' + R(-sua) : 'Sua parte: ' + R(sua)}</b>
       {children}
     </Dialogo>

@@ -1221,7 +1221,15 @@ label.px-dia{cursor:pointer}
 .aj-cat.sem .bic{color:var(--tinta-suave)}
 /* Escolher o ícone (Ajustes) */
 .fl.ic-rot{margin-bottom:4px}
-.ic-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px;margin-bottom:12px}
+.ic-rot b{font-weight:600;color:var(--tinta)}
+.ic-busca{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center}
+.ic-busca .bic{width:44px;height:44px}
+.ic-busca input{margin:0}
+/* Altura fixa: a janela não muda de tamanho durante a busca */
+.ic-lista{position:relative;height:290px;overflow-y:auto;scrollbar-gutter:stable;margin:10px 0 12px;padding:0 6px 6px 0;border-bottom:2px dashed var(--tracejado)}
+.ic-assunto{position:sticky;top:0;z-index:1;margin:0;padding:8px 0 6px;background:var(--superficie);font-size:var(--t-apoio);font-weight:600}
+.ic-nada{margin:12px 0}
+.ic-grade{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .ic-grade button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0;border:2.5px solid transparent;border-radius:12px;background:var(--leite);color:var(--tinta);cursor:pointer}
 .ic-grade button:hover{border-color:var(--tracejado)}
 .ic-grade button.on{border-color:var(--contorno);background:var(--superficie);box-shadow:3px 3px 0 var(--sombra)}
@@ -1342,6 +1350,29 @@ button.fid-c:hover .fid-furo{background:#F6E7D3}
 /* Compra, cadastro e correção */
 .vale-dica{margin:0 0 12px;padding:10px 14px;font-size:var(--t-apoio);color:var(--tinta-suave);background:var(--leite);border:2px dashed var(--contorno);border-radius:14px}
 .vale-dica b{font-weight:600;color:var(--tinta);white-space:nowrap}
+.vale-dica p{margin:0}
+.vale-desc{display:flex;gap:10px;align-items:center;margin-bottom:8px;cursor:pointer}
+.vale-desc small{display:block;font-size:var(--t-apoio)}
+.vale-perg{margin:14px 0 0}
+.vale-perg b{white-space:normal;overflow-wrap:anywhere}
+.vale-resp{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* ---------- O que a pessoa já pagou (Divididos e ao dividir um gasto) ---------- */
+.row.dvl{padding-left:14px}
+.row.dvl .m{gap:4px 10px;align-items:center}
+.row.dvl .m+.m{margin-top:4px}
+.row.dvl .v{min-width:84px}
+.row.dvl .x{color:var(--tinta-suave)}
+.row.dvl .m .x{min-width:26px;min-height:22px;vertical-align:middle}
+.pg-mais>span{font-weight:600;color:var(--tinta)}
+.qt-pagou p{margin:0 0 12px}
+.qt-pagou .two{margin-bottom:2px}
+.ja-pagou{display:flex;gap:10px;margin:12px 0;padding:12px 14px;background:var(--leite);border:2px solid var(--contorno);border-radius:14px}
+.ja-pagou>.ico{flex:none;margin-top:2px}
+.ja-pagou p{margin:0 0 4px}
+.ja-pagou b{font-weight:600;overflow-wrap:anywhere}
+.ja-pagou label{display:flex;gap:10px;align-items:center;margin-top:8px;cursor:pointer}
+.ja-pagou .chk{margin:0}
 .vale-p{margin:0 0 12px}
 .vale-parte{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-top:2px dashed var(--tracejado)}
 .vale-parte>b{white-space:nowrap}

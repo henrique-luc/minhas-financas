@@ -6,7 +6,7 @@ import { S, substituirDados } from '../src/lib/store.js';
 test('datas com ano 0026 são corrigidas em lançamentos, dívidas e recebimentos', () => {
   substituirDados({
     seeded: 1, seedV: 3, cards: [],
-    tx: [{ id: 'a', k: 'var', v: 10, date: '0026-10-22', d: 'x' }],
+    tx: [{ id: 'a', k: 'var', v: 10, date: '0026-10-22', d: 'x', os: [{ w: 'Ana', v: 5 }] }, { id: 'b', k: 'var', v: 8, date: '2026-09-03', d: 'y', os: [{ w: 'Bia', v: 4 }] }],
     dividas: [{ id: 'd', pessoa: 'Ana', itens: [{ id: 'i', v: 100, dt: '0026-01-05' }], pagamentos: [{ id: 'p', v: 10, dt: '0026-02-01', m: '0026-02' }] }],
     rc: { '2026-10|Ana': '0026-10-22', '2026-09|Bia': true },
   });

@@ -23,7 +23,7 @@ export function ProvedorUI({ children }) {
   const [aviso, setAviso] = useState('');
   const [podeDesfazer, setPodeDesfazer] = useState(false);
   const timer = useRef(null);
-  const apagados = useRef([]); // funções desfazer() do que foi apagado enquanto o aviso está na tela
+  const apagados = useRef([]); // o que dá para trazer de volta enquanto o aviso está na tela: [{ desfazer, nome ou msg }]
 
   const mostrar = useCallback((m, desfazer) => {
     if (!desfazer) apagados.current = [];
@@ -36,19 +36,24 @@ export function ProvedorUI({ children }) {
     }, desfazer ? 10000 : 4500);
   }, []);
   const toast = useCallback((m) => mostrar(m, false), [mostrar]);
-  /** Avisa que apagou, com o botão Desfazer. Vários seguidos voltam todos juntos. */
-  const apagou = useCallback(
-    (nome, desfazer) => {
-      apagados.current.push(desfazer);
-      const n = apagados.current.length;
-      mostrar(n > 1 ? n + ' lançamentos apagados.' : '“' + nome + '” apagado.', true);
+  /** Avisa que apagou ou mudou algo, com o botão Desfazer. Vários seguidos voltam todos juntos. */
+  const comVolta = useCallback(
+    (x) => {
+      const l = apagados.current;
+      l.push(x);
+      const um = x.nome ? '“' + x.nome + '” apagado.' : x.msg;
+      mostrar(l.length === 1 ? um : l.length + (l.every((a) => a.nome) ? ' lançamentos apagados.' : ' mudanças feitas.'), true);
     },
     [mostrar]
   );
+  const apagou = useCallback((nome, desfazer) => comVolta({ nome, desfazer }), [comVolta]);
+  const mudou = useCallback((msg, desfazer) => comVolta({ msg, desfazer }), [comVolta]);
   const desfazerApagados = useCallback(() => {
-    const voltou = apagados.current.reverse().map((f) => f()).filter(Boolean).length;
+    const l = apagados.current;
+    const lista = l.every((a) => a.nome);
+    const voltou = l.reverse().map((a) => a.desfazer()).filter(Boolean).length;
     commit();
-    toast(!voltou ? 'Não deu para desfazer.' : voltou > 1 ? 'Voltaram para a lista.' : 'Voltou para a lista.');
+    toast(!voltou ? 'Não deu para desfazer.' : !lista ? 'Voltou como estava.' : voltou > 1 ? 'Voltaram para a lista.' : 'Voltou para a lista.');
   }, [toast]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -89,11 +94,13 @@ export function ProvedorUI({ children }) {
       toast,
       aviso,
       apagou,
+      /** O mesmo aviso com Desfazer, para o que não é um lançamento apagado: mudou('Recebimento desfeito.', voltar) */
+      mudou,
       desfazer: podeDesfazer ? desfazerApagados : null,
       /** Pergunta "Sim/Cancelar" e roda f() se a pessoa confirmar */
       ask: (mensagem, f) => setDialogo(<Confirmar mensagem={mensagem} aoConfirmar={f} />),
     };
-  }, [tab, setTab, ym, busca, proxN, sort, dialogo, toast, aviso, apagou, podeDesfazer, desfazerApagados]);
+  }, [tab, setTab, ym, busca, proxN, sort, dialogo, toast, aviso, apagou, mudou, podeDesfazer, desfazerApagados]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

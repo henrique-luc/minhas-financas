@@ -76,12 +76,9 @@ export function painelAno(y) {
     c.grupos.forEach((g) => {
       div.pagou += g.bruto;
       div.pessoas[g.w] = (div.pessoas[g.w] || 0) + g.bruto;
-      if (g.recebido) div.recebeu += g.bruto;
-      else {
-        div.recebeu += g.abat;
-        div.falta += g.v;
-        if (g.v > 0.004) div.faltaDe[g.w] = (div.faltaDe[g.w] || 0) + g.v;
-      }
+      div.recebeu += g.bruto - g.aberto;
+      div.falta += g.aberto;
+      if (g.aberto > 0.004) div.faltaDe[g.w] = (div.faltaDe[g.w] || 0) + g.aberto;
     });
   });
 

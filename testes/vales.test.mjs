@@ -15,7 +15,7 @@ import { proximosMeses } from '../src/lib/proximos.js';
 import { pagarPrevisto } from '../src/lib/gastosFixos.js';
 import {
   acertarSaldo, anotarEmPartes, anotarEsquecida, categoriaDoVale, compraNoVale, criarVale, jaEntrouNoMes, mudarRecarga, primeiroMes,
-  renomearVale, saldoDoVale, vaiAcabar, valeHoje, valeNoMes, valesAtivos, valesDoMes,
+  renomearVale, responder, saldoDoVale, semResposta, vaiAcabar, valeHoje, valeNoMes, valesAtivos, valesDoMes, vdDaCompra,
 } from '../src/lib/vales.js';
 
 afterEach(voltarRelogio);
@@ -109,7 +109,7 @@ test('corrigir saldo: vale o valor informado, e compra antiga anotada depois nã
   S.tx.push(compra(30, '2026-12-15'));
   assert.equal(saldoDoVale(v), 520);
   assert.equal(valeNoMes(v, '2026-12').itens.some((x) => x.tipo === 'acerto'), false);
-  assert.deepEqual(compraNoVale(v, '2026-12-15'), { muda: false, desde: '2026-12-23', zerou: false });
+  assert.deepEqual(compraNoVale(v, '2026-12-15'), { muda: false, antes: true, desde: '2026-12-23', vd: 0 });
   // Outra compra de hoje desconta, e corrigir de novo no mesmo dia troca o valor
   S.tx.push(compra(20, '2026-12-23'));
   assert.equal(saldoDoVale(v), 500);
@@ -117,6 +117,82 @@ test('corrigir saldo: vale o valor informado, e compra antiga anotada depois nã
   assert.deepEqual([saldoDoVale(v), v.sd.length], [480, 2]);
   hojeE('2027-01-01');
   assert.equal(saldoDoVale(v), 1380);
+});
+
+test('compra de antes do cadastro, já anotada: o app pergunta e desconta do saldo informado', () => {
+  const S = dados();
+  const v = vale('2026-12-23', 800, { dia: 18 });
+  S.tx.push(compra(214.5, '2026-12-16', { d: 'Mercado' }), compra(80, '2026-11-28'), tx('var', 50, '2026-12-18', { pay: 'Pix' }));
+  assert.equal(saldoDoVale(v), 800);
+  assert.deepEqual(semResposta(v).map((t) => t.d), ['Mercado']); // a de novembro não entra na pergunta
+  responder(v, semResposta(v), true);
+  assert.deepEqual([saldoDoVale(v), S.tx[0].vd, semResposta(v)], [585.5, '2026-12-23', []]);
+  const h = valeHoje(v);
+  assert.deepEqual([h.saldo, h.base, h.est, Math.round(h.pct)], [585.5, 900, '', 65]);
+  // No extrato ela sai no dia do saldo informado, e o gasto do mês não muda
+  const x = valeNoMes(v, '2026-12');
+  assert.deepEqual(x.itens.map((i) => [i.tipo, i.dt, i.v, i.t && i.t.date]), [['compra', '2026-12-23', -214.5, '2026-12-16'], ['cadastro', '2026-12-23', 800, undefined]]);
+  assert.deepEqual([x.gastou, x.saldo, calc('2026-12').vale], [214.5, 585.5, 214.5]);
+  // Mudar o valor ou apagar a compra acompanha
+  S.tx[0].v = 300;
+  assert.equal(saldoDoVale(v), 500);
+  S.tx[0].v = 214.5;
+  // Em janeiro entram mais 900
+  hojeE('2027-01-20');
+  assert.equal(saldoDoVale(v), 1485.5);
+});
+
+test('compra de antes do cadastro: também dá para dizer que o saldo já contava com ela', () => {
+  const S = dados();
+  const v = vale('2026-12-23', 800, { dia: 18 });
+  S.tx.push(compra(214.5, '2026-12-16'));
+  responder(v, semResposta(v), false);
+  assert.deepEqual([saldoDoVale(v), semResposta(v), S.tx[0].vd], [800, [], 0]);
+  assert.deepEqual(valeNoMes(v, '2026-12').itens.map((i) => [i.tipo, !!i.fora]), [['cadastro', false], ['compra', true]]);
+  // No lápis vale o que foi respondido, e dá para mudar de ideia
+  assert.equal(compraNoVale(v, '2026-12-16', { t: S.tx[0] }).muda, false);
+  assert.deepEqual(compraNoVale(v, '2026-12-16', { t: S.tx[0], desconta: true }), { muda: true, quando: 'agora', tem: 800, cabe: 800, antes: true, desde: '2026-12-23', vd: '2026-12-23' });
+});
+
+test('compra de antes, anotada agora: no mês do cadastro já vem para descontar', () => {
+  const S = dados();
+  const v = vale('2026-12-23', 800, { dia: 18 });
+  assert.equal(vdDaCompra(VA, '2026-12-16'), '2026-12-23');
+  assert.equal(vdDaCompra(VA, '2026-12-16', { desconta: false }), 0);
+  assert.equal(vdDaCompra(VA, '2026-11-19'), 0);
+  assert.equal(vdDaCompra(VA, '2026-12-23'), undefined);
+  assert.equal(vdDaCompra('Pix', '2026-12-16'), undefined);
+  S.tx.push(compra(214.5, '2026-12-16', { vd: vdDaCompra(VA, '2026-12-16') }));
+  assert.deepEqual([saldoDoVale(v), semResposta(v)], [585.5, []]);
+  // Passou do saldo informado: o resto vai para outra forma de pagamento, sem mexer no vale
+  assert.equal(compraNoVale(v, '2026-12-10').cabe, 585.5);
+  anotarEmPartes({ ...S.tx[0], id: 'y', v: 600, vd: '2026-12-23', date: '2026-12-10' }, [{ pay: VA, v: 585.5 }, { pay: 'Pix', v: 14.5 }]);
+  assert.deepEqual(S.tx.slice(1).map((t) => [t.pay, t.v, t.vd]), [[VA, 585.5, '2026-12-23'], ['Pix', 14.5, undefined]]);
+  assert.equal(saldoDoVale(v), 0);
+});
+
+test('corrigir saldo depois de descontar uma compra de antes: não desconta duas vezes', () => {
+  const S = dados();
+  const v = vale('2026-12-23', 800, { dia: 18 });
+  S.tx.push(compra(214.5, '2026-12-16', { vd: '2026-12-23' }));
+  acertarSaldo(v, 500); // no mesmo dia
+  assert.deepEqual([saldoDoVale(v), v.sd.length], [500, 1]);
+  // O valor veio do aplicativo do vale: já conta com o que é de antes, e não pergunta
+  S.tx.push(compra(40, '2026-12-20'));
+  assert.deepEqual([saldoDoVale(v), semResposta(v), vdDaCompra(VA, '2026-12-21')], [500, [], 0]);
+  hojeE('2026-12-28');
+  acertarSaldo(v, 450);
+  assert.deepEqual([saldoDoVale(v), v.sd.length], [450, 2]);
+  // Salvar de novo a compra antiga não mexe no saldo de agora nem no de antes
+  const x = compraNoVale(v, '2026-12-16', { t: S.tx[0] });
+  assert.deepEqual([x.muda, x.vd], [false, '2026-12-23']);
+  assert.equal(compraNoVale(v, '2026-12-16', { t: S.tx[0], desconta: true }).vd, '2026-12-28');
+  // Vale que zera: o que veio antes de zerar não importa mais
+  const w = vale('2026-12-23', 100, { dia: 5, z: 1 });
+  S.vales = [w];
+  hojeE('2027-01-06');
+  assert.deepEqual(compraNoVale(w, '2026-12-16'), { muda: false, desde: '2027-01-05', zerou: true });
+  assert.deepEqual(semResposta(w), []);
 });
 
 test('corrigir saldo: a compra esquecida entra como gasto, na categoria mais usada do vale', () => {
@@ -163,10 +239,10 @@ test('compra com o vale: o que cabe, com data de hoje, de antes e de depois', ()
   hojeE('2026-12-23');
   assert.deepEqual(compraNoVale(v, '2026-12-23'), { muda: true, quando: 'agora', tem: 412, cabe: 412 });
   assert.deepEqual(compraNoVale(v, '2026-12-02'), { muda: true, quando: 'agora', tem: 412, cabe: 412 });
-  assert.deepEqual(compraNoVale(v, '2026-11-02'), { muda: false, desde: '2026-12-01', zerou: false });
+  assert.deepEqual(compraNoVale(v, '2026-11-02'), { muda: false, antes: true, desde: '2026-12-01', vd: 0 });
   assert.deepEqual(compraNoVale(v, '2027-01-03'), { muda: true, quando: 'depois', tem: 1312, cabe: 1312 });
   // Editar uma compra não conta o valor antigo dela
-  assert.equal(compraNoVale(v, '2026-12-14', S.tx[0].id).cabe, 900);
+  assert.equal(compraNoVale(v, '2026-12-14', { t: S.tx[0] }).cabe, 900);
   // Compra de um dia em que havia pouco, anotada depois que entrou mais
   S.tx.push(compra(400, '2026-12-30'));
   hojeE('2027-01-02');

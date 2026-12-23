@@ -7,7 +7,7 @@ import { formasPagamento, ovs, pc } from '../lib/calc.js';
 import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, uid, valorCampo } from '../lib/util.js';
 import { entradaFixa } from '../lib/entradasFixas.js';
 import { candidatosARepetir, divisaoPara, gastoFixo, pagarPrevisto, previstoPago, repetirEscolhidos } from '../lib/gastosFixos.js';
-import { ehVale } from '../lib/vales.js';
+import { ehVale, vdDaCompra } from '../lib/vales.js';
 import { GastoQueVem } from '../dialogos/GastoQueVem.jsx';
 import { DicaVale, ValeNaoCobre, avisoPartes, faltaNoVale } from '../dialogos/Vale.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
@@ -85,6 +85,7 @@ function PagarPrevisto({ p, ja }) {
   // Conta paga à mão: hoje. No cartão a cobrança cai sozinha: o dia de sempre, se já passou.
   const [dt, setDt] = useState(ja ? ja.dt : p.m !== mesAtual() || (cartao && !p.so && p.date <= hj) ? p.date : hj);
   const [pay, setPay] = useState(ja ? ja.pay : p.pay || pays[0] || '');
+  const [desconta, setDesconta] = useState(ja && ja.desconta); // compra de antes do saldo informado do vale
   const valor = ev(v) || 0;
   const os = valor > 0 ? divisaoPara(p, valor) : [];
   const anotar = (e) => {
@@ -92,14 +93,14 @@ function PagarPrevisto({ p, ja }) {
     const data = dt && arrumarData(dt);
     if (!(valor > 0)) return toast('Informe um valor maior que zero.');
     if (!data) return toast('Confira o ano da data.');
-    const pago = { v: valor, date: data, pay };
+    const pago = { v: valor, date: data, pay, vd: vdDaCompra(pay, data, { desconta }) };
     const gravar = (partes) => {
       pagarPrevisto(p, pago, partes);
       commit();
       fechar();
       toast(partes ? avisoPartes(partes, data) : 'Anotado! ' + p.d + ' entrou nos gastos de ' + lbl(p.m) + '.');
     };
-    if (faltaNoVale(pay, data, valor) > 0) abrir(<ValeNaoCobre t={previstoPago(p, pago)} anotar={gravar} voltar={() => abrir(<PagarPrevisto p={p} ja={{ v, dt, pay }} />)} />);
+    if (faltaNoVale(pay, data, valor, desconta) > 0) abrir(<ValeNaoCobre t={previstoPago(p, pago)} anotar={gravar} voltar={() => abrir(<PagarPrevisto p={p} ja={{ v, dt, pay, desconta }} />)} />);
     else gravar();
   };
   return (
@@ -120,7 +121,7 @@ function PagarPrevisto({ p, ja }) {
             {pays.map((x) => <option key={x}>{x}</option>)}
           </select>
         </label>
-        <DicaVale pay={pay} data={dt && arrumarData(dt)} valor={valor} />
+        <DicaVale pay={pay} data={dt && arrumarData(dt)} valor={valor} desconta={desconta} onDesconta={setDesconta} />
         {os.length > 0 && <p className="mu">Dividido como no mês passado: {os.map((o) => o.w + ' ' + R(o.v)).join(', ')}.</p>}
         {dt.slice(0, 7) !== p.m && <p className="mu">Fica nos gastos de {lbl(p.m)}, o mês em que estava previsto.</p>}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />

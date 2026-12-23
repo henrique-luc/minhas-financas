@@ -6,6 +6,9 @@ import { CASH, CORES_PAGAMENTO, MN, R, addM, az, diaNoMes, sum, lbl, mIdx, mkm, 
 import { previstas } from './entradasFixas.js';
 import { gastosPrevistos } from './gastosFixos.js';
 import { acharVale, doBolso } from './vales.js';
+import { abatimentos, fecharConta, pagosPorMes } from './recebidos.js';
+
+export { abatimentos };
 
 // ---------------------------------------------------------------------------
 // Lançamentos
@@ -89,23 +92,22 @@ export function calc(m, rapido) {
   let rec = 0;
   let pen = 0;
   const recLst = [];
-  const contarRecebido = (g) => {
-    rec += g.v;
-    recLst.push({ key: g.key, w: g.w, v: g.v, as: g.as, nomes: g.nomes, date: typeof S.rc[g.key] === 'string' ? S.rc[g.key] : '', atrasoDe: g.m === m ? '' : g.m });
+  // Conta o que foi pago em m (de qualquer mês) e devolve se houve algo
+  const contarRecebidos = (g) => {
+    const l = g.pgs.filter((p) => p.m === m);
+    l.forEach((p) => {
+      rec += p.v;
+      recLst.push({ key: g.key, pg: p.id, w: g.w, v: p.v, as: g.as, nomes: g.nomes, date: p.dt, atrasoDe: g.m === m ? '' : g.m });
+    });
+    return l.length > 0;
   };
   grupos.forEach((g) => {
-    if (g.recebido) {
-      if (g.recebidoEm === m) contarRecebido(g);
-    } else pen += g.v;
+    contarRecebidos(g);
+    pen += g.aberto;
   });
   (rapido ? mesesRecebidosEm(m) : mesesDivididos(addM(m, -1))).forEach((mm) => {
     gruposAReceber(mm).forEach((g) => {
-      if (g.recebido) {
-        if (g.recebidoEm === m) {
-          contarRecebido(g);
-          atrasados.push(g);
-        }
-      } else if (g.v > 0.004 && m <= mesAtual()) atrasados.push(g);
+      if (contarRecebidos(g) || (g.aberto > 0.004 && m <= mesAtual())) atrasados.push(g);
     });
   });
   const oth = {};
@@ -155,9 +157,7 @@ export function calc(m, rapido) {
 //
 // Cada "grupo" é o que uma pessoa deve num mês: os gastos divididos manuais
 // (chave "AAAA-MM|Nome") ou uma assinatura (chave "AAAA-MM|Nome|idAssinatura").
-//   S.rc[chave]    -> data em que foi recebido (ou false)
-//   S.rcMes[chave] -> mês em que entrou nas Entradas, quando recebido depois (atrasado)
-//   S.ab[chave]    -> abatimentos: [{id, v, d, dt}] (valores que você devia à pessoa)
+// O que já foi pago, abatido e o que falta de cada um: src/lib/recebidos.js.
 // ---------------------------------------------------------------------------
 
 // Quantos meses para trás o app procura o que não foi recebido (o mesmo em todas as páginas).
@@ -169,19 +169,10 @@ export function chaveReceber(m, w, as) {
   return as ? m + '|' + w + '|' + as : m + '|' + w;
 }
 
-/** Abatimentos de um grupo */
-export function abatimentos(chave) {
-  return (S.ab && S.ab[chave]) || [];
-}
-
-/** Mês em que um grupo recebido entrou nas Entradas */
-export function recebidoEm(chave) {
-  return (S.rcMes && S.rcMes[chave]) || chave.slice(0, 7);
-}
-
 /**
  * Grupos a receber do mês m.
- * Cada grupo: {key, m, w, as, nomes, itens: [{x, o}], bruto, abat, v (bruto - abatido), recebido, recebidoEm}
+ * Cada grupo: {key, m, w, as, nomes, itens: [{x, o}], bruto} e o que fecharConta() acrescenta
+ * (v = quanto deve, aberto = quanto falta, pgs = pagamentos...).
  */
 export function gruposAReceber(m, sp) {
   if (!sp) sp = inM(m).concat(asTx(m)).filter((x) => x.k === 'fixo' || x.k === 'var');
@@ -200,15 +191,20 @@ export function gruposAReceber(m, sp) {
       if (x.as && g.nomes.indexOf(x.d) < 0) g.nomes.push(x.d);
     });
   });
-  return ordem.map((key) => {
-    const g = G[key];
-    g.bruto = r2(g.bruto);
-    g.abat = r2(sum(abatimentos(key)));
-    g.v = r2(Math.max(0, g.bruto - g.abat));
-    g.recebido = !!S.rc[key];
-    g.recebidoEm = recebidoEm(key);
-    return g;
+  // Pagou, mas os gastos foram apagados ou mudaram de mês: o dinheiro entrou, então continua aparecendo.
+  (pagosPorMes()[m] || []).forEach((key) => {
+    const [, w, as] = key.split('|');
+    if (G[key] || as || !S.rc[key]) return;
+    G[key] = { key, m, w, as: '', nomes: [], itens: [], bruto: 0 };
+    ordem.push(key);
   });
+  return ordem.map((key) => fecharConta(G[key]));
+}
+
+/** O repasse da pessoa w na assinatura a, no mês m: um grupo como os de cima */
+export function repasse(a, w, m, v) {
+  const x = { id: 'as:' + a.id + ':' + m, as: a.id, d: a.n };
+  return fecharConta({ key: chaveReceber(m, w, a.id), m, w, as: a.id, nomes: [a.n], itens: [{ x, o: { w, v } }], bruto: v });
 }
 
 /** Meses até `ate` com algo dividido com alguém, do mais novo ao mais antigo */
@@ -216,6 +212,7 @@ export function mesesDivididos(ate) {
   const desde = addM(ate, -MESES_ATRASO + 1);
   const l = new Set();
   S.tx.forEach((t) => (t.os || t.o) && l.add(t.m || t.date.slice(0, 7)));
+  Object.keys(pagosPorMes()).forEach((m) => l.add(m));
   (S.assin || []).forEach((a) => {
     if (a.ativo === false || !a.desde) return;
     for (let m = a.desde > desde ? a.desde : desde; m <= ate; m = addM(m, 1)) l.add(m);
@@ -225,32 +222,36 @@ export function mesesDivididos(ate) {
 
 /** Meses anteriores a m com algo que só foi recebido em m */
 function mesesRecebidosEm(m) {
-  const l = Object.keys(S.rcMes || {}).filter((k) => S.rcMes[k] === m && S.rc[k] && k.slice(0, 7) < m);
+  const l = Object.keys(S.rcMes || {})
+    .filter((k) => S.rcMes[k] === m)
+    .concat(Object.keys(S.rcPg || {}).filter((k) => S.rcPg[k].some((p) => p.m === m)))
+    .filter((k) => S.rc[k] && k.slice(0, 7) < m);
   return [...new Set(l.map((k) => k.slice(0, 7)))].sort().reverse();
 }
 
 /** Grupos ainda não recebidos até o mês atual, do mais antigo ao mais novo */
 export function gruposPendentes() {
-  return mesesDivididos(mesAtual()).reverse().flatMap((m) => gruposAReceber(m).filter((g) => !g.recebido && g.v > 0.004));
+  return mesesDivididos(mesAtual()).reverse().flatMap((m) => gruposAReceber(m).filter((g) => g.aberto > 0.004));
 }
 
 /**
  * Tudo o que cada pessoa te deve hoje, gastos divididos e assinaturas juntos:
- * { nome: { tot, div, as, it: [{ id, n, par, m, v, abat, as }] } }. O abatimento de um
+ * { nome: { tot, div, as, it: [{ id, n, par, m, v, abat, pago, as }] } }. O abatimento de um
  * grupo desconta dos primeiros itens dele, então a soma dos itens é sempre o total.
+ * pago = quanto deste item a pessoa já pagou.
  */
 export function aReceber() {
   const P = {};
   gruposPendentes().forEach((g) => {
     const p = (P[g.w] = P[g.w] || { tot: 0, div: 0, as: 0, it: [] });
-    p.tot = r2(p.tot + g.v);
-    p[g.as ? 'as' : 'div'] = r2(p[g.as ? 'as' : 'div'] + g.v);
-    let abat = g.abat;
-    g.itens.forEach(({ x, o }) => {
-      const d = Math.min(abat, o.v);
+    p.tot = r2(p.tot + g.aberto);
+    p[g.as ? 'as' : 'div'] = r2(p[g.as ? 'as' : 'div'] + g.aberto);
+    let abat = g.desconto;
+    g.abertos.forEach((a) => {
+      const d = Math.min(abat, a.v);
       abat = r2(abat - d);
-      const v = r2(o.v - d);
-      if (v > 0.004) p.it.push({ id: g.key + '|' + x.id, n: x.d, par: x.par || '', m: g.m, v, abat: r2(d), as: g.as });
+      const v = r2(a.v - d);
+      if (v > 0.004) p.it.push({ id: g.key + '|' + a.x.id, n: a.x.d, par: a.x.par || '', m: g.m, v, abat: r2(d), pago: r2(a.o.v - a.v), as: g.as });
     });
   });
   return P;
@@ -512,7 +513,7 @@ export function mensagemCobranca(a, w, ym) {
   const r = asCalc(a, ym);
   const o = r.os.find((q) => q.w === w);
   if (!o) return null;
-  const v = r2(o.v - sum(abatimentos(chaveReceber(ym, w, a.id))));
+  const v = repasse(a, w, ym, o.v).aberto;
   return (
     'Oi, ' + pnome(w) + '! Passando pra lembrar do pagamento do ' + a.n + ' (' + lbl(ym) + ')' + venceDia(r.cfg.dia) + '. ' +
     (r.cfg.modo === 'rodizio' ? 'Este mês é a sua vez: ' : 'A sua parte: ') + R(v) + '.' +

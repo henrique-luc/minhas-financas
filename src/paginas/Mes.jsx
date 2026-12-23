@@ -7,6 +7,7 @@ import { calc, ofs, ovs } from '../lib/calc.js';
 import { buscarTudo, filtroBusca, nomePagamento, tituloRecebido, textosTx } from '../lib/busca.js';
 import { MN, R, addM, br, hoje, lbl, mesAtual, nomeMes, norm, sum } from '../lib/util.js';
 import { pagar } from '../lib/dividas.js';
+import { desfazerPagamento } from '../lib/recebidos.js';
 import { dividasAPagar } from '../lib/previsao.js';
 import { comanda, comandaAberta, sobraDoMes, xicaraDoMes } from '../lib/coado.js';
 import { limiteDe, limitesDoMes, situacaoLimite, totaisPorCategoria } from '../lib/limites.js';
@@ -23,7 +24,7 @@ import { Conta } from '../ui/Conta.jsx';
 import { XicaraMes } from '../ui/Cafe.jsx';
 import { Comanda, FraseXicara, deveSobrar } from '../ui/Coado.jsx';
 import { LinhaGastoPrevisto, LinhaPrevista } from '../ui/Previstos.jsx';
-import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
+import { QuantoPagou } from '../dialogos/Recebidos.jsx';
 import { LimiteCategoria } from '../dialogos/LimiteCategoria.jsx';
 import Icone from '../ui/Icone.jsx';
 import { IconeCategoria } from '../ui/IconeCategoria.jsx';
@@ -110,7 +111,7 @@ export default function Mes() {
 function juntarBusca(r, cf, ym) {
   const itens = [
     ...cf.t.filter((t) => !t.as).map((t) => ({ id: t.id, data: t.date, v: t.v, t })),
-    ...cf.recLst.map((g) => ({ id: 'rc' + g.key, data: g.date, v: g.v, d: tituloRecebido(g), tag: 'recebido' })),
+    ...cf.recLst.map((g) => ({ id: 'rc' + g.key + g.pg, data: g.date, v: g.v, d: tituloRecebido(g), tag: 'recebido' })),
     ...cf.dvPag.map((x) => ({ id: 'dv' + x.dividaId + x.id, data: x.dt || '', v: x.v, d: nomePagamento(x), tag: 'dívida' })),
     ...cf.prevLst.map((p) => ({ id: 'prev' + p.id, data: p.date, v: p.v, prev: p })),
     ...cf.gprevLst.map((p) => ({ id: 'gprev' + p.id, data: p.date, v: p.v, gprev: p })),
@@ -371,7 +372,7 @@ function Entradas({ c, total, doTipo }) {
   // Entradas lançadas e valores recebidos de outras pessoas, todos na mesma lista (e na mesma ordenação).
   const itens = doTipo('in')
     .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
-    .concat(c.recLst.map((g) => ({ id: g.key, g, d: nomeRecebido(g), date: g.date || '', v: g.v })))
+    .concat(c.recLst.map((g) => ({ id: g.key + g.pg, g, d: nomeRecebido(g), date: g.date || '', v: g.v })))
     .concat((c.prevLst || []).map((p) => ({ id: 'prev' + p.id, p, d: p.d, date: p.date, v: p.v })));
   return (
     <div className="sec" id="sec-in">
@@ -398,7 +399,7 @@ function LinhaRecebido({ g }) {
       <div className="mt"><span className="dt">{g.date ? br(g.date) : '—'}</span></div>
       <span className="v">{R(g.v)}</span>
       <span className="ac">
-        <button className="x ed" aria-label="Editar data" title="Editar data" onClick={() => abrir(<EditarDataRecebimento chave={g.key} />)}><Icone n="editar" /></button>
+        <button className="x ed" aria-label="Corrigir valor ou data" title="Corrigir valor ou data" onClick={() => abrir(<QuantoPagou chave={g.key} id={g.pg} />)}><Icone n="editar" /></button>
         <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
         <button
           className="x ed"
@@ -406,8 +407,7 @@ function LinhaRecebido({ g }) {
           title="Desfazer recebimento"
           onClick={() =>
             ask('Desfazer este recebimento? O valor volta para "a receber" e sai das Entradas.', () => {
-              S.rc[g.key] = false;
-              if (S.rcMes) delete S.rcMes[g.key];
+              desfazerPagamento(g.key, g.pg);
               commit();
             })
           }

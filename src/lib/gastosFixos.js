@@ -124,17 +124,18 @@ export function gastosPrevistos(m, lancamentosDoMes) {
 }
 
 /** O lançamento do gasto previsto p, no mês em que estava previsto */
-export function previstoPago(p, { v, date, pay }) {
+export function previstoPago(p, { v, date, pay, vd }) {
   const os = divisaoPara(p, v);
   return {
     id: uid(), k: 'fixo', date, m: p.m, d: p.d, c: p.c, pay, par: '', v, paid: false, ef: p.id,
-    os: os.length ? os : undefined,
+    os: os.length ? os : undefined, vd,
   };
 }
 
 /** Anota o gasto previsto p como pago. partes = [{ pay, v }] quando o vale não cobriu tudo */
-export function pagarPrevisto(p, { v, date, pay }, partes) {
-  const t = previstoPago(p, { v, date, pay });
+export function pagarPrevisto(p, pago, partes) {
+  const { v, pay } = pago;
+  const t = previstoPago(p, pago);
   if (partes) anotarEmPartes(t, partes);
   else S.tx.push(t);
   // É o mais novo desse gasto: o valor e o pagamento dele valem daqui para a frente.

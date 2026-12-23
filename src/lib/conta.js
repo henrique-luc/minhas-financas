@@ -61,7 +61,7 @@ function adiantados() {
   });
   (S.dividas || []).forEach((dv) => pagamentosDivida(dv).forEach((p) => p.m > cur && !p.ac && (p.dt || '') <= hj && (no(p.m).saiu += p.v)));
   const meses = new Set(Object.keys(S.rc).filter((k) => S.rc[k] && k.slice(0, 7) > cur).map((k) => k.slice(0, 7)));
-  meses.forEach((m) => gruposAReceber(m).forEach((g) => g.recebido && g.recebidoEm > cur && (no(g.recebidoEm).entrou += g.v)));
+  meses.forEach((m) => gruposAReceber(m).forEach((g) => g.pgs.forEach((p) => p.m > cur && (no(p.m).entrou += p.v))));
   return r;
 }
 

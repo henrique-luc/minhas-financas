@@ -2,9 +2,9 @@
 // As contas ficam em src/lib/vales.js; corrigir o saldo, em src/dialogos/Vale.jsx.
 
 import { useState } from 'react';
-import { S, useDados } from '../lib/store.js';
-import { MN, R, R0, addM, br, diaMes, fd, mesAtual, nomeMes } from '../lib/util.js';
-import { primeiroMes, valeHoje, valeNoMes, valesDoMes } from '../lib/vales.js';
+import { S, commit, useDados } from '../lib/store.js';
+import { MN, R, R0, addM, br, diaMes, fd, mesAtual, nomeMes, sum } from '../lib/util.js';
+import { primeiroMes, responder, saldoDoVale, semResposta, valeHoje, valeNoMes, valesDoMes } from '../lib/vales.js';
 import { CorrigirVale } from '../dialogos/Vale.jsx';
 import { Saco } from './Cafe.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
@@ -41,6 +41,31 @@ function textosHoje(h) {
   return { de, frase: <>Dá uns <b>{porDia(h.porDia)} por dia</b> até {dt}, quando entram mais {R(prox.v)}.</>, curta: 'uns ' + porDia(h.porDia) + ' por dia até ' + dt };
 }
 
+const deAntes = (n) => (n === 1 ? '1 compra' : n + ' compras') + ' de antes do cadastro';
+
+/** Compras de antes do cadastro (l): descontam do saldo que a pessoa informou, ou ele já contava com elas? */
+function Pergunta({ vale, l }) {
+  const { toast } = useUI();
+  const uma = l.length === 1;
+  const responde = (desconta) => {
+    responder(vale, l, desconta);
+    commit();
+    toast((desconta ? 'Pronto! O vale tem ' : 'Certo, o saldo continua ') + R(saldoDoVale(vale)) + '.');
+  };
+  return (
+    <div className="vale-dica vale-perg">
+      <p>
+        {uma ? <><b>{l[0].d}</b>, de {diaMes(l[0].date)}, é de antes do dia em que você cadastrou o vale.</> : <><b>{l.length} compras</b> são de antes do dia em que você cadastrou o vale: {l.map((t) => t.d).slice(0, 3).join(', ')}{l.length > 3 && ' e mais ' + (l.length - 3)}.</>}
+        {' '}Descontar <b>{R(sum(l))}</b> do saldo?
+      </p>
+      <div className="vale-resp">
+        <button type="button" className="btn sm" onClick={() => responde(true)}>Descontar</button>
+        <button type="button" className="btn sm" onClick={() => responde(false)}>{uma ? 'Já estava contada' : 'Já estavam contadas'}</button>
+      </div>
+    </div>
+  );
+}
+
 /** O vale num mês que já fechou */
 function textosFechado(x, vale, m) {
   const gastou = 'Gastou ' + R(x.gastou) + ' em ' + mesMin(m) + '.';
@@ -58,7 +83,9 @@ export function Vales({ ym }) {
   const atual = ym === mesAtual();
   const l = valesDoMes(ym).map((vale) => {
     const x = atual ? valeHoje(vale) : valeNoMes(vale, ym);
-    return { vale, x, t: atual ? textosHoje(x) : textosFechado(x, vale, ym) };
+    const perg = atual ? semResposta(vale) : [];
+    const t = perg.length ? { de: 'sem contar ' + deAntes(perg.length), curta: 'falta contar ' + deAntes(perg.length) } : atual ? textosHoje(x) : textosFechado(x, vale, ym);
+    return { vale, x, t, perg };
   });
   if (!l.length) return null;
   const extrato = (vale) => abrir(<Extrato id={vale.id} mes={ym} />);
@@ -76,7 +103,7 @@ export function Vales({ ym }) {
       </section>
     );
   }
-  const [{ vale, x, t }] = l;
+  const [{ vale, x, t, perg }] = l;
   const corrigir = atual && x.est === 'passou';
   return (
     <section className="sec" id="sec-vale" aria-label={vale.n}>
@@ -92,6 +119,7 @@ export function Vales({ ym }) {
           {t.frase && <p>{t.frase}</p>}
         </div>
       </div>
+      {perg.length > 0 && <Pergunta vale={vale} l={perg} />}
     </section>
   );
 }
@@ -103,7 +131,7 @@ const ordinal = (n) => (n === 1 ? '1º' : n);
 function linhaExtrato(i) {
   const menos = '− ' + R(Math.abs(i.v));
   switch (i.tipo) {
-    case 'compra': return [i.t.d, [i.t.c, i.fora ? 'antes do cadastro, não mudou o saldo' : i.depois ? 'ainda não descontou' : ''].filter(Boolean).join(' · '), menos];
+    case 'compra': return [i.t.d, [i.t.c, i.fora ? 'antes do cadastro, não mudou o saldo' : i.depois ? 'ainda não descontou' : i.t.date !== i.dt ? 'compra de ' + br(i.t.date) : ''].filter(Boolean).join(' · '), menos];
     case 'entrou': return ['Entrou no vale', 'todo mês', '+ ' + R(i.v), 'ent'];
     case 'zerou': return ['Zerou o que tinha sobrado', 'este vale não acumula', menos];
     case 'acerto': return ['Saldo corrigido', 'pelo valor que você informou', i.v < 0 ? menos : '+ ' + R(i.v)];
@@ -120,6 +148,7 @@ export function Extrato({ id, mes }) {
   if (!vale) return null;
   const h = valeHoje(vale);
   const x = valeNoMes(vale, m);
+  const perg = semResposta(vale);
   const reabrir = () => abrir(<Extrato id={id} mes={m} />);
   const botoes = vale.arq ? [] : [
     ['Anotar compra', () => abrir(<NovoLancamento pay={vale.n} mes={m} />)],
@@ -135,6 +164,7 @@ export function Extrato({ id, mes }) {
           {h.prox && <div><b>{R(h.prox.v)}</b><small>entram dia {ordinal(+h.prox.dt.slice(8))}</small></div>}
         </div>
       </div>
+      {perg.length > 0 && <Pergunta vale={vale} l={perg} />}
       <div className="vale-mes">
         <button type="button" className="x ed" aria-label="Mês anterior" title="Mês anterior" disabled={m <= primeiroMes(vale)} onClick={() => setM(addM(m, -1))}><Icone n="anterior" /></button>
         <b aria-live="polite">{nomeMes(m)} {m.slice(0, 4)}</b>

@@ -8,6 +8,7 @@ import { avisos } from './lib/avisos.js';
 import { mesParaCoar } from './lib/coado.js';
 import { verCarimbos } from './lib/fidelidade.js';
 import { candidatosARepetir } from './lib/gastosFixos.js';
+import { levarDescontos } from './lib/recebidos.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
 import Icone, { GraoCofre } from './ui/Icone.jsx';
@@ -60,6 +61,11 @@ function Tela() {
     window.addEventListener('focus', conferirMes);
     return () => window.removeEventListener('focus', conferirMes);
   }, []);
+
+  // Mês novo: o desconto que uma pessoa não usou no mês que passou segue para este.
+  useEffect(() => {
+    if (levarDescontos()) commit();
+  }, [voltou]);
 
   // Uma janela de cada vez, depois da pergunta acima: quais dos gastos fixos já anotados se
   // repetem todo mês (uma vez só) e, na virada do mês, a comanda do mês que fechou.

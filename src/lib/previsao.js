@@ -82,8 +82,8 @@ export function aindaPrevisto(m, c = calc(m, true), media = undefined) {
   if (m < cur) return { volta: 0, voltaLst: [], dividas: 0, dividasLst: [], dia: 0 };
   if (media === undefined) media = mediaDia();
   const voltaLst = c.grupos
-    .filter((g) => !g.recebido && g.v > 0.004)
-    .map((g) => ({ w: g.w, v: g.v, itens: g.as ? g.nomes : g.itens.map((i) => i.x.d) }))
+    .filter((g) => g.aberto > 0.004)
+    .map((g) => ({ w: g.w, v: g.aberto, itens: g.as ? g.nomes : g.abertos.map((i) => i.x.d) }))
     .concat(c.gprevLst.flatMap((p) => p.os.map((o) => ({ w: o.w, v: o.v, itens: [p.d] }))));
   const dividasLst = dividasAPagar(m).map((it) => ({ dv: it.dv, v: it.v }));
   if (m === cur) {
