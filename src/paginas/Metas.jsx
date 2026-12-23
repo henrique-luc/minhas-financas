@@ -274,21 +274,21 @@ function QueroComprar() {
       <form className="mt-qc novo-item" aria-label="Adicionar item à lista" onSubmit={adicionar}>
         <span className="mt-mais"><Icone n="mais" tam={14} /></span>
         <input aria-label="O que quer comprar" placeholder="O que quer comprar?" value={f.n} onChange={mudar('n')} />
+        <select aria-label="Prioridade" value={f.p} onChange={mudar('p')}>
+          <option value="Alta">Prioridade alta</option>
+          <option value="Média">Prioridade média</option>
+          <option value="Baixa">Prioridade baixa</option>
+        </select>
         <select aria-label="Quando (opcional)" className={f.q ? '' : 'vz'} value={f.q} onChange={mudar('q')}>
           <option value="">Quando?</option>
           {Array.from({ length: MESES_LISTA }, (_, i) => addM(cur, i)).map((m) => <option key={m} value={m}>{lbl(m)}</option>)}
         </select>
         <input aria-label="Quanto custa" className="v" inputMode="text" placeholder="R$ 0,00" value={f.c} onChange={mudar('c')} onBlur={(e) => { const r = resolverConta(e.target.value); setF((x) => ({ ...x, c: r })); }} />
-        <select aria-label="Prioridade" value={f.p} onChange={mudar('p')}>
-          <option value="Média">Prioridade média</option>
-          <option value="Alta">Prioridade alta</option>
-          <option value="Baixa">Prioridade baixa</option>
-        </select>
         <button className="btn sm">Adicionar</button>
       </form>
       {pend.length > 0 && (
         <div className="mt-qc th">
-          <span /><span>Item</span><span>Quando</span><span className="v">Quanto</span><span /><span />
+          <span /><span>Item</span><span>Prioridade</span><span>Quando</span><span className="v">Quanto</span><span /><span />
         </div>
       )}
       {pend.map((x) => <Item key={x.id} x={x} />)}
@@ -329,8 +329,9 @@ function Item({ x }) {
   return (
     <div className={'mt-qc' + (x.ok ? ' feito' : '')}>
       <input className="chk" type="checkbox" aria-label={'Comprei: ' + x.n} checked={!!x.ok} onChange={marcar} />
-      <span className="mt-qn"><b>{x.n}</b>{!x.ok && <span className={'mt-prio-tag ' + (CLASSE_PRIO[x.p] || 'media')}>{String(x.p || 'Média').toLowerCase()}</span>}</span>
-      <span className="mt-qd">{x.ok ? (x.cdt ? 'comprado em ' + lbl(x.cdt.slice(0, 7)) : 'comprado') : x.dt ? lbl(x.dt.slice(0, 7)) : 'sem data'}</span>
+      <span className="mt-qn"><b>{x.n}</b></span>
+      <span className="mt-qp">{x.ok ? 'Comprado' : <span className={'mt-prio-tag ' + (CLASSE_PRIO[x.p] || 'media')}>{x.p || 'Média'}</span>}</span>
+      <span className="mt-qd">{x.ok ? (x.cdt ? lbl(x.cdt.slice(0, 7)) : '') : x.dt ? lbl(x.dt.slice(0, 7)) : 'sem data'}</span>
       <span className="v">{x.c ? R(x.c) : ''}</span>
       <span className="mt-qm">
         {x.ok ? null : g ? (

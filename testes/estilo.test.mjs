@@ -34,6 +34,17 @@ test('contorno visível nos dois temas (contraste mínimo de 3 para 1)', () => {
   });
 });
 
+test('prioridade em "Quero comprar": texto legível em cada cor, nos dois temas', () => {
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const razao = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const t of [css.match(/:root\{([^}]*)\}/)[1], css.match(/:root\[data-tema="escuro"\]\{([^}]*)\}/)[1]]) {
+    const cor = (n) => t.match(new RegExp('--' + n + ':(#[0-9A-Fa-f]{6})'))[1];
+    for (const [fundo, texto] of [['pri-alta', 'pri-alta-tx'], ['pri-media', 'tinta'], ['pri-baixa', 'tinta']]) {
+      assert.ok(razao(cor(fundo), cor(texto)) >= 4.5, fundo + ': ' + razao(cor(fundo), cor(texto)).toFixed(2));
+    }
+  }
+});
+
 test('todas as páginas têm a mesma largura e as mesmas duas colunas', () => {
   const regras = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, r]) => [sel.trim(), r]);
   const larguras = regras.filter(([sel, r]) => /^main\b/.test(sel) && /max-width/.test(r));

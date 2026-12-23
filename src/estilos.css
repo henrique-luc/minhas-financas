@@ -19,6 +19,7 @@
   --caramelo:#F2A541;--espresso:#2A1A12;--creme:#FBF5EC;--sombra:#2A1A12;
   --entrada:#2457D6;--saida:#B23E0C;--tracejado:#E6D6C4;--foco:#2457D6;--veu:rgba(42,26,18,.5);
   --aviso-suave:#FDEBD3;--saida-suave:#FBDCCB;--verde:#0B7A5E;
+  --pri-alta:#B23E0C;--pri-alta-tx:#FFFFFF;--pri-media:#FFD98A;--pri-baixa:#D3EBDD; /* prioridade em "Quero comprar" */
   --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--ant:#C9B8A8; /* gráficos */
   /* Tamanhos de letra: só estes sete (testes/estilo.test.mjs confere) */
   --t-mini:12px;--t-apoio:14px;--t-texto:16px;--t-titulo:20px;--t-pagina:30px;--t-valor:40px;--t-saldo:56px;
@@ -31,6 +32,7 @@
   --fundo:#1C1410;--superficie:#2A1F19;--leite:#3A2A1F;--tinta:#F6EDE3;--tinta-suave:#C2B1A2;
   --contorno:#8F7867;--sombra:#4A382D;--entrada:#93B3FF;--saida:#FF9C6E;--tracejado:#4A3A30;--foco:#93B3FF;--veu:rgba(0,0,0,.6);
   --aviso-suave:#4A3520;--saida-suave:#4A2A1C;--verde:#5FD3B0;
+  --pri-alta:#FF9C6E;--pri-alta-tx:#2A1A12;--pri-media:#6E4F16;--pri-baixa:#22463B;
   --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--ant:#6E5D50;
   color-scheme:dark;
 }
@@ -1012,38 +1014,45 @@ main.pg-str{padding-bottom:120px}
 .mt-conta .fim{border-top:2px dashed var(--tracejado);padding-top:6px;margin-top:2px;font-weight:700}
 .tipos.mt-prio{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 0}
 /* Quero comprar */
-.mt-qc{display:grid;grid-template-columns:28px minmax(0,1fr) 130px 130px 160px 76px;gap:10px;align-items:center;min-height:52px;border-top:2px dashed var(--tracejado)}
+.mt-qc{display:grid;grid-template-columns:28px minmax(0,1fr) 160px 120px 120px 150px 76px;gap:16px;align-items:center;min-height:52px;border-top:2px dashed var(--tracejado)}
 .mt-qc.th{min-height:24px;border-top:0;font-size:var(--t-mini);font-weight:600;color:var(--tinta-suave)}
 .mt-qc.th+.mt-qc{border-top:0}
 .mt-qc .v{text-align:right;font-weight:700;white-space:nowrap}
 .mt-qc.th .v{font-weight:600}
 .mt-qn{min-width:0;overflow-wrap:anywhere}.mt-qn b{font-weight:600}
-.mt-qd{font-size:var(--t-apoio);color:var(--tinta-suave)}
+.mt-qd,.mt-qp{font-size:var(--t-apoio);color:var(--tinta-suave);white-space:nowrap}
+.mt-pe+.mt-qc{margin-top:12px}
 .mt-qc .ac{display:flex;justify-content:flex-end;gap:2px}.mt-qc .ac .x{min-width:34px;width:34px;padding:0}
 .mt-qc.feito .mt-qn,.mt-qc.feito .v{color:var(--tinta-suave)}
-.mt-prio-tag{display:inline-block;font:700 var(--t-mini)/1.6 var(--f-texto);border:2px solid var(--contorno);border-radius:99px;padding:0 8px;margin-left:8px;vertical-align:1px;background:var(--leite)}
-.mt-prio-tag.alta{background:var(--saida-suave)}
-.mt-prio-tag.baixa{background:transparent;color:var(--tinta-suave);border-color:var(--tracejado)}
-.mt-qc.novo-item{border:2px dashed var(--contorno);border-radius:14px;background:var(--leite);padding:8px 10px 8px 6px;margin:4px 0 8px;min-height:0}
+/* Prioridade: a cor ajuda a achar, a palavra diz qual é. Todas com a mesma largura, para a coluna ficar reta */
+.mt-prio-tag{display:block;width:68px;text-align:center;font:700 var(--t-mini)/1.75 var(--f-texto);border:2px solid var(--contorno);border-radius:99px;color:var(--tinta)}
+.mt-prio-tag.alta{background:var(--pri-alta);color:var(--pri-alta-tx)}
+.mt-prio-tag.media{background:var(--pri-media)}
+.mt-prio-tag.baixa{background:var(--pri-baixa)}
+/* O formulário tem borda e respiro por dentro: a primeira e a última coluna descontam isso,
+   e os campos ficam em cima das colunas da lista */
+.mt-qc.novo-item{grid-template-columns:20px minmax(0,1fr) 160px 120px 120px 150px 64px;border:2px dashed var(--contorno);border-radius:14px;background:var(--leite);padding:8px 10px 8px 6px;margin:4px 0 8px;min-height:0}
+.novo-item>.btn{grid-column:6/-1;justify-self:end}
 .novo-item input,.novo-item select{font-size:var(--t-apoio);min-height:38px;padding:4px 10px;border-radius:10px}
 .novo-item input.v{font-weight:500}
 .novo-item input::placeholder,.novo-item select.vz{color:var(--tinta-suave)}
-.novo-item .btn{min-height:38px;border-radius:10px;border-width:2px;padding:2px 6px;box-shadow:2px 2px 0 var(--sombra)}
+.novo-item .btn{min-height:38px;border-radius:10px;border-width:2px;padding:2px 14px;box-shadow:2px 2px 0 var(--sombra)}
 .mt-mais{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--superficie);border:2px solid var(--contorno)}
-@container (max-width:720px){
-  .mt-qc{grid-template-columns:28px minmax(0,1fr) auto 72px;gap:2px 10px;padding:8px 0}
+@container (max-width:900px){
+  .mt-qc{grid-template-columns:28px auto minmax(0,1fr) auto 72px;gap:4px 10px;padding:8px 0}
   .mt-qc.th{display:none}
   .mt-qc.th+.mt-qc{border-top:0}
   .mt-qc:not(.novo-item)>.chk{grid-area:1/1/3/2}
-  .mt-qc>.mt-qn{grid-area:1/2}
-  .mt-qc>.mt-qd{grid-area:2/2}
-  .mt-qc>span.v{grid-area:1/3}
-  .mt-qc>.mt-qm{grid-area:2/3;justify-self:end}
-  .mt-qc>.ac{grid-area:1/4/3/5}
-  .mt-qc.novo-item{grid-template-columns:24px 1fr 1fr 1.3fr auto;gap:8px;padding:10px}
+  .mt-qc>.mt-qn{grid-area:1/2/2/4}
+  .mt-qc>.mt-qp{grid-area:2/2}
+  .mt-qc>.mt-qd{grid-area:2/3}
+  .mt-qc>span.v{grid-area:1/4}
+  .mt-qc>.mt-qm{grid-area:2/4;justify-self:end}
+  .mt-qc>.ac{grid-area:1/5/3/6}
+  .mt-qc.novo-item{grid-template-columns:24px 1.3fr 1fr 1fr auto;gap:8px;padding:10px}
   .novo-item>:nth-child(2){grid-column:2/-1}
   .novo-item>:nth-child(3){grid-column:2}
-  .novo-item .btn{padding:2px 14px}
+  .novo-item>.btn{grid-column:auto;justify-self:auto}
 }
 /* Metas na janela estreita: "falta" desce para baixo do nome */
 @container (max-width:560px){
@@ -1054,7 +1063,12 @@ main.pg-str{padding-bottom:120px}
   .mt-l>.ac{grid-column:3;grid-row:1/3}
 }
 @container (max-width:480px){
-  .mt-qc.novo-item{grid-template-columns:24px 1fr 1fr}
+  .mt-qc{grid-template-columns:28px 92px minmax(0,1fr) 72px}
+  .mt-qc:not(.novo-item)>.chk{grid-area:1/1/4/2}
+  .mt-qc>span.v{grid-area:3/2;text-align:left}
+  .mt-qc>.mt-qm{grid-area:3/3;justify-self:start}
+  .mt-qc>.ac{grid-area:1/4/4/5}
+  .mt-qc.novo-item{grid-template-columns:24px 1.4fr 1fr}
   .novo-item>:nth-child(5){grid-column:2}
 }
 
