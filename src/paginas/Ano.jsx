@@ -1,17 +1,18 @@
 // Página "Ano": o ano inteiro de uma vez (design system Coffree, versão B).
 // Topo com quanto sobrou; resumo (para onde foi o que entrou + 4 cartões);
-// mês a mês com os meses no azul; guardar e investir; cartões; onde mais gastou;
+// o cartão fidelidade (meses no azul); mês a mês; guardar e investir; cartões; onde mais gastou;
 // divididos; e o que já está comprometido para o ano que vem.
 // As contas ficam em painelAno() (src/lib/ano.js) e resumoAno() (calc.js).
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { jornada } from '../lib/calc.js';
 import { painelAno, variacao } from '../lib/ano.js';
 import { MN, R, ev, lbl, letraSobre, mesAtual, valorCampo } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
 import { TelaVazia, Vazio } from '../ui/comuns.jsx';
+import { CartaoFidelidade } from '../ui/CartaoFidelidade.jsx';
 import Icone from '../ui/Icone.jsx';
+import { IconeCategoria } from '../ui/IconeCategoria.jsx';
 
 const abrev = (m) => MN[+m.split('-')[1] - 1].slice(0, 3).toLowerCase();
 const nome = (m) => MN[+m.split('-')[1] - 1];
@@ -48,9 +49,10 @@ export default function Ano() {
     <>
       <Heroi p={p} y={y} />
       <Resumo p={p} y={y} />
+      {!anoFuturo && <CartaoFidelidade key={y} y={y} />}
       <div className="ano-duas">
         <div className="ano-col">
-          <MesAMes p={p} y={y} />
+          <MesAMes p={p} />
           <Guardar p={p} />
           <Cartoes p={p} />
         </div>
@@ -234,13 +236,12 @@ function Kpi({ cls, nome: n, pct, valor, azul, sub, linhas }) {
 }
 
 const ESTADOS = {
-  azul: ['ok', 'no azul'],
-  vermelho: ['saida', 'no vermelho'],
-  aberto: ['cafe', 'em andamento'],
-  vazio: [null, 'sem lançamentos'],
-  futuro: [null, 'ainda não chegou'],
+  azul: 'no azul',
+  vermelho: 'no vermelho',
+  aberto: 'em andamento',
+  vazio: 'sem lançamentos',
+  futuro: 'ainda não chegou',
 };
-const FASES = ['Apagar o fogo', 'Coar o mês', 'Encher o pote'];
 
 /** Escala do eixo: passos "redondos" (1, 2, 2,5 ou 5 vezes 10^n) */
 function escala(maior) {
@@ -254,8 +255,8 @@ function escala(maior) {
 }
 const rotEixo = (v) => (v >= 1000 ? (v / 1000).toLocaleString('pt-BR') + ' mil' : String(v));
 
-/** Gasto de cada mês (cor = como o mês fechou), a linha do que entrou e os meses no azul */
-function MesAMes({ p, y }) {
+/** Gasto de cada mês (cor = como o mês fechou) e a linha do que entrou */
+function MesAMes({ p }) {
   const { irMes } = useUI();
   const atual = mesAtual();
   const padrao = p.meses.find((x) => x.m === atual) || [...p.meses].reverse().find((x) => x.tem) || p.meses[0];
@@ -263,8 +264,6 @@ function MesAMes({ p, y }) {
   const x = p.meses.find((q) => q.m === sel) || padrao;
   const { topo, marcas } = escala(Math.max(1, ...p.meses.map((q) => Math.max(q.ent, q.gastos))));
   const alt = (v) => (v / topo) * 100 + '%';
-  const j = y === atual.slice(0, 4) ? jornada(atual) : null;
-  const m = p.melhor;
 
   return (
     <section className="sec ano-mam" aria-label="Mês a mês">
@@ -287,7 +286,7 @@ function MesAMes({ p, y }) {
           <i key={v} className="ag-grade" style={{ bottom: (v / topo) * 100 + '%' }} aria-hidden="true" />
         ))}
         {p.meses.map((q) => {
-          const txt = ESTADOS[q.estado][1];
+          const txt = ESTADOS[q.estado];
           return (
             <button
               key={q.m}
@@ -307,17 +306,9 @@ function MesAMes({ p, y }) {
           );
         })}
       </div>
-      <div className="ag-tiles" aria-hidden="true">
+      <div className="ag-nomes" aria-hidden="true">
         <span />
-        {p.meses.map((q) => {
-          const ico = ESTADOS[q.estado][0];
-          return (
-            <span key={q.m} className={q.estado + (q.m === x.m ? ' sel' : '')} title={nome(q.m) + ': ' + ESTADOS[q.estado][1]} onClick={() => irMes(q.m)}>
-              <b>{abrev(q.m)}</b>
-              <i>{ico ? <Icone n={ico} tam={14} /> : ''}</i>
-            </span>
-          );
-        })}
+        {p.meses.map((q) => <span key={q.m} className={q.m === x.m ? 'sel' : undefined}>{abrev(q.m)}</span>)}
       </div>
       <p className="ag-det" aria-live="polite">
         <b>{nome(x.m)}</b>
@@ -338,17 +329,6 @@ function MesAMes({ p, y }) {
         )}
         <button type="button" className="lnk" onClick={() => irMes(x.m)}>abrir no Mês</button>
       </p>
-      <div className="ano-jor">
-        {p.fechados > 0 ? (
-          <span><b className="aj-n">{p.noAzul} de {p.fechados}</b> {p.fechados === 1 ? 'mês fechado' : 'meses fechados'} no azul</span>
-        ) : (
-          <span>Nenhum mês fechou ainda neste ano.</span>
-        )}
-        {m && <span>melhor sequência: <b>{m.n} meses</b> ({abrev(m.de)} a {abrev(m.ate)})</span>}
-        {j && (
-          <span>hoje: <span className="aj-fase">{j.fase} · {FASES[j.fase - 1]}</span></span>
-        )}
-      </div>
     </section>
   );
 }
@@ -511,6 +491,7 @@ function Categorias({ p, y }) {
             return (
               <div key={c.k} className={'ac-item' + (ab ? ' ab' : '')}>
                 <button type="button" className="ac-btn" aria-expanded={ab} onClick={() => setAberta(ab ? null : c.k)}>
+                  <IconeCategoria c={c.k} />
                   <b>{c.k}</b>
                   <span className="ac-v">{R(c.v)}</span>
                   <span className="ac-sub">

@@ -5,12 +5,16 @@
 import { useEffect } from 'react';
 import { save } from '../lib/store.js';
 import { comanda, comandaAberta, pctTexto, verComanda } from '../lib/coado.js';
+import { numeroDoCarimbo } from '../lib/fidelidade.js';
 import { R, hoje, mesAtual, nomeMes } from '../lib/util.js';
 import { Coador, XicaraMes } from './Cafe.jsx';
-import { GraoCofre } from './Icone.jsx';
+import { Carimbo } from './Carimbo.jsx';
 import { useUI } from './contexto.jsx';
 
 const mesMin = (m) => nomeMes(m).toLowerCase();
+
+/** O que vai escrito em volta do carimbo do mês */
+export const textoCarimbo = (m) => 'NO AZUL • ' + nomeMes(m).slice(0, 3).toUpperCase() + ' ' + m.slice(0, 4) + ' • NO AZUL •';
 const menos = (v) => (v > 0.004 ? '− ' : '') + R(v);
 
 /** "Restam 38% do que entrou." x = xicaraDoMes(ym). Frases curtas: no Mês cabem em uma linha. */
@@ -174,7 +178,7 @@ function Aberta({ m }) {
 
 /** O mês coado: como ele fechou */
 function Fechada({ m, sozinha }) {
-  const { fechar, irMes } = useUI();
+  const { fechar, irMes, irPara, tab, setTab } = useUI();
   const x = comanda(m);
   if (!x) return null;
   const sair = () => {
@@ -189,15 +193,28 @@ function Fechada({ m, sozinha }) {
     // Espera o mês novo aparecer na tela
     if (secao) setTimeout(() => document.getElementById(secao)?.scrollIntoView({ block: 'start' }), 60);
   };
+  const verCartao = () => {
+    sair();
+    irPara(m);
+    setTab('ano');
+    setTimeout(() => document.getElementById('sec-fid')?.scrollIntoView({ block: 'center' }), 60);
+  };
+  const n = x.selo ? numeroDoCarimbo(m) : 0;
   return (
     <Papel nome={nomeMes(m) + ' coado'} desenho={<Coador pct={x.xicara.pct} modo={x.xicara.modo} />} sub={azul ? 'Veja como o mês fechou.' : 'Mês novo, xícara nova.'} sozinha={sozinha} sair={sair}>
       <Movimento x={x} />
       <div className="coa-tot">
         <div>
           <span><b>{azul ? 'Sobrou' : 'Faltou'}</b><strong className={azul ? undefined : 'neg'}>{R(Math.abs(x.sobra))}</strong></span>
-          {x.selo && <span className="coa-selo"><GraoCofre tam={26} />mês no azul</span>}
+          {x.selo && <span className="coa-selo"><Carimbo i={+m.slice(5) - 1} texto={textoCarimbo(m)} rotulo="Mês no azul" /></span>}
         </div>
         <p><Fecho x={x} /></p>
+        {n > 0 && (
+          <p className="coa-car">
+            {n === 12 ? <b>Cartão de {m.slice(0, 4)} completo!</b> : <><b>{n}º carimbo</b> do cartão de {m.slice(0, 4)}.</>}
+            {tab !== 'ano' && <>{' '}<button type="button" className="lnk" onClick={verCartao}>Ver o cartão</button></>}
+          </p>
+        )}
       </div>
       {x.falta.length > 0 && (
         <div className="coa-falta">

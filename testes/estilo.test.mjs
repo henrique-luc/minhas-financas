@@ -33,3 +33,13 @@ test('contorno visível nos dois temas (contraste mínimo de 3 para 1)', () => {
     }
   });
 });
+
+test('todas as páginas têm a mesma largura e as mesmas duas colunas', () => {
+  const regras = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, r]) => [sel.trim(), r]);
+  const larguras = regras.filter(([sel, r]) => /^main\b/.test(sel) && /max-width/.test(r));
+  assert.deepEqual(larguras.map(([sel]) => sel), ['main']);
+  // Na janela larga, as grades de página usam --colunas (e não uma divisão própria)
+  for (const g of ['.mes-grade', '.ano-duas', '.mt-grade', '.px-grade']) {
+    assert.ok(regras.some(([sel, r]) => sel === g && r.includes('grid-template-columns:var(--colunas)')), g);
+  }
+});

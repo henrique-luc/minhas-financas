@@ -9,7 +9,9 @@ import {
   renomearCartao, renomearPessoa, trocarCategoria, usoCartoes, usoCategorias,
 } from '../lib/ajustes.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
+import { definirIcone, iconeDe } from '../lib/categorias.js';
 import { copiarTexto } from '../ui/comuns.jsx';
+import { DesenhoCategoria, ICONES_CATEGORIA, IconeCategoria } from '../ui/IconeCategoria.jsx';
 import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
 import Icone from '../ui/Icone.jsx';
 import { useFalhaCopia } from '../ui/AvisoCopia.jsx';
@@ -32,12 +34,14 @@ export default function Ajustes() {
         <Categorias />
       </div>
       <div className="col-lado">
-        <div className="lado-fim">
-          <Aparencia />
-          <SaldoBanco />
-          <Lembrete />
-          <SeusDados />
-          <Sobre />
+        <div className="col-rola">
+          <div className="lado-fim">
+            <Aparencia />
+            <SaldoBanco />
+            <Lembrete />
+            <SeusDados />
+            <Sobre />
+          </div>
         </div>
       </div>
     </div>
@@ -485,11 +489,12 @@ function Categorias() {
     }
   };
   const remover = (c) => {
-    if (uso[c]) abrir(<TrocarCategoria nome={c} remover />);
+    if (uso[c]) abrir(<RemoverCategoria nome={c} />);
     else
       ask('Remover a categoria ' + c + '?', () => {
         S.cats = S.cats.filter((x) => x !== c);
         if (S.lim) delete S.lim[c];
+        if (S.icones) delete S.icones[c];
         commit();
       });
   };
@@ -504,6 +509,7 @@ function Categorias() {
       <div className="aj-cats">
         {lista.map((c) => (
           <div key={c} className={'aj-cat' + (uso[c] ? '' : ' sem')}>
+            <IconeCategoria c={c} />
             <span>
               <b title={c}>{c}</b>
               <small className="mu">{uso[c] ? plural(uso[c], 'lançamento', 'lançamentos') : 'sem uso'}</small>
@@ -512,7 +518,7 @@ function Categorias() {
               <small className="mu" title="As assinaturas entram sempre nesta categoria">fixa</small>
             ) : (
               <span className="ac">
-                <button className="x" title="Renomear" aria-label={'Renomear ' + c} onClick={() => abrir(<TrocarCategoria nome={c} />)}>
+                <button className="x" title="Editar" aria-label={'Editar ' + c} onClick={() => abrir(<EditarCategoria nome={c} />)}>
                   <Icone n="editar" />
                 </button>
                 <button className="x" title="Remover" aria-label={'Remover ' + c} onClick={() => remover(c)}>
@@ -523,47 +529,78 @@ function Categorias() {
           </div>
         ))}
       </div>
-      <p className="mu aj-nota">Renomear muda em todos os lançamentos. Para remover uma categoria em uso, o app pede outra para colocar no lugar.</p>
+      <p className="mu aj-nota">Ao criar uma categoria, o app escolhe o ícone pelo nome. No lápis dá para trocar os dois. Para remover uma categoria em uso, o app pede outra para colocar no lugar.</p>
     </section>
   );
 }
 
-function TrocarCategoria({ nome, remover }) {
+/** Nome e ícone. Escrever o nome de outra categoria junta as duas (e vale o ícone da outra). */
+function EditarCategoria({ nome }) {
+  const { fechar, toast } = useUI();
+  const n = usoCategorias()[nome] || 0;
+  const [v, setV] = useState(nome);
+  const [icone, setIcone] = useState(() => iconeDe(nome));
+  const para = v.trim();
+  const existe = para !== nome && S.cats.includes(para);
+  const salvar = () => {
+    if (!para) return toast('Escreva o nome da categoria.');
+    const trocou = para !== nome;
+    const trocouIcone = icone !== iconeDe(nome);
+    if (trocou) {
+      trocarCategoria(nome, para);
+      S.cats.sort(az);
+    }
+    if (!existe) definirIcone(para, icone);
+    commit();
+    fechar();
+    if (existe) toast(plural(n, 'lançamento passou', 'lançamentos passaram') + ' para ' + para + '.');
+    else if (trocou) toast('Agora é “' + para + '” em todo o app.');
+    else if (trocouIcone) toast('Ícone de ' + nome + ' trocado.');
+  };
+  return (
+    <Dialogo titulo={'Editar ' + nome} botoes={[[existe ? 'Juntar' : 'Salvar', salvar]]}>
+      <label className="fl">
+        Nome
+        <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
+      </label>
+      {!existe && (
+        <>
+          <p className="fl ic-rot">Ícone</p>
+          <div className="ic-grade" role="radiogroup" aria-label="Ícone">
+            {Object.keys(ICONES_CATEGORIA).map((id) => (
+              <button key={id} type="button" role="radio" aria-checked={icone === id} className={icone === id ? 'on' : undefined} aria-label={ICONES_CATEGORIA[id][0]} title={ICONES_CATEGORIA[id][0]} onClick={() => setIcone(id)}>
+                <DesenhoCategoria id={id} tam={24} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="mu">{existe ? 'Já existe “' + para + '”: as duas viram uma só, com o ícone dela.' : n ? 'O nome novo vale em ' + plural(n, 'lançamento', 'lançamentos') + '.' : 'Nenhum lançamento usa esta categoria ainda.'}</p>
+    </Dialogo>
+  );
+}
+
+function RemoverCategoria({ nome }) {
   const { fechar, toast } = useUI();
   const n = usoCategorias()[nome] || 0;
   const outras = S.cats.filter((c) => c !== nome).sort(az);
-  const [v, setV] = useState(remover ? outras[0] || '' : nome);
-  const existe = !remover && v.trim() !== nome && S.cats.includes(v.trim());
-  const salvar = () => {
-    const para = v.trim();
-    if (!para || para === nome) {
-      fechar();
-      return;
-    }
-    trocarCategoria(nome, para);
+  const [v, setV] = useState(outras[0] || '');
+  const remover = () => {
+    if (!v) return fechar();
+    trocarCategoria(nome, v);
     S.cats.sort(az);
     commit();
     fechar();
-    toast(remover || existe ? plural(n, 'lançamento passou', 'lançamentos passaram') + ' para ' + para + '.' : 'Agora é “' + para + '” em todo o app.');
+    toast(plural(n, 'lançamento passou', 'lançamentos passaram') + ' para ' + v + '.');
   };
   return (
-    <Dialogo titulo={remover ? 'Remover ' + nome : 'Renomear ' + nome} botoes={[[remover ? 'Remover' : existe ? 'Juntar' : 'Renomear', salvar]]}>
-      {remover ? (
-        <label className="fl">
-          {plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria. Colocar no lugar:
-          <select value={v} onChange={(e) => setV(e.target.value)}>
-            {outras.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-      ) : (
-        <>
-          <label className="fl">
-            Novo nome
-            <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
-          </label>
-          <p className="mu">{existe ? 'Já existe “' + v.trim() + '”: as duas viram uma só.' : 'Muda em ' + plural(n, 'lançamento', 'lançamentos') + '.'}</p>
-        </>
-      )}
+    <Dialogo titulo={'Remover ' + nome} botoes={[['Remover', remover]]}>
+      <label className="fl">
+        {plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria. Colocar no lugar:
+        <select value={v} onChange={(e) => setV(e.target.value)}>
+          {outras.map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </label>
     </Dialogo>
   );
 }

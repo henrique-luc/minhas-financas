@@ -13,6 +13,7 @@
 
 /* ---------- Cores (tema claro) ---------- */
 :root{
+  --colunas:minmax(0,1.6fr) minmax(360px,1fr);
   --fundo:#FBF5EC;--superficie:#FFFFFF;--leite:#F6E7D3;--tinta:#2A1A12;--tinta-suave:#6B574B;
   --contorno:#2A1A12; /* linhas dos cartões, botões e campos */
   --caramelo:#F2A541;--espresso:#2A1A12;--creme:#FBF5EC;--sombra:#2A1A12;
@@ -46,6 +47,9 @@
 
 /* ---------- Base ---------- */
 *{box-sizing:border-box}
+/* A barra de rolagem fica sempre lá: sem ela, a página curta ficaria mais larga que as outras.
+   (scrollbar-gutter faria isso, mas o Chromium erra o lugar do botão flutuante.) */
+html{overflow-y:scroll}
 html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;background:var(--fundo);color:var(--tinta);font:400 var(--t-texto)/1.45 var(--f-texto);font-variant-numeric:tabular-nums}
 h1,h2,h3,.btn,.tabs button,.seg b,.sg,.big,.b2{font-family:var(--f-titulo)}
@@ -67,8 +71,8 @@ b,strong{font-weight:600}
 .lado .pe{margin-top:auto;padding-top:16px;display:flex;flex-direction:column;gap:2px}
 .pe-btn{display:flex;align-items:center;gap:12px;min-height:40px;padding:6px 14px;border:0;border-radius:14px;background:none;color:var(--tinta-suave);font:600 var(--t-apoio)/1.2 var(--f-texto);cursor:pointer;text-align:left;white-space:nowrap}
 .pe-btn:hover{background:var(--leite);color:var(--tinta)}
-main{width:100%;max-width:1200px;padding:28px 32px 60px}
-main.pg-mes{max-width:1520px} /* o Mês usa duas colunas na janela larga */
+/* Todas as páginas têm a mesma largura e, na janela larga, as mesmas duas colunas (--colunas) */
+main{width:100%;max-width:1520px;padding:28px 32px 60px}
 .cab{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
 .cab p{margin:4px 0 0;color:var(--tinta-suave)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
@@ -91,13 +95,16 @@ main.pg-mes{max-width:1520px} /* o Mês usa duas colunas na janela larga */
 /* Mês: uma coluna na janela estreita, duas na larga */
 .mes-grade{display:flex;flex-direction:column}
 .col-principal{order:2;min-width:0}
-.col-lado{display:contents}
+.col-lado,.col-rola{display:contents}
 .lado-topo{order:1}.lado-fim{order:3}
 @media (min-width:1440px){
-  .mes-grade{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(360px,1fr);gap:0 24px;align-items:start}
+  .mes-grade{display:grid;grid-template-columns:var(--colunas);gap:0 24px;align-items:start}
   .col-principal{order:0;padding-bottom:4px} /* a mesma folga do fim da coluna da direita */
   /* A coluna da direita fica parada enquanto a página rola (rola sozinha se for mais alta que a janela) */
-  .col-lado{display:block;min-width:0;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding:0 8px 4px 0;margin-right:-8px;scrollbar-width:thin}
+  .col-lado{display:block;min-width:0;position:sticky;top:16px;container-type:inline-size}
+  /* A barra dela fica na margem da página: os cartões têm a largura da coluna, com ou sem barra */
+  .col-rola{display:block;width:calc(100cqw + 26px);max-height:calc(100vh - 32px);overflow:hidden auto;padding-bottom:4px;scrollbar-width:thin}
+  .col-rola>*{width:100cqw}
 }
 
 /* ---------- Botões ---------- */
@@ -488,7 +495,7 @@ main.pg-mes{padding-bottom:120px} /* o botão não tampa o fim da lista */
   .importar .dupla{grid-template-columns:1fr}
 }
 /* ---------- Assinaturas ---------- */
-main.pg-str{max-width:1520px;padding-bottom:120px}
+main.pg-str{padding-bottom:120px}
 .g3 .caixa{color:var(--tinta);background:var(--superficie);border:2px solid var(--contorno);border-radius:14px;padding:8px 12px}
 .g3 small{display:block;font-size:var(--t-mini);color:var(--tinta-suave);margin-top:2px}
 .row.as{display:grid;grid-template-columns:minmax(0,1fr) 108px 100px 140px 104px;column-gap:10px;align-items:center;border-left:6px solid var(--c,transparent);padding-left:10px;min-height:58px}
@@ -540,7 +547,6 @@ main.pg-str{max-width:1520px;padding-bottom:120px}
   .row.as>:nth-child(4){grid-column:1/-1;grid-row:2}
 }
 /* Ajustes */
-main.pg-cfg{max-width:1520px}
 .aj .sec-top small{display:block;font-size:var(--t-apoio);margin-top:2px}
 .aj .sec h2{margin:0}
 .aj-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -594,7 +600,7 @@ main.pg-cfg{max-width:1520px}
   .aj-pes{grid-template-columns:40px minmax(0,1fr) auto;row-gap:4px;padding:8px 0}
   .aj-pes>.ac{grid-column:2/-1;grid-row:2;align-items:center}
 }
-.aj-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px}
+.aj-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));column-gap:18px}
 .aj-cat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;min-height:48px;border-top:2px dashed var(--tracejado)}
 .aj-cat b{display:block;font-weight:600;font-size:var(--t-apoio);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aj-cat small{display:block;font-size:var(--t-mini)}
@@ -620,7 +626,6 @@ main.pg-cfg{max-width:1520px}
 .aj-sobre{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .aj-sobre small{display:block;font-size:var(--t-apoio)}
 .aj-versao{font:700 var(--t-titulo) var(--f-titulo)}
-@media(max-width:1100px){.aj-cats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.aj-2,.aj-cats{grid-template-columns:minmax(0,1fr)}.aj-cartao{grid-template-columns:72px minmax(0,1fr)}.aj-cartao .ac{grid-column:1/-1;justify-content:flex-end}.aj-tile{width:72px;height:48px;font-size:var(--t-mini)}.aj-dup{flex-direction:column;align-items:flex-start}}
 /* ---------- Dívidas ---------- */
 .dv-barra{display:block;height:12px;border:2px solid var(--contorno);border-radius:99px;background:var(--leite);overflow:hidden}
@@ -769,12 +774,11 @@ main.pg-cfg{max-width:1520px}
 /* A coluna da direita do Mês rola sozinha e termina acima do botão "Novo lançamento"
    (a mesma folga de 120px do fim da página): assim, no fim da página, ela termina
    na mesma altura da coluna da esquerda. */
-@media (min-width:1440px){.app:has(.fab) .col-lado{max-height:calc(100vh - 136px)}}
+@media (min-width:1440px){.app:has(.fab) .col-rola{max-height:calc(100vh - 136px)}}
 /* O valor ao lado do título não quebra no meio ("R$ 235,00 no / mês"). */
 .sec h2>.mu{white-space:nowrap}
 
 /* ---------- Ano (versão B do design) ---------- */
-main.pg-ano{max-width:1400px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .v-mais{color:var(--saida);font-weight:700}.v-menos{color:var(--entrada);font-weight:700}.v-igual{font-weight:600}
 
@@ -812,7 +816,7 @@ main.pg-ano{max-width:1400px}
 .ano-duas{display:flex;flex-direction:column}
 .ano-col{display:flex;flex-direction:column;min-width:0}
 @media (min-width:1200px){
-  .ano-duas{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(360px,1fr);gap:0 20px;align-items:stretch}
+  .ano-duas{display:grid;grid-template-columns:var(--colunas);gap:0 24px;align-items:stretch}
   .ano-col>.sec:first-child{flex:1 0 auto}
   .ano-mam{display:flex;flex-direction:column}
   .ano-mam .ano-graf{flex:1 0 220px;height:auto;max-height:340px}
@@ -843,24 +847,12 @@ main.pg-ano{max-width:1400px}
 .ag-col.aberto .ag-bar{background:repeating-linear-gradient(135deg,var(--leite) 0 5px,var(--superficie) 5px 10px);border-style:dashed}
 .ag-col.futuro{border-bottom-style:dashed;border-bottom-color:var(--tracejado)}
 .ag-ent{position:absolute;left:2px;right:2px;border-top:3px dashed var(--tinta);z-index:1;pointer-events:none}
-.ag-tiles{display:grid;grid-template-columns:44px repeat(12,minmax(0,1fr));gap:0 4px;margin-top:8px}
-.ag-tiles span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:46px;border:2px solid var(--contorno);border-radius:10px;background:var(--superficie);color:var(--tinta);cursor:pointer;min-width:0}
-.ag-tiles span:first-child{border:0;background:none;min-height:0;cursor:default}
-.ag-tiles b{font:600 var(--t-apoio) var(--f-titulo)}
-.ag-tiles i{display:flex;height:14px}
-.ag-tiles span.azul{background:var(--entrada);color:#fff}
-:root[data-tema="escuro"] .ag-tiles span.azul{color:#1C1410}
-.ag-tiles span.vermelho{background:var(--saida-suave)}.ag-tiles span.vermelho i{color:var(--saida)}
-.ag-tiles span.aberto{border-style:dashed;background:var(--aviso-suave)}
-.ag-tiles span.vazio,.ag-tiles span.futuro{border-style:dashed;border-color:var(--tracejado);color:var(--tinta-suave);background:transparent;cursor:default}
-.ag-tiles span.sel{box-shadow:0 0 0 3px var(--superficie),0 0 0 5px var(--tinta)}
+.ag-nomes{display:grid;grid-template-columns:44px repeat(12,minmax(0,1fr));gap:0 4px;margin-top:6px;font-size:var(--t-mini);font-weight:600;color:var(--tinta-suave);text-align:center}
+.ag-nomes .sel{color:var(--tinta);font-weight:700}
 .ag-det{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:12px 0 0;padding:10px 12px;background:var(--leite);border-radius:12px;font-size:var(--t-apoio);color:var(--tinta-suave)}
 .ag-det>b{color:var(--tinta);font:700 var(--t-texto) var(--f-titulo)}
 .ag-det span b{color:var(--tinta);font-variant-numeric:tabular-nums}
 .ag-det .lnk{margin-left:auto}
-.ano-jor{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:var(--t-apoio);margin-top:12px;padding-top:12px;border-top:2px dashed var(--tracejado)}
-.aj-n{font:700 var(--t-titulo) var(--f-titulo)}
-.aj-fase{font:600 var(--t-apoio) var(--f-titulo);background:var(--leite);border:2px solid var(--contorno);border-radius:99px;padding:2px 12px;box-shadow:2px 2px 0 var(--sombra)}
 /* Guardar e investir */
 .ag-ano{display:flex;align-items:center;gap:14px}
 .ag-ano .bar{flex:1;height:16px}
@@ -943,7 +935,7 @@ main.pg-ano{max-width:1400px}
 .mt-pe{margin:12px 0 0;font-size:var(--t-apoio)}
 .mt-grade,.mt-col{display:flex;flex-direction:column;min-width:0}
 @media (min-width:1200px){
-  .mt-grade{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:0 24px}
+  .mt-grade{display:grid;grid-template-columns:var(--colunas);gap:0 24px}
   .mt-col>.sec:last-child{flex:1 0 auto;display:flex;flex-direction:column} /* as duas colunas terminam juntas */
   .mt-col>.sec:last-child>.mt-barras{flex:1 0 96px} /* e o gráfico ocupa o que sobrar */
 }
@@ -1094,10 +1086,12 @@ main.pg-ano{max-width:1400px}
 .coa-tot>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:6px}
 .coa-tot strong{display:block;font:700 var(--t-valor)/1.1 var(--f-titulo);font-variant-numeric:tabular-nums}
 .coa-tot .neg{color:var(--saida)}
-.coa-selo{display:inline-flex;align-items:center;gap:8px;border:2.5px solid var(--entrada);color:var(--entrada);border-radius:14px;padding:6px 12px;font:700 var(--t-texto)/1.15 var(--f-titulo);transform:rotate(-6deg);white-space:nowrap}
+.coa-selo{flex:none;width:104px;height:104px;margin:-6px 8px -6px 0;color:var(--entrada);animation:bate .34s cubic-bezier(.5,0,.9,.4) .5s backwards}
+.sozinha .coa-selo{animation-delay:3s} /* espera a abertura do programa terminar */
+.coa .coa-car{margin-top:8px}.coa-car b{color:var(--tinta)}
 .coa-falta{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--leite);border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:var(--t-apoio)}
 .coa-falta .btn{flex:none}
-.coa-bt{display:flex;flex-wrap:wrap;gap:12px;border-top:2px dashed var(--tracejado);padding-top:14px}
+.coa-bt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border-top:2px dashed var(--tracejado);padding-top:14px}
 
 /* Desfazer no aviso rápido (2.10.1) */
 #toast:not([hidden]):has(.btn){display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px}
@@ -1127,12 +1121,13 @@ main:has(.tela-vazia) .px-seg{display:none}
 .px-caixas{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 /* Janela larga: gráfico, o que acaba e fora da conta à esquerda; a conta do mês ao lado do gráfico.
    Janela estreita: a conta do mês vem logo depois do gráfico. */
-.px-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:0 20px;align-items:start}
+.px-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;align-items:start}
 .px-grade>*{min-width:0}
 @media (min-width:1100px){
   .px-grade{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto 1fr}
   .px-conta{grid-column:2;grid-row:1/3}
 }
+@media (min-width:1200px){.px-grade{grid-template-columns:var(--colunas)}}
 .px-cols{display:flex;gap:4px}
 .px-col{flex:1 1 0;min-width:0;border:2px solid transparent;background:none;border-radius:14px;padding:8px 0;cursor:pointer;color:var(--tinta);font:600 var(--t-apoio)/1.4 var(--f-texto)}
 .px-col:hover{background:var(--leite)}
@@ -1168,11 +1163,138 @@ label.px-dia{cursor:pointer}
 .px-pe{border-top:2px dashed var(--tracejado);padding-top:14px}
 
 /* ---------- Limite por categoria (cartão de categorias do Mês) ---------- */
-.row.lim{flex-wrap:wrap;gap:4px 8px}
+.lim-c{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .lim-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row.lim .v{margin-left:auto}
 .row.lim .v .lnk,.row.lim .v small{font-size:var(--t-apoio);font-weight:500}
 .row.lim .bar,.row.lim .m{flex:1 0 100%}
+.row.lim>.bic{align-self:flex-start}
 .row.passou .bar i{background:var(--saida)}
 .row.passou .lim-s{color:var(--saida);font-weight:600}
 .row.cat .m .lnk{font-size:var(--t-apoio)}
+
+/* ---------- Ícones das categorias ----------
+   .ci = linha de lista com ícone: uma coluna a mais na frente. Na tabela larga o ícone é um
+   pouco menor; na lista em duas linhas ele ocupa a altura das duas. */
+.bic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--leite);color:var(--tinta)}
+.row.ci.t{grid-template-columns:36px minmax(0,1.2fr) 50px minmax(0,1fr) 104px 54px 100px 68px;padding-top:7px;padding-bottom:7px}
+.row.ci.t3{grid-template-columns:36px minmax(0,1.2fr) 50px minmax(0,1fr) 104px 100px 68px;padding-top:7px;padding-bottom:7px}
+.row.ci.t2{grid-template-columns:36px minmax(0,1fr) 56px 124px 112px}
+.row.ci>.bic{width:36px;height:36px}
+.row.cat.ci{grid-template-columns:36px minmax(0,1.3fr) minmax(0,1.4fr) 42px 104px}
+.row.prev>.bic{opacity:.75}
+@container (max-width:820px){
+  .row.ci.t,.row.ci.t2,.row.ci.t3{grid-template-columns:40px minmax(0,1fr) auto auto;padding:12px 0 12px 12px;row-gap:4px;column-gap:12px}
+  .row.ci>.bic{width:40px;height:40px;grid-column:1;grid-row:1/3;align-self:start}
+  .row.ci>.n{grid-column:2;grid-row:1}
+  .row.ci>.mt{grid-column:2/-1;grid-row:2}
+  .row.ci.t>.v,.row.ci.t2>.v,.row.ci.t3>.v{grid-column:3}.row.ci.t>.ac,.row.ci.t2>.ac,.row.ci.t3>.ac{grid-column:4}
+  .row.ci>.prev-acoes{grid-column:2/-1;margin-top:4px}
+}
+@container (max-width:680px){
+  .row.cat.ci{grid-template-columns:40px minmax(0,1fr) 42px auto;gap:4px 12px}
+  .row.cat.ci>.d{grid-column:2;grid-row:1}.row.cat.ci>.pcn{grid-column:3;grid-row:1}.row.cat.ci>.v{grid-column:4;grid-row:1}
+  .row.cat.ci>.bar{grid-column:2/-1;grid-row:2}
+  .row.cat.ci .d b{white-space:normal;overflow-wrap:anywhere}
+}
+.comp{display:flex;gap:12px;align-items:flex-start}
+.comp>div{flex:1;min-width:0}
+.ac-btn{grid-template-columns:40px minmax(0,1fr) auto;column-gap:12px}
+.ac-btn>.bic{grid-row:1/4;align-self:start}
+.ac-btn>.ac-sub,.ac-btn>.bar{grid-column:2/-1}
+.ac-item.ab .bic{background:var(--superficie)}
+.aj-cat{grid-template-columns:36px minmax(0,1fr) auto;gap:10px}
+.aj-cat .bic{width:36px;height:36px}
+.aj-cat.sem .bic{color:var(--tinta-suave)}
+/* Escolher o ícone (Ajustes) */
+.fl.ic-rot{margin-bottom:4px}
+.ic-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px;margin-bottom:12px}
+.ic-grade button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0;border:2.5px solid transparent;border-radius:12px;background:var(--leite);color:var(--tinta);cursor:pointer}
+.ic-grade button:hover{border-color:var(--tracejado)}
+.ic-grade button.on{border-color:var(--contorno);background:var(--superficie);box-shadow:3px 3px 0 var(--sombra)}
+
+/* ---------- Gastos por dia (cartão de categorias do Mês) ----------
+   As cores da torra são as mesmas nos dois temas, sempre sobre a bandeja clara:
+   no fundo escuro, o dia mais caro sumiria. */
+.segc.q4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dia-band{background:#FBF5EC;color:#2A1A12;border:2px solid var(--contorno);border-radius:16px;padding:10px}
+.dia-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;font-size:var(--t-mini);font-weight:600;color:#6B574B;text-align:center;margin-bottom:4px}
+.dia-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px;height:258px}
+.dia{min-width:0;display:flex;align-items:center;justify-content:center;border:2px solid #2A1A12;border-radius:10px;padding:0;font:600 var(--t-apoio)/1 var(--f-texto);font-variant-numeric:tabular-nums;color:#2A1A12}
+button.dia{cursor:pointer}
+.dia.torra0{background:transparent;border:2px dashed #A58F7D;color:#6B574B}
+.torra1{background:#F0D7AE}.torra2{background:#C88D53}.torra3{background:#85502B}.torra4{background:#36200F}
+.dia.torra3,.dia.torra4{color:#fff}
+.dia.futuro{border-color:transparent;color:#7A6658;font-weight:500}
+.dia.sel{box-shadow:0 0 0 2.5px #FBF5EC,0 0 0 5px #2457D6}
+button.dia:hover{box-shadow:0 0 0 2.5px #FBF5EC,0 0 0 4.5px #A58F7D}
+button.dia.sel:hover{box-shadow:0 0 0 2.5px #FBF5EC,0 0 0 5px #2457D6}
+.dia-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:var(--t-mini);color:var(--tinta-suave)}
+.dia-leg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dia-leg i{flex:none;width:16px;height:16px;border:2px solid var(--contorno);border-radius:5px}
+.dia-det{min-height:128px;margin-top:12px;padding:10px 0;border-top:2px dashed var(--tracejado);font-size:var(--t-apoio)}
+.dia-l{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.dia-l:first-child{font-size:var(--t-texto);padding-top:0}
+.dia-l>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dia-l>:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.dia-pe{border-top:2px dashed var(--tracejado);margin:0;padding-top:10px}
+.dia-conta{margin:6px 0 0}
+
+/* ---------- Cobrar uma pessoa: imagem ou mensagem ---------- */
+.box:has(.cobrar){max-width:800px}
+.cobrar{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:8px 24px;align-items:start}
+.segc.q2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cobrar-im{display:block;width:100%;height:auto;border:2px solid var(--contorno);border-radius:16px;background:#F6E7D3}
+@media (max-width:760px){.cobrar{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Carimbo e cartão fidelidade (página Ano) ----------
+   O cartão é de papel: marrom de um lado e creme do outro, igual nos dois temas. */
+.carimbo{display:block;width:100%;height:100%;overflow:visible}
+@keyframes bate{from{transform:scale(2.1) rotate(14deg);opacity:0}70%{opacity:1}to{transform:none;opacity:1}}
+.fid-w{container-type:inline-size;margin-bottom:20px}
+.fid{display:flex;overflow:hidden;background:#36200F;border:2.5px solid var(--contorno);border-radius:20px;box-shadow:5px 5px 0 var(--sombra)}
+.fid p{margin:0}
+.fid-lado{position:relative;flex:0 0 232px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:20px 22px;background:#36200F;color:#F6EDE3;font-size:var(--t-apoio)}
+.fid-lado h2{margin:0;line-height:1.25}
+.fid-marca{display:flex;align-items:center;gap:8px;font:700 var(--t-titulo)/1 var(--f-titulo)}
+.fid-ano{font:700 var(--t-valor)/1.1 var(--f-titulo)}
+.fid-num b{font:700 var(--t-pagina)/1.1 var(--f-titulo)}
+.fid-cheio{position:absolute;right:12px;top:12px;width:78px;height:78px;color:#F6E7D3}
+.fid-casas{flex:1;min-width:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-content:center;gap:16px 6px;padding:22px 18px 18px;background:#FBF5EC;color:#2A1A12}
+.fid-c{display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0;padding:0;background:none;border:0;font:inherit;color:inherit}
+button.fid-c{cursor:pointer;border-radius:14px}
+.fid-furo{position:relative;display:flex;align-items:center;justify-content:center;width:88px;height:88px;max-width:100%;border:2px dashed #A58F7D;border-radius:50%;color:#CDB9A5;transition:background .12s}
+button.fid-c:hover .fid-furo{background:#F6E7D3}
+.fid-furo .ico{width:42px;height:42px;max-width:60%}
+.fid-c.azul .fid-furo{border-color:#E6D8C6}
+.fid-c.aberto .fid-furo{border:2.5px solid #2A1A12;background:#F6E7D3;color:#2A1A12}
+.fid-c.conferir .fid-furo{border-color:#2A1A12;color:#2A1A12}
+.fid-furo b{font:700 var(--t-pagina)/1 var(--f-titulo)}
+.fid-c.nada .fid-furo{border-color:transparent}
+.fid-furo i{width:14px;border-top:3px solid #A58F7D;border-radius:2px}
+.fid-tinta{position:absolute;inset:-13%;color:#2457D6;opacity:.93;mix-blend-mode:multiply;pointer-events:none}
+.fid-tinta.bate{animation:bate .34s cubic-bezier(.5,0,.9,.4) .45s backwards}
+.fid-l{font-size:var(--t-mini);line-height:1.35;white-space:nowrap;text-align:center}
+.fid-l b{font:600 var(--t-apoio)/1.3 var(--f-titulo)}
+.fid-l>span{margin-left:3px;font-weight:600}
+.fid-l .neg{color:#B23E0C}
+.fid-c.aberto .fid-l>span,.fid-c.conferir .fid-l>span{font-weight:400}
+.fid-c.nada .fid-l b,.fid-c.futuro .fid-l b{color:#7A6658}
+@container (max-width:860px){
+  .fid{flex-direction:column}
+  .fid-lado{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:2px 20px;padding:16px 20px}
+  .fid-marca{grid-column:1/-1;margin-bottom:4px}
+  .fid-ano{font-size:var(--t-pagina)}
+  .fid-num{grid-column:2;text-align:right}
+  .fid-cheio{right:172px;top:14px;width:94px;height:94px}
+  .fid-casas{gap:16px 4px;padding:20px 12px 16px}
+  .fid-furo{width:min(70px,100%);height:auto;aspect-ratio:1}
+  .fid-furo .ico{width:34px;height:34px}
+  .fid-l b{display:block}.fid-l>span{margin:0}
+}
+@container (max-width:440px){
+  .fid-lado{grid-template-columns:minmax(0,1fr)}
+  .fid-num{grid-column:1;text-align:left}
+  .fid-cheio{right:14px}
+  .fid-casas{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

@@ -114,9 +114,11 @@ export default function Dividas() {
           </section>
         </div>
         <div className="col-lado">
-          <div className="lado-fim">
-            <PagamentosMes agenda={agenda} />
-            <Quitadas l={quitadas} />
+          <div className="col-rola">
+            <div className="lado-fim">
+              <PagamentosMes agenda={agenda} />
+              <Quitadas l={quitadas} />
+            </div>
           </div>
         </div>
       </div>

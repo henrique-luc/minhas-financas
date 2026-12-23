@@ -25,7 +25,10 @@ import { LinhaGastoPrevisto, LinhaPrevista } from '../ui/Previstos.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
 import { LimiteCategoria } from '../dialogos/LimiteCategoria.jsx';
 import Icone from '../ui/Icone.jsx';
+import { IconeCategoria } from '../ui/IconeCategoria.jsx';
 import { Jornada } from '../ui/Jornada.jsx';
+import { gastosPorDia } from '../lib/dias.js';
+import { GastosPorDia } from '../ui/Dias.jsx';
 
 function irPara(id) {
   const e = document.getElementById(id);
@@ -82,15 +85,17 @@ export default function Mes() {
           {!todos && (cf.dpx.length + cf.dvPag.length > 0 || (!buscando && dividasAPagar(ym).length > 0)) && <PagamentosDividas c={cf} buscando={buscando} />}
         </div>
         <div className="col-lado">
-          <div className="lado-topo">
-            <Faturas c={c} />
-          </div>
-          {!buscando && (
-            <div className="lado-fim">
-              <Divididos c={c} />
-              <PorCategoria c={c} />
+          <div className="col-rola">
+            <div className="lado-topo">
+              <Faturas c={c} />
             </div>
-          )}
+            {!buscando && (
+              <div className="lado-fim">
+                <Divididos c={c} />
+                <PorCategoria c={c} />
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <BotaoNovoLancamento />
@@ -499,16 +504,18 @@ function Variacao({ agora, antes, nomeAnt }) {
 }
 
 // Tipos de gráfico do cartão de categorias. A escolha fica em S.grafCat
-// ('barras' | 'rosca' | 'comparar'; ausente = barras) e vale para todos os meses.
+// ('barras' | 'rosca' | 'comparar' | 'dias'; ausente = barras) e vale para todos os meses.
 const GRAFICOS = [
   ['barras', 'Barras'],
   ['rosca', 'Rosca'],
   ['comparar', 'Comparar'],
+  ['dias', 'Dias'],
 ];
 const MAX_FATIAS = 5; // a rosca mostra as 5 maiores; o resto vira "Outras"
 
 function PorCategoria({ c }) {
   const { ym, abrir } = useUI();
+  const [tudo, setTudo] = useState(false); // em Dias: contar também contas fixas e parcelas
   const { cat, catm } = totaisPorCategoria(c);
   const mesAnt = addM(ym, -1);
   const cAnt = calc(mesAnt);
@@ -518,6 +525,7 @@ function PorCategoria({ c }) {
   const todas = !!(S.cl && S.cl.catall);
   const tipo = GRAFICOS.some(([k]) => k === S.grafCat) ? S.grafCat : 'barras';
   const total = gastosDoMes(c);
+  const dias = tipo === 'dias' ? gastosPorDia(ym, tudo) : null;
   // Base da porcentagem: o que entrou no mês. Se ainda não entrou nada, ou se os gastos
   // passaram do que entrou, usa o total de gastos (assim nunca passa de 100%).
   const peloQueEntrou = c.ent > 0.004 && c.ent >= total;
@@ -535,22 +543,26 @@ function PorCategoria({ c }) {
     const s = situacaoLimite(usado, lim);
     return (
       <div key={k} className={'row lim' + (s.est === 'passou' ? ' passou' : '')}>
-        <b className="lim-n" title={k}>{k}</b>
-        {s.est && <span className={'bd ' + (s.est === 'passou' ? 'r' : 'y')}>{s.est === 'cheio' ? 'no limite' : s.est}</span>}
-        <span className="v">{R(usado)}{' '}
-          {daqui ? <button type="button" className="lnk" title="Mudar o limite" onClick={() => mudarLimite(k)}>de {R(lim)}</button> : <small className="mu">de {R(lim)}</small>}
-        </span>
-        <div className="bar cb"><i style={{ width: s.pct + '%' }} /></div>
-        <div className="m">
-          <span className="lim-s">{s.est === 'passou' ? 'passou ' + R(-s.resta) : 'restam ' + R(s.resta)}</span>
-          {outros > 0.004 && <span>{R(cat[k])} com a parte dos outros</span>}
-          {ant && usado > 0.004 && <Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} />}
+        <IconeCategoria c={k} />
+        <div className="lim-c">
+          <b className="lim-n" title={k}>{k}</b>
+          {s.est && <span className={'bd ' + (s.est === 'passou' ? 'r' : 'y')}>{s.est === 'cheio' ? 'no limite' : s.est}</span>}
+          <span className="v">{R(usado)}{' '}
+            {daqui ? <button type="button" className="lnk" title="Mudar o limite" onClick={() => mudarLimite(k)}>de {R(lim)}</button> : <small className="mu">de {R(lim)}</small>}
+          </span>
+          <div className="bar cb"><i style={{ width: s.pct + '%' }} /></div>
+          <div className="m">
+            <span className="lim-s">{s.est === 'passou' ? 'passou ' + R(-s.resta) : 'restam ' + R(s.resta)}</span>
+            {outros > 0.004 && <span>{R(cat[k])} com a parte dos outros</span>}
+            {ant && usado > 0.004 && <Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} />}
+          </div>
         </div>
       </div>
     );
   };
   const linha = (k) => limiteDe(k, ym) ? linhaLimite(k) : (
-    <div key={k} className="row cat">
+    <div key={k} className="row cat ci">
+      <IconeCategoria c={k} />
       <div className="d">
         <b>{k}</b>
         <div className="m">
@@ -581,7 +593,8 @@ function PorCategoria({ c }) {
   const barras = visiveis.concat(limites.filter((x) => !visiveis.includes(x.c) && (x.est || !(x.c in cat))).map((x) => x.c));
 
   let corpo;
-  if (!ck.length && !limites.length) corpo = <Vazio>Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</Vazio>;
+  if (dias) corpo = <GastosPorDia key={ym} ym={ym} r={dias} tudo={tudo} setTudo={setTudo} />;
+  else if (!ck.length && !limites.length) corpo = <Vazio>Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</Vazio>;
   else if (tipo === 'rosca') corpo = <Rosca cat={cat} ck={ck} total={total} />;
   else if (tipo === 'comparar') {
     const maior = Math.max(...visiveis.map((k) => Math.max(cat[k], (ant && ant[k]) || 0)), 1);
@@ -594,12 +607,15 @@ function PorCategoria({ c }) {
         {!ant && <p className="mu" style={{ margin: '0 0 6px' }}>Não há gastos em {MN[+mesAnt.split('-')[1] - 1].toLowerCase()} para comparar.</p>}
         {visiveis.map((k) => (
           <div key={k} className="comp" title={k + ': ' + R(cat[k]) + (ant ? ' · antes ' + R(ant[k] || 0) : '')}>
-            <div className="comp-l1"><b>{k}</b><span className="v">{R(cat[k])}</span></div>
-            <div className="comp-barras">
-              <i className="este" style={{ width: (cat[k] / maior) * 100 + '%' }} />
-              <i className="ant" style={{ width: (((ant && ant[k]) || 0) / maior) * 100 + '%' }} />
+            <IconeCategoria c={k} />
+            <div>
+              <div className="comp-l1"><b>{k}</b><span className="v">{R(cat[k])}</span></div>
+              <div className="comp-barras">
+                <i className="este" style={{ width: (cat[k] / maior) * 100 + '%' }} />
+                <i className="ant" style={{ width: (((ant && ant[k]) || 0) / maior) * 100 + '%' }} />
+              </div>
+              {ant && <small><Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} /></small>}
             </div>
-            {ant && <small><Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} /></small>}
           </div>
         ))}
         {verTodas}
@@ -622,9 +638,9 @@ function PorCategoria({ c }) {
     );
 
   return (
-    <Recolhivel id="sec-cat" chave="cat" titulo={<>Gastos por categoria / local <span className="mu">{R(total)}</span></>}>
-      {ck.length > 0 && (
-        <div className="segc" role="group" aria-label="Tipo de gráfico">
+    <Recolhivel id="sec-cat" chave="cat" titulo={dias ? <>Gastos por dia <span className="mu">{R(dias.total)}</span></> : <>Gastos por categoria / local <span className="mu">{R(total)}</span></>}>
+      {(ck.length > 0 || dias) && (
+        <div className="segc q4" role="group" aria-label="Como ver os gastos">
           {GRAFICOS.map(([k, rotulo]) => (
             <button
               key={k}

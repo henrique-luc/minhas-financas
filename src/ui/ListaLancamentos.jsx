@@ -14,6 +14,7 @@ import { apagarLancamento } from '../lib/lixeira.js';
 import { TagMeta } from './MetaPecas.jsx';
 import { EditarLancamento, SomarValor } from '../dialogos/Lancamentos.jsx';
 import Icone from './Icone.jsx';
+import { IconeCategoria } from './IconeCategoria.jsx';
 
 export function ordenar(arr, sort) {
   const valor = (t) => {
@@ -49,7 +50,8 @@ export function CabecalhoLista({ pb }) {
     );
   }
   return (
-    <div className={'row th ' + (pb === 2 ? 't3' : 't')}>
+    <div className={'row th ci ' + (pb === 2 ? 't3' : 't')}>
+      <span />
       <Coluna rotulo="Descrição" chave="d" />
       <div className="mt">
         <Coluna rotulo="Data" chave="date" />
@@ -74,6 +76,9 @@ export function ListaLancamentos({ arr, pb, vazio = '' }) {
   );
 }
 
+/** Na busca, o que não é gasto não tem categoria: usa o ícone do tipo */
+const ICONE_TIPO = { in: 'entrada', inv: 'guardado', divpag: 'dividas' };
+
 export function Linha({ t, s, etiqueta = '' }) {
   const { setTab, abrir, apagou } = useUI();
   const cor = t.pay ? pc(t.pay) : '';
@@ -86,7 +91,8 @@ export function Linha({ t, s, etiqueta = '' }) {
     apagou(t.d || 'Lançamento', desfazer);
   };
   return (
-    <div className={'row ' + (s === 1 ? 't2' : s === 2 ? 't3' : 't')} style={cor ? { '--c': cor } : undefined}>
+    <div className={'row ' + (s === 1 ? 't2' : s === 2 ? 't3 ci' : 't ci')} style={cor ? { '--c': cor } : undefined}>
+      {s !== 1 && <IconeCategoria c={t.c} n={ICONE_TIPO[t.k]} />}
       <span className="n">
         <b>{t.d}{etiqueta && <span className="tag">{etiqueta}</span>}{s === 0 && t.par && <span className="tag tag-par">parcela {t.par}</span>}</b>
         {tirou ? <small>voltou para o saldo do mês</small> : t.k === 'inv' && t.meta && <TagMeta id={t.meta} />}

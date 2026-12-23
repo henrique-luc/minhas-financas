@@ -102,14 +102,6 @@ export function painelAno(y) {
   const parte = ate.filter((x) => x.inv > 0.004 && !(x.meta > 0.004 && x.inv >= x.meta - 0.004)).length;
   const melhorGuardar = ate.reduce((b, x) => (x.inv > 0.004 && (!b || x.inv > b.inv) ? x : b), null);
 
-  // Melhor sequência no azul (com o período)
-  let seq = 0;
-  let melhor = null;
-  r.meses.forEach((x, i) => {
-    seq = x.estado === 'azul' ? seq + 1 : 0;
-    if (seq > 1 && (!melhor || seq > melhor.n)) melhor = { n: seq, de: r.meses[i - seq + 1].m, ate: x.m };
-  });
-
   // Dívidas
   const dvs = S.dividas || [];
   const aindaDeve = dvs.reduce((s, dv) => s + Math.max(0, dividaSaldo(dv)), 0);
@@ -153,7 +145,6 @@ export function painelAno(y) {
     batidas,
     parte,
     melhorGuardar,
-    melhor,
     dividas: { aindaDeve: r2(aindaDeve), livre, semPrevisao, quitadas },
     cats,
     cartoes: Object.keys(cartoes).map((n) => ({ n, v: r2(cartoes[n]), c: (S.cards.find((c) => c.n === n) || {}).c || '#94a3b8' })).sort((a, b) => b.v - a.v),

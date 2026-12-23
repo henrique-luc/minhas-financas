@@ -11,9 +11,10 @@ import { GastoQueVem } from '../dialogos/GastoQueVem.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
 import { Chip } from './comuns.jsx';
 import Icone from './Icone.jsx';
+import { IconeCategoria } from './IconeCategoria.jsx';
 
-/** Entrada fixa ainda não confirmada neste mês */
-export function LinhaPrevista({ p }) {
+/** Entrada fixa ainda não confirmada neste mês. icone: na busca, onde as outras linhas têm um */
+export function LinhaPrevista({ p, icone }) {
   const { abrir, toast } = useUI();
   const confirmar = () => {
     S.tx.push({ id: uid(), k: 'in', date: p.date, m: p.date.slice(0, 7), d: p.d, c: '', pay: '', par: '', v: p.v, paid: false, ef: p.id });
@@ -21,7 +22,8 @@ export function LinhaPrevista({ p }) {
     toast(p.d + ' confirmado nas Entradas. Se o valor veio diferente, ajuste no lápis.');
   };
   return (
-    <div className="row t2 prev">
+    <div className={'row t2 prev' + (icone ? ' ci' : '')}>
+      {icone && <IconeCategoria n="entrada" />}
       <span className="n">
         <b>{p.d}<span className="tag">prevista</span></b>
         <small>todo dia {p.dia} · não entra no saldo até chegar</small>
@@ -42,7 +44,8 @@ export function LinhaGastoPrevisto({ p }) {
   const { abrir } = useUI();
   const outros = ovs(p);
   return (
-    <div className="row t3 prev" style={p.pay ? { '--c': pc(p.pay) } : undefined}>
+    <div className="row t3 ci prev" style={p.pay ? { '--c': pc(p.pay) } : undefined}>
+      <IconeCategoria c={p.c} />
       <span className="n">
         <b>{p.d}<span className="tag">previsto</span></b>
         <small>

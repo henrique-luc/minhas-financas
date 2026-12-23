@@ -138,9 +138,11 @@ export default function Assinaturas() {
           </section>
         </div>
         <div className="col-lado">
-          <div className="lado-fim">
-            <Cobrancas A={A} />
-            <QuemDeve />
+          <div className="col-rola">
+            <div className="lado-fim">
+              <Cobrancas A={A} />
+              <QuemDeve />
+            </div>
           </div>
         </div>
       </div>

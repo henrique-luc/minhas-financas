@@ -30,4 +30,7 @@ contextBridge.exposeInMainWorld("coffree", {
   mudarLembrete: (dias) => ipcRenderer.invoke("mudar-lembrete", dias),
   verificarAtualizacoes: () => ipcRenderer.invoke("verificar-atualizacoes"),
   salvarPlanilha: (nome, texto) => ipcRenderer.invoke("salvar-planilha", nome, texto),
+  // Comanda de cobrança: a imagem (PNG, em bytes) que a tela desenhou
+  copiarImagem: (png) => ipcRenderer.invoke("copiar-imagem", png),
+  salvarImagem: (nome, png) => ipcRenderer.invoke("salvar-imagem", nome, png),
 });

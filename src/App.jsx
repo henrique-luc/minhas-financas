@@ -6,6 +6,7 @@ import { MN, R, mesAtual, sum } from './lib/util.js';
 import { nomesPessoas, temaAtivo } from './lib/ajustes.js';
 import { avisos } from './lib/avisos.js';
 import { mesParaCoar } from './lib/coado.js';
+import { verCarimbos } from './lib/fidelidade.js';
 import { candidatosARepetir } from './lib/gastosFixos.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
@@ -83,6 +84,7 @@ function Tela() {
       S.gasPerg = 1;
       save();
     }
+    if (!S.carimbo && verCarimbos()) save(); // os meses que já passaram não caem de novo no cartão
     const antes = S.coado;
     const m = mesParaCoar();
     if (m) mostrar(<Comanda m={m} sozinha />);

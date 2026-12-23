@@ -56,6 +56,21 @@ export function pctTexto(pct) {
 const usado = (c) => c.t.some((t) => !t.as && !t.par) || c.recLst.length > 0;
 
 /**
+ * Como o mês m fechou (null = não acabou ou não teve nada). É daqui que sai o carimbo, na
+ * comanda e no cartão fidelidade: { sobra, gastos, falta, selo, usado }
+ *   falta = previstos sem confirmar (entra: 1 nas entradas); selo = no azul e sem falta
+ *   usado = a pessoa anotou algo nele (só assinatura e parcela antiga não contam)
+ */
+export function fechamento(m, c = calc(m, true)) {
+  if (m >= mesAtual()) return null;
+  const sobra = sobraDoMes(c);
+  const gastos = r2(sum(c.sp));
+  if (c.ent + c.ret + c.inv + gastos + c.dvOut <= MIN) return null;
+  const falta = c.prevLst.map((p) => ({ ...p, entra: 1 })).concat(c.gprevLst);
+  return { sobra, gastos, falta, selo: sobra >= -MIN && !falta.length, usado: usado(c) };
+}
+
+/**
  * A comanda de um mês que já fechou (null = o mês não acabou ou não teve nada):
  *   entrou, voltou (das metas), saiu = gastos + dividas, guardou, metas (nomes), sobra
  *   pct do que entrou, antes { m, dif } (comparação com o mês anterior), seguidos (meses no azul)
@@ -65,11 +80,10 @@ const usado = (c) => c.t.some((t) => !t.as && !t.par) || c.recLst.length > 0;
 export function comanda(m) {
   if (m >= mesAtual()) return null;
   const c = calc(m, true);
-  const sobra = sobraDoMes(c);
-  const gastos = r2(sum(c.sp));
-  if (c.ent + c.ret + c.inv + gastos + c.dvOut <= MIN) return null;
+  const f = fechamento(m, c);
+  if (!f) return null;
+  const { sobra, gastos, falta, selo } = f;
   const xicara = xicaraDoMes(m, c);
-  const falta = c.prevLst.map((p) => ({ ...p, entra: 1 })).concat(c.gprevLst);
   const inv = c.t.filter((t) => t.k === 'inv' && t.v > 0);
   const mAnt = addM(m, -1);
   const ant = calc(mAnt, true);
@@ -82,7 +96,7 @@ export function comanda(m) {
     seguidos: sobra < -MIN ? 0 : jornada(m).seguidos,
     pesou: maior ? { c: maior, v: r2(catm[maior]) } : null,
     banco: xicara.banco || null,
-    falta, selo: sobra >= -MIN && !falta.length,
+    falta, selo,
   };
 }
 

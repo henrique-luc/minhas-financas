@@ -237,6 +237,7 @@ export function trocarCategoria(de, para) {
     S.lim[para] = S.lim[para] || S.lim[de];
     delete S.lim[de];
   }
+  if (S.icones) delete S.icones[de]; // quem renomeia escolhe o ícone na mesma janela
   S.cats = S.cats.filter((c) => c !== de);
   if (!S.cats.includes(para)) S.cats.push(para);
 }

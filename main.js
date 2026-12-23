@@ -8,7 +8,7 @@
 //  - verifica e instala atualizações sozinho (electron-updater);
 //  - no Windows, lembra quem está há dias sem abrir o programa.
 
-const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, Notification } = require("electron");
+const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, Notification, clipboard, nativeImage } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
@@ -430,6 +430,33 @@ ipcMain.handle("salvar-planilha", async (_e, nome, texto) => {
   });
   if (r.canceled || !r.filePath) return false;
   fs.writeFileSync(r.filePath, texto, "utf8");
+  return true;
+});
+
+// Comanda de cobrança: a tela só manda os bytes da imagem; aqui confere se é mesmo um PNG.
+function pngDaTela(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 8 || bytes.length > 20e6) return null;
+  const b = Buffer.from(bytes);
+  return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? b : null;
+}
+ipcMain.handle("copiar-imagem", (_e, bytes) => {
+  const png = pngDaTela(bytes);
+  const imagem = png && nativeImage.createFromBuffer(png);
+  if (!imagem || imagem.isEmpty()) return false;
+  clipboard.writeImage(imagem);
+  return true;
+});
+ipcMain.handle("salvar-imagem", async (_e, nome, bytes) => {
+  const png = pngDaTela(bytes);
+  if (!png) return false;
+  const base = path.basename(String(nome || "comanda.png")).replace(/[^\w .()-]/g, "");
+  const r = await dialog.showSaveDialog(janela, {
+    title: "Salvar imagem",
+    defaultPath: base.endsWith(".png") ? base : base + ".png",
+    filters: [{ name: "Imagem (PNG)", extensions: ["png"] }],
+  });
+  if (r.canceled || !r.filePath) return false;
+  fs.writeFileSync(r.filePath, png);
   return true;
 });
 
