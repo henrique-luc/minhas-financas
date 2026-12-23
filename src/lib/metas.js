@@ -117,7 +117,8 @@ export function situacao(g) {
     ritmo: nova ? 0 : ritmo,
     nuncaGuardou: !com.length,
     usou: historico(g).some((x) => x.tipo === 'tirou'),
-    pct: g.t > 0 ? Math.min(100, Math.round((tem / g.t) * 100)) : 0,
+    juntou: g.fim ? auge(g) : tem, // o que ela chegou a juntar (depois de usada, o pote mostra isso)
+    pct: g.t > 0 ? Math.min(falta > MIN ? 99 : 100, Math.round((tem / g.t) * 100)) : 0, // 100% só quando chega
     precisa: g.pz && g.pz >= cur ? precisaPorMes(falta, g.pz) : 0,
     chegouEm: chegouEm(g),
   };
@@ -135,6 +136,17 @@ function chegouEm(g) {
     if (antes < g.t - MIN && s >= g.t - MIN) em = x.m;
   });
   return em;
+}
+
+/** O máximo que a meta já teve guardado */
+function auge(g) {
+  let s = 0;
+  return historico(g).reduce((max, x) => Math.max(max, (s = r2(s + x.v))), 0);
+}
+
+/** Quantos grãos o pote mostra. Um grão só completa quando o dinheiro chega nele. */
+export function graosDoPote(v, g, total) {
+  return g.t > 0 ? Math.max(0, Math.min(total, Math.floor((v / g.t) * total + 1e-6))) : 0;
 }
 
 /** Metas que ainda podem receber dinheiro (mais a que já estava escolhida) */

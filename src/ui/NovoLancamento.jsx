@@ -117,8 +117,11 @@ function formInicial(ym) {
   };
 }
 
-/** tipo: já abre nesse tipo. meta: id da meta escolhida em "Guardar" (da página Metas, sempre no mês atual). */
-export function NovoLancamento({ tipo, meta } = {}) {
+/**
+ * tipo: já abre nesse tipo. meta: id da meta escolhida em "Guardar" (da página Metas, sempre no mês atual).
+ * volta: o que abrir depois de anotar, se foi mesmo para essa meta.
+ */
+export function NovoLancamento({ tipo, meta, volta } = {}) {
   const { ym: ymTela, setTab, toast, abrir, fechar } = useUI();
   const ym = meta ? mesAtual() : ymTela;
   const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo ? rascunho.f : { ...formInicial(ym), ...(tipo ? { k: tipo } : {}), ...(meta ? { meta } : {}) }));
@@ -130,9 +133,9 @@ export function NovoLancamento({ tipo, meta } = {}) {
       return n;
     });
   const mudar = (campo, valor) => setF((x) => ({ ...x, [campo]: valor }));
-  const concluir = (msg) => {
+  const concluir = (msg, depois = fechar) => {
     rascunho = null;
-    fechar();
+    depois();
     toast(msg);
   };
 
@@ -255,7 +258,7 @@ export function NovoLancamento({ tipo, meta } = {}) {
     }
     commit();
     if (g) {
-      concluir(guardado(g) >= g.t - 0.004 ? 'A meta ' + g.n + ' chegou! Parabéns!' : 'Anotado! Já soma em ' + g.n + '.');
+      concluir(guardado(g) >= g.t - 0.004 ? 'A meta ' + g.n + ' chegou! Parabéns!' : 'Anotado! Já soma em ' + g.n + '.', g.id === meta ? volta : undefined);
       return;
     }
     concluir(n === 1 ? anotado : 'Anotado! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(destino) + ' até ' + lbl(addM(destino, n - 1)) + '.');

@@ -4,10 +4,11 @@
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { corMeta, desfazerCompra, listaCompras, metaDoItem, metasAbertas, painelMetas, situacao } from '../lib/metas.js';
+import { corMeta, desfazerCompra, graosDoPote, listaCompras, metaDoItem, metasAbertas, painelMetas, situacao } from '../lib/metas.js';
 import { R, addM, ev, lbl, mIdx, mesAtual, resolverConta, uid } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
 import { TelaVazia, Vazio } from '../ui/comuns.jsx';
+import { Pote } from '../ui/Cafe.jsx';
 import { BarrasMeses, TagMeta, mesMin, r0, rs } from '../ui/MetaPecas.jsx';
 import { ChipMeta, ComprouItem, DetalheMeta, EditarItem, ExcluirMeta, FormMeta, TirarDinheiro } from '../dialogos/Metas.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -34,18 +35,12 @@ export default function Metas() {
           <section className="sec" aria-label="Minhas metas">
             <div className="sec-top">
               <h2>Minhas metas</h2>
-              {p.abertas.length > 0 && <span className="mu mt-leg">ritmo = média do que você guardou nos últimos 3 meses</span>}
+              {p.abertas.length > 0 && <span className="mu mt-leg">cada grão no pote = 10%</span>}
             </div>
             {p.abertas.length ? (
               <>
-                <div className="dv-l mt-l th">
-                  <span>Meta</span>
-                  <span>Quanto já guardou</span>
-                  <span className="v">Falta</span>
-                  <span />
-                </div>
                 {p.abertas.map((s) => <LinhaMeta key={s.g.id} s={s} />)}
-                <p className="mu mt-pe">Clique numa meta para ver o histórico, guardar mais ou mudar o valor e o prazo. Ordem: a que chega primeiro em cima.</p>
+                <p className="mu mt-pe">Clique numa meta para ver o histórico, guardar mais ou mudar o valor e o prazo. Ordem: a que chega primeiro em cima. “Você guarda” é a média dos últimos 3 meses.</p>
               </>
             ) : (
               <Vazio titulo="Todas as metas chegaram lá. Um brinde com café!">Crie outra em + Nova meta quando quiser juntar para mais alguma coisa.</Vazio>
@@ -136,19 +131,17 @@ function LinhaMeta({ s }) {
         }
       }}
     >
+      <Pote n={graosDoPote(s.guardado, g, 10)} tam={58} />
       <span className="n">
         <b>{g.n}<ChipMeta s={s} /></b>
+        <span><strong>{rs(s.guardado)}</strong> de {rs(g.t)} ({s.pct}%)</span>
         <small>
           {sub}
           {s.estado === 'passou' && <> · <button type="button" className="lnk" onClick={parar(editar)}>Mudar prazo</button></>}
         </small>
       </span>
-      <span className="dv-prog">
-        <span className="dv-barra"><i style={{ width: s.pct + '%' }} /></span>
-        <span>{rs(s.guardado)} de {rs(g.t)} ({s.pct}%)</span>
-      </span>
       <span className="v dv-falta">
-        {R(s.falta)}
+        <i>falta </i>{R(s.falta)}
         <small>{s.chega ? (s.estado === 'ok' ? 'chega em ' : 'nesse ritmo, ') + lbl(s.chega) : s.estado === 'nova' ? 'previsão em ' + mesMin(addM(mesAtual(), 1)) : 'sem previsão'}</small>
       </span>
       <span className="ac">
@@ -180,7 +173,7 @@ function Concluidas({ l }) {
         return (
           <div key={g.id} className="mt-quit">
             <button type="button" className="dv-quit" onClick={() => abrir(<DetalheMeta id={g.id} />)}>
-              <span className="dv-selo"><Icone n="ok" tam={14} /></span>
+              <Pote n={graosDoPote(s.juntou, g, 10)} tam={44} tampa={corMeta(g)} />
               <span className="cob-n"><b>{g.n}</b><small>{txt}</small></span>
               <span className="v">{R(g.t)}</span>
             </button>

@@ -1,13 +1,14 @@
 // Página "Mês": jornada, saldo, as listas do mês (entradas, gastos, guardado)
 // e, ao lado, faturas, divididos e categorias. Novo lançamento é um botão flutuante.
 
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { calc, ofs, ovs } from '../lib/calc.js';
 import { buscarTudo, filtroBusca, nomePagamento, tituloRecebido, textosTx } from '../lib/busca.js';
 import { MN, R, addM, br, hoje, lbl, mesAtual, nomeMes, norm, sum } from '../lib/util.js';
 import { pagar } from '../lib/dividas.js';
-import { aindaPrevisto, dividasAPagar, sobraPrevista } from '../lib/previsao.js';
+import { dividasAPagar } from '../lib/previsao.js';
+import { comanda, comandaAberta, sobraDoMes, xicaraDoMes } from '../lib/coado.js';
 import { limiteDe, limitesDoMes, situacaoLimite, totaisPorCategoria } from '../lib/limites.js';
 import { useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
@@ -18,6 +19,8 @@ import { BotaoNovoLancamento, NovoLancamento } from '../ui/NovoLancamento.jsx';
 import { Avisos } from '../ui/Avisos.jsx';
 import { BuscaGeral } from '../ui/BuscaGeral.jsx';
 import { Conta } from '../ui/Conta.jsx';
+import { XicaraMes } from '../ui/Cafe.jsx';
+import { Comanda, FraseXicara, deveSobrar } from '../ui/Coado.jsx';
 import { LinhaGastoPrevisto, LinhaPrevista } from '../ui/Previstos.jsx';
 import { EditarDataRecebimento } from '../dialogos/Lancamentos.jsx';
 import { LimiteCategoria } from '../dialogos/LimiteCategoria.jsx';
@@ -61,8 +64,8 @@ export default function Mes() {
   return (
     <>
       <Jornada ym={ym} />
-      {ym === mesAtual() && <Avisos />}
       <Resumo c={c} />
+      {ym === mesAtual() && <Avisos />}
       {/* Duas colunas na janela larga: à esquerda as listas; à direita o que se
           acompanha (fica parada enquanto a página rola). Na janela estreita vira
           uma coluna só: faturas, listas, divididos e categorias. */}
@@ -213,27 +216,25 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
   );
 }
 
+/**
+ * Resumo do mês. Todos os meses têm as mesmas peças nos mesmos lugares e com o mesmo tamanho:
+ * xícara com um botão embaixo, saldo e linhas de apoio; quatro caixas e uma linha de comparação; a faixa do banco.
+ * O que varia de tamanho (a lista do que ainda está previsto) fica na comanda.
+ */
 function Resumo({ c }) {
-  const { ym, abrir } = useUI();
-  const proj = c.saldo - c.emAberto;
+  const { ym, abrir, setTab } = useUI();
+  const proj = sobraDoMes(c);
+  const xicara = xicaraDoMes(ym, c);
   const comFaturas = c.emAberto > 0.004;
   const mesAnt = addM(ym, -1);
   const gAtual = gastosDoMes(c);
   const gAnt = gastosDoMes(calc(mesAnt));
   const atual = mesAtual();
-  // O que ainda deve acontecer (a mesma conta de Próximos meses e do saldo no banco)
-  const p = aindaPrevisto(ym, c);
-  const nomes = (l) => {
-    const u = [...new Set(l)];
-    return u.length > 4 ? u.slice(0, 3).join(', ') + ' e mais ' + (u.length - 3) : u.join(', ');
-  };
-  const previsto = [
-    c.prev > 0.004 && <>entrar <b>{R(c.prev)}</b> ({nomes(c.prevLst.map((x) => x.d))})</>,
-    p.volta > 0.004 && <>receber <b>{R(p.volta)}</b> ({nomes(p.voltaLst.map((x) => x.w))})</>,
-    c.gprev > 0.004 && <>pagar <b>{R(c.gprev)}</b> ({nomes(c.gprevLst.map((x) => x.d))})</>,
-    p.dividas > 0.004 && <>pagar <b>{R(p.dividas)}</b> de dívidas ({nomes(p.dividasLst.map((x) => x.dv.pessoa))})</>,
-    p.dia > 0.004 && <>gastar uns <b>{R(p.dia)}</b> no dia a dia, pela sua média</>,
-  ].filter(Boolean);
+  // Mês em aberto: a comanda diz o que ainda falta e com quanto deve fechar (mesma conta de Próximos meses)
+  const aberta = comandaAberta(ym, c);
+  const deve = aberta && aberta.falta.length > 0;
+  // A caixa de dívidas aparece em todos os meses de quem tem (ou já teve) dívidas
+  const temDividas = c.dvOut > 0.004 || (S.dividas || []).length > 0 || S.tx.some((t) => t.k === 'divpag');
 
   // Comparação curta com o mês anterior (a porcentagem só depois que o mês fecha).
   let comparacao = null;
@@ -241,46 +242,42 @@ function Resumo({ c }) {
     const nomeAnt = MN[+mesAnt.split('-')[1] - 1].toLowerCase();
     if (ym < atual) {
       const pct = ((gAtual - gAnt) / gAnt) * 100;
-      comparacao = (
-        <p>
-          Gastos {Math.abs(pct) < 0.5 ? <b>iguais</b> : <><b>{Math.round(Math.abs(pct))}% {pct > 0 ? 'a mais' : 'a menos'}</b></>} que em {nomeAnt} ({R(gAnt)}).
-        </p>
-      );
+      comparacao = <>Gastos {Math.abs(pct) < 0.5 ? <b>iguais</b> : <><b>{Math.round(Math.abs(pct))}% {pct > 0 ? 'a mais' : 'a menos'}</b></>} que em {nomeAnt} ({R(gAnt)}).</>;
     } else {
-      comparacao = <p>Em {nomeAnt} você gastou <b>{R(gAnt)}</b>{mesAnt < atual ? ' no mês todo' : ''}.</p>;
+      comparacao = <>Em {nomeAnt} você gastou <b>{R(gAnt)}</b>{mesAnt < atual ? ' no mês todo' : ''}.</>;
     }
   }
 
   return (
-    <section className="hero heroi" aria-label="Resumo do mês">
-      <div>
-        <small>{comFaturas ? 'Sobra do mês, depois de pagar as faturas' : 'Saldo do mês'}</small>
-        <div className="big" style={proj < 0 ? { color: 'var(--rd)' } : undefined}>{R(proj)}</div>
-        {comFaturas && (
-          <p className="apoio">
-            Antes das faturas: <b>{R(c.saldo)}</b> · faturas em aberto: <button type="button" className="lnk" onClick={() => irPara('sec-fat')}>{R(c.emAberto)}</button>
-          </p>
-        )}
+    <section className="hero heroi com-xic" aria-label="Resumo do mês">
+      <div className="h-xic">
+        <div className="h-cafe">
+          <XicaraMes pct={xicara.pct} modo={xicara.modo} />
+          {(aberta || comanda(ym)) && <button type="button" className="btn sm" onClick={() => abrir(<Comanda m={ym} />)}>Ver comanda</button>}
+        </div>
+        <div className="h-saldo">
+          <small>{comFaturas ? 'Sobra do mês, depois de pagar as faturas' : 'Saldo do mês'}</small>
+          <div className="big" style={proj < 0 ? { color: 'var(--rd)' } : undefined}>{R(proj)}</div>
+          <p className="apoio"><FraseXicara x={xicara} ym={ym} /></p>
+          {comFaturas && (
+            <p className="apoio">
+              Antes das faturas (<button type="button" className="lnk" title="Ver as faturas em aberto" onClick={() => irPara('sec-fat')}>{R(c.emAberto)}</button>): <b>{R(c.saldo)}</b>
+            </p>
+          )}
+          {deve && <p className="apoio">{deveSobrar(aberta.fim)} <b>{R(Math.abs(aberta.fim))}</b> no fim do mês.</p>}
+        </div>
       </div>
       <div className="h-lado">
-        <div className={'g3' + (c.dvOut > 0.004 ? ' q4' : '')}>
+        <div className={'g3' + (temDividas ? ' q4' : '')}>
           <button type="button" onClick={() => irPara('sec-in')}><b style={{ color: 'var(--entrada)' }}>{R(c.ent)}</b><span>Entrou</span></button>
           <button type="button" onClick={() => irPara('sec-gas')}><b>{R(gAtual)}</b><span>{ym === atual ? 'Gastou até agora' : 'Gastou'}</span></button>
           <button type="button" title={c.inv + c.ret > 0.004 ? 'Ver o que você guardou' : 'Anotar algo guardado'} onClick={() => (c.inv + c.ret > 0.004 ? irPara('sec-inv') : abrir(<NovoLancamento tipo="inv" />))}><b>{R(c.inv)}</b><span>Guardou</span></button>
-          {c.dvOut > 0.004 && (
-            <button type="button" title="Pagamentos de dívidas também saem do saldo" onClick={() => irPara('sec-dv')}><b>{R(c.dvOut)}</b><span>Pagou de dívidas</span></button>
+          {temDividas && (
+            <button type="button" title="Pagamentos de dívidas também saem do saldo" onClick={() => (document.getElementById('sec-dv') ? irPara('sec-dv') : setTab('dividas'))}><b>{R(c.dvOut)}</b><span>Pagou de dívidas</span></button>
           )}
         </div>
-        {comparacao}
-        {c.ret > 0.004 && <p>Voltou das metas para o saldo: <b>{R(c.ret)}</b>.</p>}
-        {previsto.length > 0 && (
-          <p>
-            Ainda previsto: {previsto.map((x, i) => <Fragment key={i}>{i > 0 && (i === previsto.length - 1 ? ' e ' : ', ')}{x}</Fragment>)}. Com isso, o mês fecha com <b>{R(sobraPrevista(c, p))}</b>.
-          </p>
-        )}
-        {proj < 0 && comFaturas && (
-          <p><b>Atenção:</b> contando as faturas em aberto, o saldo fica negativo{c.prev > 0.004 ? ' até as entradas previstas chegarem' : ''}.</p>
-        )}
+        {/* Uma linha só em todos os meses: o que voltou das metas (raro) ou a comparação */}
+        <p className="h-comp">{c.ret > 0.004 ? <>Voltou das metas para o saldo: <b>{R(c.ret)}</b>.</> : comparacao}</p>
       </div>
       <Conta />
     </section>

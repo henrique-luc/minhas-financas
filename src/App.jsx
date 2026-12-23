@@ -5,6 +5,7 @@ import { S, commit, recuperacao, save, useDados, lancamentosMaeComoInvestimento 
 import { MN, R, mesAtual, sum } from './lib/util.js';
 import { nomesPessoas, temaAtivo } from './lib/ajustes.js';
 import { avisos } from './lib/avisos.js';
+import { mesParaCoar } from './lib/coado.js';
 import { candidatosARepetir } from './lib/gastosFixos.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
@@ -15,6 +16,7 @@ import AvisoCopia from './ui/AvisoCopia.jsx';
 import AvisoSalvar from './ui/AvisoSalvar.jsx';
 import { QuaisRepetem } from './ui/Previstos.jsx';
 import Recuperar from './ui/Recuperar.jsx';
+import { Comanda } from './ui/Coado.jsx';
 import Mes from './paginas/Mes.jsx';
 import Proximos from './paginas/Proximos.jsx';
 import Ano from './paginas/Ano.jsx';
@@ -51,17 +53,41 @@ function Tela() {
     abrir(<MigrarMae />);
   }, [abrir]);
 
-  // Uma vez só: quais dos gastos fixos já anotados se repetem todo mês (depois da pergunta acima).
-  const perguntou = useRef(false);
+  // Volta para a janela do app: confere de novo se o mês virou (o programa pode ficar aberto por dias).
+  const [voltou, conferirMes] = useReducer((x) => x + 1, 0);
   useEffect(() => {
-    if (S.gasPerg || perguntou.current || !S.migMae || dialogo) return;
-    perguntou.current = true;
-    if (candidatosARepetir().length) abrir(<QuaisRepetem />);
-    else {
+    window.addEventListener('focus', conferirMes);
+    return () => window.removeEventListener('focus', conferirMes);
+  }, []);
+
+  // Uma janela de cada vez, depois da pergunta acima: quais dos gastos fixos já anotados se
+  // repetem todo mês (uma vez só) e, na virada do mês, a comanda do mês que fechou.
+  const perguntou = useRef(false);
+  const abrindo = useRef(false);
+  useEffect(() => {
+    if (dialogo) {
+      abrindo.current = false;
+      return;
+    }
+    if (abrindo.current || !S.migMae) return;
+    const mostrar = (janela) => {
+      abrindo.current = true;
+      abrir(janela);
+    };
+    if (!S.gasPerg && !perguntou.current) {
+      perguntou.current = true;
+      if (candidatosARepetir().length) {
+        mostrar(<QuaisRepetem />);
+        return;
+      }
       S.gasPerg = 1;
       save();
     }
-  }, [abrir, dialogo]);
+    const antes = S.coado;
+    const m = mesParaCoar();
+    if (m) mostrar(<Comanda m={m} sozinha />);
+    else if (S.coado !== antes) save();
+  }, [abrir, dialogo, voltou]);
 
   // Tema "sistema": redesenha quando o Windows/Mac troca entre claro e escuro.
   const [, redesenhar] = useReducer((x) => x + 1, 0);

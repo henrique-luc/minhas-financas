@@ -5,13 +5,14 @@ import { useState } from 'react';
 import { S, commit, useDados } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import {
-  CORES_META, acharMeta, apagarAnotacao, apagarGuardado, comprarItem, corMeta, corSugerida, criarMeta, excluirMeta, guardado, guardadoAntes,
+  CORES_META, acharMeta, apagarAnotacao, apagarGuardado, comprarItem, corMeta, corSugerida, criarMeta, excluirMeta, graosDoPote, guardado, guardadoAntes,
   historico, metaDoItem, metasAbertas, mudarGuardadoAntes, precisaPorMes, situacao, tirarDaMeta,
 } from '../lib/metas.js';
 import { mesDaCompra } from '../lib/faturas.js';
 import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, sum, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, SelectCategoria } from '../ui/comuns.jsx';
+import { Pote } from '../ui/Cafe.jsx';
 import { BarrasMeses, mesMin, r0, rs } from '../ui/MetaPecas.jsx';
 import { NovoLancamento } from '../ui/NovoLancamento.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -64,6 +65,7 @@ function Opcoes({ rotulo, nome, valor, onChange, itens }) {
 // ---------------------------------------------------------------------------
 
 const LINHAS_HISTORICO = 5;
+const POTE = 20; // grãos no pote grande
 
 function deOnde(x) {
   const outra = x.tr && acharMeta(x.tr);
@@ -77,7 +79,8 @@ function deOnde(x) {
   }
 }
 
-export function DetalheMeta({ id }) {
+/** antes: quanto tinha antes de "Guardar agora", para os grãos novos caírem no pote */
+export function DetalheMeta({ id, antes }) {
   useDados();
   const { abrir, ask } = useUI();
   const [todos, setTodos] = useState(false);
@@ -85,6 +88,8 @@ export function DetalheMeta({ id }) {
   if (!g) return null;
   const s = situacao(g);
   const cur = mesAtual();
+  const usada = s.estado === 'usada';
+  const n = graosDoPote(s.juntou, g, POTE);
   const volta = () => abrir(<DetalheMeta id={id} />);
   const hist = historico(g).reverse();
   const vis = todos ? hist : hist.slice(0, LINHAS_HISTORICO);
@@ -103,15 +108,19 @@ export function DetalheMeta({ id }) {
 
   const tirar = [s.estado === 'chegou' ? 'Usar o dinheiro' : 'Tirar dinheiro', () => abrir(<TirarDinheiro id={id} volta={volta} tudo={s.estado === 'chegou'} />)];
   const botoes = [];
-  if (s.estado !== 'usada' && s.estado !== 'chegou') botoes.push(['Guardar agora', () => abrir(<NovoLancamento tipo="inv" meta={id} />)]);
+  if (s.estado !== 'usada' && s.estado !== 'chegou') botoes.push(['Guardar agora', () => abrir(<NovoLancamento tipo="inv" meta={id} volta={() => abrir(<DetalheMeta id={id} antes={s.guardado} />)} />)]);
   if (s.guardado > 0.004) botoes.push(tirar);
 
   return (
     <Dialogo titulo={g.n} cancelar="Fechar" botoes={botoes} extra={['Editar meta', () => abrir(<FormMeta id={id} volta={volta} />)]}>
       <div className="dv-det mt-det" style={{ '--c': corMeta(g) }}>
-        <div>
-          <div className="mt-tot"><b>{R(s.guardado)}</b><span className="mu">de {R(g.t)} · {s.pct}%</span></div>
-          <span className="dv-barra"><i style={{ width: s.pct + '%' }} /></span>
+        <div className="mt-pote">
+          <Pote n={n} total={POTE} tam={168} tampa={usada || s.estado === 'chegou' ? corMeta(g) : undefined} de={antes === undefined ? n : graosDoPote(antes, g, POTE)} />
+          <div>
+            <b>{R(s.juntou)}</b>
+            <span className="mu">{usada ? 'juntados para esta meta' + (s.usou ? ', já usados' : '') : 'de ' + R(g.t) + ' · ' + s.pct + '%'}</span>
+            {!usada && <p>{s.estado === 'chegou' ? 'O pote encheu!' : <>Cada grão vale {rs(g.t / POTE)}. {POTE - n === 1 ? 'Falta 1' : 'Faltam ' + (POTE - n)} para encher o pote.</>}</p>}
+          </div>
         </div>
         {s.falta > 0.004 && s.estado !== 'usada' && (
           <div className="mt-kpi">

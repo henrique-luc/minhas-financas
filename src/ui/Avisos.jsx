@@ -1,4 +1,4 @@
-// Caixa de avisos no topo do mês atual: o que vence, o que ficou para trás e o que
+// Caixa de avisos do mês atual, logo abaixo do resumo: o que vence, o que ficou para trás e o que
 // vai ser cobrado amanhã. As contas ficam em src/lib/avisos.js.
 
 import { S, commit, useDados } from '../lib/store.js';

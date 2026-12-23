@@ -14,12 +14,12 @@ function textos(j) {
     j.fase > 1
       ? 'Saiu do vermelho.'
       : j.proj < -0.004
-        ? 'Faltam ' + R(-j.proj) + ' para o mês sair do vermelho.'
+        ? 'Faltam ' + R(-j.proj) + ' para o azul.'
         : j.semCombinado < 0.005
-          ? 'Falta pagar ' + R(j.atrasada) + ' de dívida atrasada.'
+          ? 'Pagar ' + R(j.atrasada) + ' de dívida atrasada.'
           : j.atrasada < 0.005
-            ? 'Falta quitar ou combinar um valor por mês para ' + R(j.semCombinado) + ' de dívidas.'
-            : 'Falta resolver ' + R(j.divida) + ' de dívidas atrasadas ou sem valor combinado.';
+            ? 'Combinar como pagar ' + R(j.semCombinado) + '.'
+            : 'Resolver ' + R(j.divida) + ' de dívidas.';
   const coar =
     j.fase > 2
       ? meses(j.seguidos) + ' seguidos no azul.'
@@ -30,7 +30,7 @@ function textos(j) {
   if (j.fase === 3) {
     if (j.meta < 0.005) pote = 'Guardar 10% do que entra no mês.';
     else if (j.guardado >= j.meta - 0.004) pote = 'Guardou ' + R(j.guardado) + ': meta de 10% batida!';
-    else pote = 'Guardou ' + R(j.guardado) + ' de ' + R(j.meta) + ' (10% das entradas).';
+    else pote = 'Guardou ' + R(j.guardado) + ' dos 10% (' + R(j.meta) + ').';
   }
   return [fogo, coar, pote];
 }
@@ -52,8 +52,9 @@ export function Jornada({ ym }) {
             <b>
               {est === 'feita' && <Icone n="ok" tam={16} />}
               {n} · {nome}
+              {est === 'atual' && <em>Você está aqui</em>}
             </b>
-            <span>{est === 'atual' ? 'Você está aqui. ' : ''}{txt[i]}</span>
+            <span>{txt[i]}</span>
           </li>
         );
       })}

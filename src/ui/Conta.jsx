@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { anotarDiferenca, contaHoje, contaNoMes, informarConta } from '../lib/conta.js';
-import { R, ev, lbl, mesAtual, nomeMes, resolverConta, valorCampo } from '../lib/util.js';
+import { R, ev, lbl, nomeMes, resolverConta, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from './contexto.jsx';
 
 export function Conta() {
@@ -12,7 +12,6 @@ export function Conta() {
   if (S.contaOff) return null;
   const c = contaNoMes(ym);
   if (!c) {
-    if (ym !== mesAtual()) return null;
     const dispensar = () => {
       S.contaOff = 1;
       commit();
@@ -31,7 +30,7 @@ export function Conta() {
       </div>
     );
   }
-  if (c.antes) return <p className="conta-antes">O saldo no banco começa a valer em {lbl(c.antes)}, quando você informou.</p>;
+  if (c.antes) return <p className="conta vazia"><span>O saldo no banco começa a valer em {lbl(c.antes)}, quando você informou.</span></p>;
   const mes = nomeMes(ym).toLowerCase();
   const textos = {
     atual: [['No banco hoje', c.hoje], ['Deve terminar ' + mes + ' com', c.fim]],
