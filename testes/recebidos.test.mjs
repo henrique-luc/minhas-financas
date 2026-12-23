@@ -9,7 +9,7 @@ import { buscarTudo } from '../src/lib/busca.js';
 import { acertar } from '../src/lib/dividas.js';
 import { aindaPrevisto } from '../src/lib/previsao.js';
 import {
-  abatimentos, corrigirPagamento, descontar, desfazerPagamento, faltaCom, grupoDe, incluirNoPagamento, levarDescontos, ondeDescontar, receber, seDividir, tirarDescontos,
+  abatimentos, corrigirPagamento, descontar, desfazerPagamento, faltaCom, grupoDe, incluirNoPagamento, itensDoPagamento, levarDescontos, ondeDescontar, receber, seDividir, tirarDescontos, valorDosItens,
 } from '../src/lib/recebidos.js';
 
 afterEach(voltarRelogio);
@@ -138,6 +138,61 @@ test('lápis: pagou outro valor, e o resto fica em aberto na ordem em que foi an
   // Dado de antes com um item que entrou depois: corrigir o valor deixa o último em aberto
   corrigirPagamento(g, pg, { v: 216, dt: '2026-12-11' });
   assert.deepEqual(nomes(grupoDe(DEZ).abertos), [['Padaria', 30]]);
+});
+
+test('lápis: um gasto do meio da lista não foi pago (já estava marcado antes da 2.17)', () => {
+  // Marca da 2.16 com tudo junto, e abatimentos: Luz entrou depois, mas nasceu paga
+  const S = jaPagouDezembro();
+  dados(JSON.parse(JSON.stringify({ ...S, rcPg: undefined, ab: { [DEZ]: [{ id: 'a1', v: 50, d: 'Mercado', dt: '2026-12-09' }] } })));
+  let g = grupoDe(DEZ);
+  const p = g.pgs[0];
+  const [mercado, farmacia, feira] = g.itens.map((q) => q.x.id);
+  assert.deepEqual([p.v, g.aberto, calc('2026-12').rec], [166, 0, 166]);
+  // Desmarcar a Farmácia (42) tira só ela do valor
+  const l = itensDoPagamento(g, p.id, p.v, p.itens.map((q) => q.x.id));
+  assert.deepEqual(l.map((q) => [q.x.d, q.cheio, q.pago]), [['Mercado', 96, 96], ['Farmácia', 42, 42], ['Feira', 78, 78]]);
+  const v = valorDosItens(g, p.id, l.filter((q) => q.x.id !== farmacia));
+  assert.equal(v, 124);
+  corrigirPagamento(g, p.id, { v, dt: '2026-12-10', marcados: [mercado, feira] });
+  g = grupoDe(DEZ);
+  assert.deepEqual([g.pago, g.aberto, nomes(g.abertos), nomes(g.pgs[0].itens)], [124, 42, [['Farmácia', 42]], [['Mercado', 96], ['Feira', 78]]]);
+  assert.deepEqual([g.abertos[0].sit, g.pgs[0].abats.map((a) => a.v), g.desconto], ['parte', [50], 0]);
+  assert.deepEqual([calc('2026-12').rec, aReceber().Ana.it.map((x) => [x.n, x.v])], [124, [['Farmácia', 42]]]);
+  // Abrir de novo mostra a Farmácia desmarcada; digitar mais do que os marcados cobre o que sobrou
+  const ids = g.pgs[0].itens.map((q) => q.x.id);
+  assert.deepEqual(itensDoPagamento(g, p.id, 124, ids).map((q) => q.pago), [96, 0, 78]);
+  assert.deepEqual(itensDoPagamento(g, p.id, 134, ids).map((q) => q.pago), [96, 10, 78]);
+  assert.deepEqual(itensDoPagamento(g, p.id, 100, ids).map((q) => q.pago), [96, 0, 54]);
+  // Pagou depois: dois pagamentos, e o primeiro só mexe no que é dele
+  receber(g, '2026-12', '2026-12-23');
+  g = grupoDe(DEZ);
+  assert.deepEqual([g.aberto, g.pgs.map((q) => q.v), itensDoPagamento(g, p.id, 124, ids).map((q) => q.x.d)], [0, [124, 42], ['Mercado', 'Feira']]);
+  // Marcar de volta, com tudo num pagamento só
+  desfazerPagamento(DEZ, g.pgs[1].id);
+  g = grupoDe(DEZ);
+  const todos = itensDoPagamento(g, p.id, 124, ids);
+  corrigirPagamento(g, p.id, { v: valorDosItens(g, p.id, todos), dt: '2026-12-10', marcados: todos.map((q) => q.x.id) });
+  assert.deepEqual([grupoDe(DEZ).aberto, grupoDe(DEZ).pago], [0, 166]);
+});
+
+test('lápis: marcar também o que foi anotado depois; desmarcado, ele continua como "anotado depois"', () => {
+  const S = jaPagouDezembro();
+  S.tx.push(parte('Padaria', 30, '2026-12-22'));
+  let g = grupoDe(DEZ);
+  const p = g.pgs[0].id;
+  const id = (d) => g.itens.find((q) => q.x.d === d).x.id;
+  const todos = itensDoPagamento(g, p, 216, g.pgs[0].itens.map((q) => q.x.id));
+  assert.deepEqual(todos.map((q) => q.pago), [96, 42, 78, 0]);
+  corrigirPagamento(g, p, { v: valorDosItens(g, p, todos), dt: '2026-12-10', marcados: todos.map((q) => q.x.id) });
+  g = grupoDe(DEZ);
+  assert.deepEqual([g.pago, g.aberto], [246, 0]);
+  corrigirPagamento(g, p, { v: 204, dt: '2026-12-10', marcados: [id('Mercado'), id('Feira'), id('Padaria')] });
+  assert.deepEqual(grupoDe(DEZ).abertos.map((a) => [a.x.d, a.v, a.sit]), [['Farmácia', 42, 'parte']]);
+  // Trocar um gasto por outro sem mudar o valor também vale
+  S.tx.push(parte('Luz', 42, '2026-12-23'));
+  g = grupoDe(DEZ);
+  corrigirPagamento(g, p, { v: 204, dt: '2026-12-10', marcados: [id('Farmácia'), id('Feira'), id('Padaria')] });
+  assert.deepEqual(grupoDe(DEZ).abertos.map((a) => [a.x.d, a.v, a.sit]), [['Mercado', 42, 'parte'], ['Luz', 42, 'depois']]);
 });
 
 test('gasto já pago que aumentou: só a diferença; que diminuiu: desconta no mês seguinte', () => {
@@ -355,9 +410,9 @@ test('milhares de combinações: nenhum real aparece nem some', () => {
       const chave = m + '|Ana';
       const g = grupoDe(chave);
       const v = (sorteio(9000) + 50) / 100;
-      const qual = sorteio(10);
+      const qual = sorteio(11);
       const t = S.tx[sorteio(S.tx.length || 1)];
-      feito.push(qual);
+      feito.push(qual.toString(11));
       if (qual <= 1) S.tx.push(parte('Gasto ' + passo, v, m + '-05', { m }));
       else if (qual === 2 && t) t.os[0].v = v;
       else if (qual === 3 && t) S.tx = S.tx.filter((x) => x !== t);
@@ -367,6 +422,17 @@ test('milhares de combinações: nenhum real aparece nem some', () => {
       else if (qual === 7 && g && g.aberto > 0.02) S.ab = { ...S.ab, [chave]: abatimentos(chave).concat({ id: 'a' + passo, v: Math.round(g.aberto * 50) / 100, d: '', dt: '2027-02-10' }) };
       else if (qual === 8 && g && g.aMais > 0.004) descontar(g);
       else if (qual === 9) levarDescontos();
+      else if (qual === 10 && g && g.pgs.length) {
+        // Escolhe os gastos pagos no lápis: os marcados ficam pagos inteiros
+        const p = g.pgs[sorteio(g.pgs.length)];
+        const l = itensDoPagamento(g, p.id, p.v, p.itens.map((q) => q.x.id)).filter(() => sorteio(3));
+        const novo = valorDosItens(g, p.id, l);
+        if (novo > 0.004) {
+          corrigirPagamento(g, p.id, { v: novo, dt: '2027-02-11', marcados: l.map((q) => q.x.id) });
+          const y = grupoDe(chave);
+          if (!y.descontos.length && !abatimentos(chave).length) assert.ok(!y.abertos.some((a) => l.some((q) => q.x.id === a.x.id)), 'rodada ' + rodada + ', passos ' + feito.join('') + ' (marcado e em aberto)');
+        }
+      }
 
       const onde = 'rodada ' + rodada + ', passos ' + feito.join('');
       let saldo = 0;

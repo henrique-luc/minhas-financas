@@ -77,7 +77,7 @@ export default function Mes() {
           uma coluna só: faturas, listas, divididos e categorias. */}
       <div className="mes-grade">
         <div className="col-principal">
-          {mostrar(doTipo('in').length + cf.recLst.length + cf.prevLst.length) && <Entradas c={cf} total={c.ent} doTipo={doTipo} />}
+          {mostrar(doTipo('in').length + cf.recLst.length + cf.prevLst.length) && <Entradas c={cf} total={c.ent} doTipo={doTipo} buscando={buscando} />}
           <Gastos c={cf} buscando={buscando} achados={achados} geral={geral} todos={todos} setEscopo={setEscopo} abrirMes={abrirMes} />
           {!todos && doTipo('inv').length > 0 && (
             <div className="sec" id="sec-inv">
@@ -367,20 +367,42 @@ function Faturas({ c }) {
   );
 }
 
-function Entradas({ c, total, doTipo }) {
+const CURTA = 6; // linhas das Entradas quando há muitas, até a pessoa clicar em "Ver todas"
+
+function Entradas({ c, total, doTipo, buscando }) {
   const { sort } = useUI();
   // Entradas lançadas e valores recebidos de outras pessoas, todos na mesma lista (e na mesma ordenação).
-  const itens = doTipo('in')
-    .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
-    .concat(c.recLst.map((g) => ({ id: g.key + g.pg, g, d: nomeRecebido(g), date: g.date || '', v: g.v })))
-    .concat((c.prevLst || []).map((p) => ({ id: 'prev' + p.id, p, d: p.d, date: p.date, v: p.v })));
+  const itens = ordenar(
+    doTipo('in')
+      .map((t) => ({ id: t.id, t, d: t.d, date: t.date, v: t.v }))
+      .concat(c.recLst.map((g) => ({ id: g.key + g.pg, g, d: nomeRecebido(g), date: g.date || '', v: g.v })))
+      .concat((c.prevLst || []).map((p) => ({ id: 'prev' + p.id, p, d: p.d, date: p.date, v: p.v }))),
+    sort
+  );
+  // Com muitas, mostra as mais novas (ou as primeiras da ordem escolhida). As previstas, que pedem um clique, aparecem sempre.
+  const feitas = itens.filter((x) => !x.p);
+  const muitas = !buscando && feitas.length > CURTA + 2;
+  const todas = !muitas || !!(S.cl && S.cl.entradas);
+  const mostra = todas ? feitas : sort.k === 'date' && sort.d === 1 ? feitas.slice(-CURTA) : feitas.slice(0, CURTA);
+  const alternar = () => {
+    S.cl = S.cl || {};
+    if (S.cl.entradas) delete S.cl.entradas;
+    else S.cl.entradas = 1;
+    commit();
+  };
   return (
     <div className="sec" id="sec-in">
       <div className="sec-top"><h2>Entradas</h2><span className="tot" style={{ color: 'var(--entrada)' }}>{R(total)}</span></div>
       {itens.length ? (
         <>
           <CabecalhoLista pb={1} />
-          {ordenar(itens, sort).map((x) => (x.t ? <Linha key={x.id} t={x.t} s={1} /> : x.p ? <LinhaPrevista key={x.id} p={x.p} /> : <LinhaRecebido key={x.id} g={x.g} />))}
+          {itens.filter((x) => x.p || mostra.includes(x)).map((x) => (x.t ? <Linha key={x.id} t={x.t} s={1} /> : x.p ? <LinhaPrevista key={x.id} p={x.p} /> : <LinhaRecebido key={x.id} g={x.g} />))}
+          {muitas && (
+            <div className="ver-mais">
+              <button type="button" className="btn sm" aria-expanded={todas} onClick={alternar}>{todas ? 'Ver menos' : 'Ver todas (' + feitas.length + ')'}</button>
+              {!todas && <span className="mu">Mais {feitas.length - CURTA}, que somam {R(sum(feitas) - sum(mostra))}</span>}
+            </div>
+          )}
         </>
       ) : (
         <Vazio>Nada entrou neste mês ainda. Use + Novo lançamento para anotar o salário ou outro valor recebido.</Vazio>
@@ -399,7 +421,7 @@ function LinhaRecebido({ g }) {
       <div className="mt"><span className="dt">{g.date ? br(g.date) : '—'}</span></div>
       <span className="v">{R(g.v)}</span>
       <span className="ac">
-        <button className="x ed" aria-label="Corrigir valor ou data" title="Corrigir valor ou data" onClick={() => abrir(<QuantoPagou chave={g.key} id={g.pg} />)}><Icone n="editar" /></button>
+        <button className="x ed" aria-label="Corrigir o que foi pago" title="Corrigir o que foi pago" onClick={() => abrir(<QuantoPagou chave={g.key} id={g.pg} />)}><Icone n="editar" /></button>
         <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled>+</button>
         <button
           className="x ed"

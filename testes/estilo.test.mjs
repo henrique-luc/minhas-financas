@@ -45,6 +45,15 @@ test('prioridade em "Quero comprar": texto legível em cada cor, nos dois temas'
   }
 });
 
+test('os títulos que ordenam as listas aparecem em qualquer largura', () => {
+  // .row.th = cabeçalho das listas do Mês e das Assinaturas. Esconder uma parte dele pode; ele inteiro, não.
+  const escondem = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , r]) => /display:none/.test(r)).flatMap((x) => x[1].split(','));
+  assert.deepEqual(escondem.filter((sel) => /\.th[^ >]*$/.test(sel.trim()) && /\.row/.test(sel)), []);
+  // E são botões, para funcionar também pelo teclado
+  const lista = readFileSync(new URL('ui/ListaLancamentos.jsx', raiz), 'utf8');
+  assert.match(lista, /<button type="button" className=\{'hs'/);
+});
+
 test('todas as páginas têm a mesma largura e as mesmas duas colunas', () => {
   const regras = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, r]) => [sel.trim(), r]);
   const larguras = regras.filter(([sel, r]) => /^main\b/.test(sel) && /max-width/.test(r));

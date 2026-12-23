@@ -28,39 +28,44 @@ export function ordenar(arr, sort) {
   });
 }
 
-function Coluna({ rotulo, chave }) {
+function Coluna({ rotulo, chave, cls = '' }) {
   const { sort, setSort } = useUI();
+  const on = sort.k === chave;
   return (
-    <span className="hs" onClick={() => setSort(chave)}>
+    <button type="button" className={'hs' + (on ? ' on' : '') + cls} title={'Ordenar por ' + rotulo.toLowerCase()} onClick={() => setSort(chave)}>
       {rotulo}
-      {sort.k === chave ? (sort.d === 1 ? ' ▲' : ' ▼') : ''}
-    </span>
+      {on ? (sort.d === 1 ? ' ▲' : ' ▼') : ''}
+    </button>
   );
 }
 
+/** Os títulos das colunas, que ordenam ao clicar. Aparecem em qualquer largura (ver "Cartões estreitos" no estilos.css). */
 export function CabecalhoLista({ pb }) {
   if (pb === 1) {
     return (
       <div className="row th t2">
-        <Coluna rotulo="Descrição" chave="d" />
-        <div className="mt"><Coluna rotulo="Data" chave="date" /></div>
+        <span className="n"><Coluna rotulo="Descrição" chave="d" /></span>
+        <div className="mt"><span className="dt"><Coluna rotulo="Data" chave="date" /></span></div>
         <span className="v"><Coluna rotulo="Valor" chave="v" /></span>
-        <span />
+        <span className="ac" />
       </div>
     );
   }
   return (
     <div className={'row th ci ' + (pb === 2 ? 't3' : 't')}>
-      <span />
-      <Coluna rotulo="Descrição" chave="d" />
+      <span className="bic" />
+      <span className="n">
+        <Coluna rotulo="Descrição" chave="d" />
+        <Coluna rotulo="Categoria / local" chave="c" cls=" th-ct" />
+      </span>
       <div className="mt">
-        <Coluna rotulo="Data" chave="date" />
-        <Coluna rotulo="Categoria / local" chave="c" />
-        <Coluna rotulo="Pagamento" chave="pay" />
-        {pb === 0 && <span>Parcela</span>}
+        <span className="dt"><Coluna rotulo="Data" chave="date" /></span>
+        <span className="ct"><Coluna rotulo="Categoria / local" chave="c" /></span>
+        <span className="pg"><Coluna rotulo="Pagamento" chave="pay" /></span>
+        {pb === 0 && <span className="pa">Parcela</span>}
       </div>
       <span className="v"><Coluna rotulo="Valor" chave="v" /></span>
-      <span />
+      <span className="ac" />
     </div>
   );
 }

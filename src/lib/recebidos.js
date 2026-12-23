@@ -226,19 +226,22 @@ export function desfazerPagamento(chave, id) {
   };
 }
 
+/** O que foi abatido do grupo e os outros pagamentos ainda não usaram */
+const abatLivre = (g, outros) => Math.max(0, g.abat - sum(outros.map((x) => ({ v: Math.max(0, total(x.it) - x.v) }))));
+
 /**
- * Reparte v entre os gastos do grupo, na ordem em que foram anotados: primeiro os que o pagamento p
- * já conhecia. outros = os outros pagamentos. Gasto que ele não conhecia e não coube fica de fora
- * (continua como "anotado depois").
+ * Reparte v entre os gastos do grupo, na ordem em que foram anotados: primeiro os marcados (ids que a
+ * pessoa disse que pagou), depois os que o pagamento p já conhecia. outros = os outros pagamentos.
+ * Gasto que ele não conhecia e não coube fica de fora (continua como "anotado depois").
  */
-function repartir(g, v, outros, p) {
+function repartir(g, v, outros, p, marcados = []) {
   const quit = quitado(outros);
-  const usado = sum(outros.map((x) => ({ v: Math.max(0, total(x.it) - x.v) })));
-  let livre = r2(v + Math.max(0, g.abat - usado));
+  let livre = r2(v + abatLivre(g, outros));
   const conhece = ({ x }) => !p || x.id in (p.it || {}) || (p.pt || []).includes(x.id);
+  const vez = (q) => (marcados.includes(q.x.id) ? 0 : conhece(q) ? 1 : 2);
   const it = {};
   const pt = [];
-  g.itens.filter(conhece).concat(g.itens.filter((q) => !conhece(q))).forEach((q) => {
+  [0, 1, 2].flatMap((n) => g.itens.filter((q) => vez(q) === n)).forEach((q) => {
     const id = q.x.id;
     const falta = r2(Math.max(0, q.o.v - (quit[id] || 0)));
     if (falta <= MIN) return;
@@ -256,8 +259,29 @@ export function faltaCom(g, id, v) {
   return r2(g.aberto - g.aMais - sum(g.descontos.map((d) => d.a)) + p.v - v);
 }
 
-/** Muda o valor e o dia de um pagamento (o lápis). O mês em que ele entra nas Entradas não muda. */
-export function corrigirPagamento(g, id, { v, dt }) {
+/**
+ * Os gastos que o pagamento id pode ter quitado, e quanto de cada um ele quita se for de v:
+ * [{ x, cheio, pago }]. Os que outro pagamento já quitou não entram.
+ */
+export function itensDoPagamento(g, id, v, marcados) {
+  const l = pagamentosDe(g.key);
+  const outros = l.filter((p) => p.id !== id);
+  const quit = quitado(outros);
+  const { it } = repartir(g, v, outros, l.find((p) => p.id === id), marcados);
+  return g.itens.map(({ x, o }) => ({ x, cheio: r2(o.v - (quit[x.id] || 0)), pago: it[x.id] || 0 })).filter((q) => q.cheio > MIN);
+}
+
+/** De quanto é o pagamento id se ele quitar estes gastos inteiros (os de itensDoPagamento), já sem o que foi abatido */
+export function valorDosItens(g, id, itens) {
+  const outros = pagamentosDe(g.key).filter((p) => p.id !== id);
+  return Math.max(0, r2(sum(itens.map((q) => ({ v: q.cheio }))) - abatLivre(g, outros)));
+}
+
+/**
+ * Muda o valor, o dia e os gastos de um pagamento (o lápis). marcados = ids dos que a pessoa pagou (nada =
+ * não mexeu neles). O mês em que o pagamento entra nas Entradas não muda.
+ */
+export function corrigirPagamento(g, id, { v, dt, marcados }) {
   const l = pagamentosDe(g.key);
   if (!l.length) {
     // Assinatura: a marca basta enquanto a pessoa tiver pago o valor certo.
@@ -267,7 +291,8 @@ export function corrigirPagamento(g, id, { v, dt }) {
     return;
   }
   const outros = l.filter((p) => p.id !== id);
-  guardar(g.key, l.map((p) => (p.id !== id ? p : Math.abs(p.v - v) <= MIN ? { ...p, dt } : { ...p, dt, v, ...repartir(g, v, outros, p) })));
+  const igual = (p) => !marcados && Math.abs(p.v - v) <= MIN;
+  guardar(g.key, l.map((p) => (p.id !== id ? p : igual(p) ? { ...p, dt } : { ...p, dt, v, ...repartir(g, v, outros, p, marcados) })));
   conferirDescontos(g.key);
 }
 

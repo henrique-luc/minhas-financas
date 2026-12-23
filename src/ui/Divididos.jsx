@@ -227,7 +227,7 @@ function LinhaPaga({ g, p, ym }) {
         {R(p.v)}
         {p.abats.length > 0 && <small className="tt">de {R(sum(p.itens))}</small>}
       </span>
-      <button className="x ed" aria-label="Corrigir quanto pagou" title="Corrigir quanto pagou" onClick={() => abrir(<QuantoPagou chave={g.key} id={p.id} />)}><Icone n="editar" /></button>
+      <button className="x ed" aria-label="Corrigir o que foi pago" title="Corrigir o que foi pago" onClick={() => abrir(<QuantoPagou chave={g.key} id={p.id} />)}><Icone n="editar" /></button>
     </div>
   );
 }
