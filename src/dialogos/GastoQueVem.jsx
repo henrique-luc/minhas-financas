@@ -6,6 +6,7 @@ import { S, commit } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import { apagarGastoQueVem, gastoFixo, gastoQueVem } from '../lib/gastosFixos.js';
 import { addM, ev, mesAtual, nomeMes, resolverConta, valorCampo } from '../lib/util.js';
+import { ehVale } from '../lib/vales.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { SelectCategoria } from '../ui/comuns.jsx';
 
@@ -70,7 +71,7 @@ export function GastoQueVem({ id, mes }) {
           <SelectCategoria value={c} onChange={setC} />
         </label>
         <p className="mu">
-          Fica como <b>previsto</b> em {nomeMes(m).toLowerCase()}, em Próximos meses e no Mês. Só entra no saldo quando você anotar que pagou.
+          Fica como <b>previsto</b> em {nomeMes(m).toLowerCase()}, {ehVale(pay) ? 'no Mês. Pago com o vale, não muda a sobra nem entra em Próximos meses.' : 'em Próximos meses e no Mês. Só entra no saldo quando você anotar que pagou.'}
           {S.cards.some((x) => x.n === pay) && ' No cartão, escolha o mês em que a fatura vence.'}
         </p>
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />

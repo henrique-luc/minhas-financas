@@ -167,6 +167,7 @@ function Resumo({ p, y }) {
             linha('Dia a dia', t.dia, pct0(t.dia / tg)),
             linha('Parcelados', t.parcelados, pct0(t.parcelados / tg)),
             linha('Assinaturas', t.assinaturas, pct0(t.assinaturas / tg)),
+            linha('À parte, no vale', p.vale),
           ]}
         />
         <Kpi
@@ -484,6 +485,7 @@ function Categorias({ p, y }) {
         <Vazio>Ainda não há gastos neste ano.</Vazio>
       ) : (
         <>
+          {p.vale > 0.004 && <p className="mu hd">Conta também os {R(p.vale)} pagos com o vale.</p>}
           {lista.map((c) => {
             const ab = aberta === c.k;
             const topo = Math.max(...c.meses) || 1;

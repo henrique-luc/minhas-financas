@@ -12,6 +12,8 @@ import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
 import { gastoRepete, repetirGasto } from '../lib/gastosFixos.js';
 import { mesAoEditar } from '../lib/faturas.js';
 import { MesDestino } from '../ui/MesDestino.jsx';
+import { ehVale } from '../lib/vales.js';
+import { DicaVale } from './Vale.jsx';
 import Icone from '../ui/Icone.jsx';
 
 function acharLancamento(id) {
@@ -27,7 +29,7 @@ export function EditarLancamento({ id }) {
   const [meta, setMeta] = useState(t && acharMeta(t.meta) ? t.meta : '');
   const [k, setK] = useState(t ? t.k : '');
   const [c, setC] = useState(t ? t.c || '' : '');
-  const pays = formasPagamento();
+  const pays = formasPagamento().filter((n) => !(t && t.par && ehVale(n))); // no vale não dá para parcelar
   if (t && t.pay && pays.indexOf(t.pay) < 0) pays.push(t.pay);
   const [pay, setPay] = useState(t ? (pays.includes(t.pay) ? t.pay : pays[0]) : '');
   const [repetir, setRepetir] = useState(t ? repeteTodoMes(t) || gastoRepete(t) : false);
@@ -177,6 +179,7 @@ export function EditarLancamento({ id }) {
               {pays.map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
+          <DicaVale pay={pay} data={dataNova} valor={ev(v)} sem={t.id} />
           <div className="fl">
             Divisão
             <button

@@ -10,6 +10,7 @@ import { pagar } from '../lib/dividas.js';
 import { dividasAPagar } from '../lib/previsao.js';
 import { comanda, comandaAberta, sobraDoMes, xicaraDoMes } from '../lib/coado.js';
 import { limiteDe, limitesDoMes, situacaoLimite, totaisPorCategoria } from '../lib/limites.js';
+import { acharVale, doBolso } from '../lib/vales.js';
 import { useUI } from '../ui/contexto.jsx';
 import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { Recolhivel, Vazio } from '../ui/comuns.jsx';
@@ -29,6 +30,7 @@ import { IconeCategoria } from '../ui/IconeCategoria.jsx';
 import { Jornada } from '../ui/Jornada.jsx';
 import { gastosPorDia } from '../lib/dias.js';
 import { GastosPorDia } from '../ui/Dias.jsx';
+import { Vales } from '../ui/Vales.jsx';
 
 function irPara(id) {
   const e = document.getElementById(id);
@@ -87,6 +89,7 @@ export default function Mes() {
         <div className="col-lado">
           <div className="col-rola">
             <div className="lado-topo">
+              <Vales ym={ym} />
               <Faturas c={c} />
             </div>
             {!buscando && (
@@ -145,9 +148,14 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
     var: gastos.filter((x) => x.k === 'var' && !x.par),
     parc: gastos.filter((x) => x.par),
   };
-  const filtro = grupos[escolhido].length || escolhido === 'todos' || escolhido !== 'parc' ? escolhido : 'todos';
+  // Um filtro para cada vale usado no mês
+  const meus = gastos.filter(doBolso);
+  const vales = [...new Set(gastos.filter((x) => !doBolso(x)).map((x) => x.pay))].map((n) => ['vale|' + n, n]);
+  vales.forEach(([k, n]) => (grupos[k] = gastos.filter((x) => x.pay === n)));
+  const filtro = !grupos[escolhido] || (escolhido === 'parc' && !grupos.parc.length) ? 'todos' : escolhido;
   const lista = grupos[filtro];
-  const previstos = filtro === 'todos' || filtro === 'fixo' ? c.gprevLst : [];
+  const explica = grupos[filtro] && filtro.startsWith('vale|') ? 'Compras pagas com o vale. Não saem do seu dinheiro.' : EXPLICA[filtro];
+  const previstos = c.gprevLst.filter((p) => filtro === 'todos' || filtro === 'fixo' || filtro === 'vale|' + p.pay);
   let falta = 0;
   grupos.parc.forEach((x) => {
     const q = x.par.split('/');
@@ -160,7 +168,10 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
     // para o cartão não ficar longe de categorias curtas
     <div className="sec" id="sec-gas" style={{ '--ctw': Math.max(6, ...lista.concat(previstos).map((t) => (t.c || '').length)) + 2 + 'ch' }}>
       <div className="sec-top">
-        <h2>{todos ? 'Busca' : <>Gastos <span className="tot-mu">{R(sum(gastos))}</span></>}</h2>
+        <div className="gas-tit">
+          <h2>{todos ? 'Busca' : <>Gastos <span className="tot-mu">{R(sum(gastos))}</span></>}</h2>
+          {!buscando && vales.length > 0 && <p className="mu gas-vale">{R(sum(meus))} do seu dinheiro e {R(sum(gastos) - sum(meus))} {vales.length > 1 ? 'dos vales' : 'do vale'}</p>}
+        </div>
         <input
           type="search"
           className="busca"
@@ -194,7 +205,7 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
       )}
       {todos ? <BuscaGeral key={busca} r={geral} total={geral.total} abrirMes={abrirMes} /> : <>
       <div className="filtros" role="group" aria-label="Mostrar">
-        {FILTROS.map(([k, rotulo]) => {
+        {FILTROS.concat(vales).map(([k, rotulo]) => {
           const vazio = k === 'parc' && !grupos.parc.length;
           return (
             <button key={k} type="button" className={'filtro' + (filtro === k ? ' on' : '')} aria-pressed={filtro === k} disabled={vazio} onClick={() => setFiltro(k)}>
@@ -203,7 +214,7 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
           );
         })}
       </div>
-      {EXPLICA[filtro] && <p className="mu hd">{EXPLICA[filtro]}</p>}
+      {explica && <p className="mu hd">{explica}</p>}
       {lista.length || previstos.length ? (
         <>
           <CabecalhoLista pb={filtro === 'parc' ? 0 : 2} />
@@ -275,7 +286,7 @@ function Resumo({ c }) {
       <div className="h-lado">
         <div className={'g3' + (temDividas ? ' q4' : '')}>
           <button type="button" onClick={() => irPara('sec-in')}><b style={{ color: 'var(--entrada)' }}>{R(c.ent)}</b><span>Entrou</span></button>
-          <button type="button" onClick={() => irPara('sec-gas')}><b>{R(gAtual)}</b><span>{ym === atual ? 'Gastou até agora' : 'Gastou'}</span></button>
+          <button type="button" onClick={() => irPara('sec-gas')}><b>{R(gAtual)}</b><span>{c.vale > 0.004 ? 'Gastou, sem o vale' : ym === atual ? 'Gastou até agora' : 'Gastou'}</span></button>
           <button type="button" title={c.inv + c.ret > 0.004 ? 'Ver o que você guardou' : 'Anotar algo guardado'} onClick={() => (c.inv + c.ret > 0.004 ? irPara('sec-inv') : abrir(<NovoLancamento tipo="inv" />))}><b>{R(c.inv)}</b><span>Guardou</span></button>
           {temDividas && (
             <button type="button" title="Pagamentos de dívidas também saem do saldo" onClick={() => (document.getElementById('sec-dv') ? irPara('sec-dv') : setTab('dividas'))}><b>{R(c.dvOut)}</b><span>Pagou de dívidas</span></button>
@@ -486,9 +497,9 @@ function LinhaPagamentoDivida({ x }) {
   );
 }
 
-/** Gastos lançados + abatimentos que você marcou como gasto seu */
+/** O que saiu do seu dinheiro: gastos lançados, sem os pagos com vale, + abatimentos que você marcou como gasto seu */
 function gastosDoMes(c) {
-  return sum(c.sp) + sum(c.abg);
+  return sum(c.sp) - c.vale + sum(c.abg);
 }
 
 /** "▲ R$ 80,00 a mais que em nov" comparando com o mês anterior */
@@ -513,22 +524,36 @@ const GRAFICOS = [
 ];
 const MAX_FATIAS = 5; // a rosca mostra as 5 maiores; o resto vira "Outras"
 
+/** Barra da categoria: o seu dinheiro e, encostada nele, a parte paga com vale (total e vale em % da barra) */
+function Barra({ total, vale, cor }) {
+  return (
+    <div className="bar cb">
+      {total > vale && <i style={{ width: total - vale + '%' }} />}
+      {vale > 0 && <i style={{ width: vale + '%', background: cor }} />}
+    </div>
+  );
+}
+
 function PorCategoria({ c }) {
   const { ym, abrir } = useUI();
   const [tudo, setTudo] = useState(false); // em Dias: contar também contas fixas e parcelas
-  const { cat, catm } = totaisPorCategoria(c);
+  const { cat, catm, vale, valem } = totaisPorCategoria(c); // contam também o que foi pago com vale
   const mesAnt = addM(ym, -1);
   const cAnt = calc(mesAnt);
-  const ant = gastosDoMes(cAnt) > 0.004 ? totaisPorCategoria(cAnt).cat : null;
+  const ant = gastosDoMes(cAnt) + cAnt.vale > 0.004 ? totaisPorCategoria(cAnt).cat : null;
   const nomeAnt = MN[+mesAnt.split('-')[1] - 1].slice(0, 3).toLowerCase();
   const ck = Object.keys(cat).sort((a, b) => cat[b] - cat[a]);
   const todas = !!(S.cl && S.cl.catall);
   const tipo = GRAFICOS.some(([k]) => k === S.grafCat) ? S.grafCat : 'barras';
-  const total = gastosDoMes(c);
+  const total = gastosDoMes(c) + c.vale;
+  const comVale = [...new Set(c.sp.filter((x) => !doBolso(x)).map((x) => x.pay))];
+  const corVale = comVale.length ? acharVale(comVale[0]).c : '';
+  const doVale = (v) => v > 0.004 && <span>{R(v)} {comVale.length > 1 ? 'nos vales' : 'no vale'}</span>;
   const dias = tipo === 'dias' ? gastosPorDia(ym, tudo) : null;
   // Base da porcentagem: o que entrou no mês. Se ainda não entrou nada, ou se os gastos
-  // passaram do que entrou, usa o total de gastos (assim nunca passa de 100%).
-  const peloQueEntrou = c.ent > 0.004 && c.ent >= total;
+  // passaram do que entrou, usa o total de gastos (assim nunca passa de 100%). Com vale também:
+  // o que ele pagou não veio do que entrou.
+  const peloQueEntrou = !comVale.length && c.ent > 0.004 && c.ent >= total;
   const base = (peloQueEntrou ? c.ent : total) || 1;
 
   // Limites: só na visão em barras. Categoria com limite aparece mesmo sem gasto no mês,
@@ -550,9 +575,10 @@ function PorCategoria({ c }) {
           <span className="v">{R(usado)}{' '}
             {daqui ? <button type="button" className="lnk" title="Mudar o limite" onClick={() => mudarLimite(k)}>de {R(lim)}</button> : <small className="mu">de {R(lim)}</small>}
           </span>
-          <div className="bar cb"><i style={{ width: s.pct + '%' }} /></div>
+          <Barra total={s.pct} vale={s.est !== 'passou' && valem[k] ? (s.pct * valem[k]) / usado : 0} cor={corVale} />
           <div className="m">
             <span className="lim-s">{s.est === 'passou' ? 'passou ' + R(-s.resta) : 'restam ' + R(s.resta)}</span>
+            {doVale(valem[k])}
             {outros > 0.004 && <span>{R(cat[k])} com a parte dos outros</span>}
             {ant && usado > 0.004 && <Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} />}
           </div>
@@ -566,12 +592,13 @@ function PorCategoria({ c }) {
       <div className="d">
         <b>{k}</b>
         <div className="m">
+          {doVale(vale[k])}
           {cat[k] - catm[k] > 0.004 && <span>sua parte {R(catm[k])}</span>}
           {ant && <Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} />}
           {daqui && k !== 'Sem categoria' && <button type="button" className="lnk" aria-label={'Definir limite para ' + k} onClick={() => mudarLimite(k)}>Definir limite</button>}
         </div>
       </div>
-      <div className="bar cb"><i style={{ width: Math.min(100, (cat[k] / base) * 100) + '%' }} /></div>
+      <Barra total={Math.min(100, (cat[k] / base) * 100)} vale={((vale[k] || 0) / base) * 100} cor={corVale} />
       <span className="pcn">{Math.round((cat[k] / base) * 100)}%</span>
       <span className="v">{R(cat[k])}</span>
     </div>
@@ -627,11 +654,19 @@ function PorCategoria({ c }) {
         <p className="mu hd">
           {peloQueEntrou
             ? 'A barra mostra quanto do que entrou no mês foi para cada categoria.'
-            : c.ent > 0.004
+            : comVale.length
+              ? 'A barra mostra a parte de cada categoria nos gastos.'
+              : c.ent > 0.004
               ? 'Os gastos passaram do que entrou no mês, então a barra mostra a parte de cada categoria nos gastos.'
               : 'Ainda não entrou nada neste mês, então a barra mostra a parte de cada categoria nos gastos.'}
           {limites.length > 0 && ' Nas que têm limite, mostra quanto dele você já usou.'}
         </p>
+        {comVale.length > 0 && (
+          <div className="comp-leg">
+            <span className="leg"><i style={{ background: 'var(--caramelo)' }} />seu dinheiro</span>
+            <span className="leg"><i style={{ background: corVale }} />{comVale.length > 1 ? 'vales' : comVale[0]}</span>
+          </div>
+        )}
         {barras.map(linha)}
         {verTodas}
       </>

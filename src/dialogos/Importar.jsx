@@ -7,6 +7,7 @@ import { S, commit } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import { CASH, R, addM, br, lbl, uid } from '../lib/util.js';
 import { classificar, lerArquivo } from '../lib/importar.js';
+import { ehVale } from '../lib/vales.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { SelectCategoria } from '../ui/comuns.jsx';
 
@@ -18,7 +19,7 @@ const TIPOS_IMP = [
 
 export function ImportarExtrato() {
   const { ym, toast, fechar } = useUI();
-  const pays = formasPagamento();
+  const pays = formasPagamento().filter((n) => !ehVale(n)); // o arquivo é do banco, onde o vale não aparece
   const cartoes = pays.filter((p) => !CASH.includes(p));
   const [pay, setPay] = useState(cartoes.includes(S.defCard) ? S.defCard : cartoes[0] || pays[0] || 'Pix');
   const [mesFatura, setMesFatura] = useState(ym);

@@ -4,7 +4,7 @@
 
 import { S } from './store.js';
 import { aReceber, abatimentos, calc, dividaSaldo, isMe, ofs, pagamentosDivida } from './calc.js';
-import { lbl, mesAtual, norm, sum } from './util.js';
+import { CASH, lbl, mesAtual, norm, sum } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -259,10 +259,15 @@ export function usoCartoes() {
   return u;
 }
 
+/** Já existe cartão, vale ou outra forma de pagamento com esse nome? menos = o nome que está sendo trocado */
+export function pagamentoExiste(n, menos) {
+  return CASH.concat(S.cards.concat(S.vales || []).map((x) => x.n)).some((x) => x !== menos && norm(x) === norm(n));
+}
+
 /** Troca o nome de um cartão em todos os lançamentos, assinaturas e faturas pagas. */
 export function renomearCartao(de, para) {
   const c = S.cards.find((x) => x.n === de);
-  if (!c || !para || de === para || S.cards.some((x) => x.n === para)) return false;
+  if (!c || !para || de === para || pagamentoExiste(para, de)) return false;
   c.n = para;
   S.tx.forEach((t) => {
     if (t.pay === de) t.pay = para;

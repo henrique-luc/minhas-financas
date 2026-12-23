@@ -7,6 +7,7 @@ import { gastoFixo } from './gastosFixos.js';
 import { previsao } from './dividas.js';
 import { contaAte } from './conta.js';
 import { aindaPrevisto, ehDia, mediaDia, sobraPrevista } from './previsao.js';
+import { doBolso, recargaEm, valesAtivos } from './vales.js';
 import { R0, addM, br, mesAtual, sum } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -19,7 +20,10 @@ function nomes(l, max = 4) {
   return u.length > 1 ? u.slice(0, -1).join(', ') + ' e ' + u[u.length - 1] : u[0] || '';
 }
 
-/** A conta do mês linha por linha: { entra: [{nome, det, v}], sai: [{nome, det, v, id?}] }. A soma dá sempre sobraPrevista(). */
+/**
+ * A conta do mês linha por linha: { entra: [{nome, det, v}], sai: [{nome, det, v, id?}] }. A soma dá sempre
+ * sobraPrevista(), que é só do seu dinheiro: o que for pago com vale fica de fora.
+ */
 function linhas(c, p, media) {
   const entra = [];
   const sai = [];
@@ -35,15 +39,17 @@ function linhas(c, p, media) {
   // Só neste mês ("Gasto que vem"): uma linha para cada um
   const unico = (t) => t.ef && (gastoFixo(t.ef) || {}).so;
   const contaDia = media && !S.semDia;
-  const parcelas = c.sp.filter((t) => t.par);
-  const repetem = c.sp.filter((t) => t.k === 'fixo' && !t.par && !t.as && t.ef && gastoFixo(t.ef) && !unico(t));
-  const assin = c.sp.filter((t) => t.as);
-  const dia = contaDia ? c.sp.filter(ehDia) : [];
+  const sp = c.sp.filter(doBolso);
+  const gprev = c.gprevLst.filter(doBolso);
+  const parcelas = sp.filter((t) => t.par);
+  const repetem = sp.filter((t) => t.k === 'fixo' && !t.par && !t.as && t.ef && gastoFixo(t.ef) && !unico(t));
+  const assin = sp.filter((t) => t.as);
+  const dia = contaDia ? sp.filter(ehDia) : [];
   const fora = new Set([...parcelas, ...repetem, ...assin, ...dia]);
-  const outros = c.sp.filter((t) => !fora.has(t));
-  const prevRep = c.gprevLst.filter((e) => !e.so);
+  const outros = sp.filter((t) => !fora.has(t));
+  const prevRep = gprev.filter((e) => !e.so);
   por(sai, 'Contas que se repetem', nomes(repetem.map(nome).concat(prevRep.map(nome))), sum(repetem) + sum(prevRep));
-  c.gprevLst.filter((e) => e.so).forEach((e) => por(sai, e.d, 'só neste mês', e.v, { id: e.id }));
+  gprev.filter((e) => e.so).forEach((e) => por(sai, e.d, 'só neste mês', e.v, { id: e.id }));
   outros.filter(unico).forEach((t) => por(sai, t.d, 'só neste mês, já anotado', t.v));
   const noCartao = parcelas.every((t) => t.pay in c.ct);
   por(sai, noCartao ? 'Parcelas no cartão' : 'Parcelas', nomes(parcelas.map((t) => t.d + ' ' + t.par)), sum(parcelas));
@@ -53,7 +59,7 @@ function linhas(c, p, media) {
   const avulsos = outros.filter((t) => !unico(t));
   por(sai, 'Compras já anotadas', nomes(avulsos.map(nome)), sum(avulsos));
   const ja = sum(dia);
-  por(sai, 'Dia a dia', !ja ? 'estimativa, pela sua média' : p.dia > 0.004 ? R0(ja) + ' já anotados, o resto é estimativa' : 'já anotado, igual ou acima da sua média', ja + p.dia);
+  por(sai, 'Dia a dia', !ja ? (valesAtivos().length ? 'pela sua média, sem o que o vale paga' : 'estimativa, pela sua média') : p.dia > 0.004 ? R0(ja) + ' já anotados, o resto é estimativa' : 'já anotado, igual ou acima da sua média', ja + p.dia);
   por(sai, 'Vai para as metas', nomes(c.t.filter((t) => t.k === 'inv' && t.v > 0).map(nome)), c.inv);
   return { entra, sai };
 }
@@ -63,8 +69,9 @@ const situacao = (sobra, entra) => (sobra < -0.004 ? 'falta' : sobra < entra * 0
 
 /**
  * Os n meses depois do atual:
- * { media, meses: [{m, sobra, est, entra, sai, totEntra, totSai, banco: {ini, fim} | null}], total,
- *   pior, banco (no fim, ou null), semEntrada, vazio }
+ * { media, meses: [{m, sobra, est, entra, sai, vales: [{n, c, v}], totEntra, totSai, banco: {ini, fim} | null}],
+ *   total, pior, banco (no fim, ou null), semEntrada, vazio }
+ *   vales = quanto entra em cada vale no mês. Aparece na conta, mas não soma: só paga comida.
  */
 export function proximosMeses(n) {
   const cur = mesAtual();
@@ -78,7 +85,8 @@ export function proximosMeses(n) {
     const l = linhas(c, p, media);
     const sobra = sobraPrevista(c, p);
     const b = conta.find((x) => x.m === m);
-    meses.push({ m, sobra, est: situacao(sobra, sum(l.entra)), ...l, totEntra: r2(sum(l.entra)), totSai: r2(sum(l.sai)), banco: b ? { ini: b.ini, fim: b.fim } : null });
+    const vales = valesAtivos().map((x) => ({ n: x.n, c: x.c, v: recargaEm(x, m).v })).filter((x) => x.v > 0.004);
+    meses.push({ m, sobra, est: situacao(sobra, sum(l.entra)), ...l, vales, totEntra: r2(sum(l.entra)), totSai: r2(sum(l.sai)), banco: b ? { ini: b.ini, fim: b.fim } : null });
   }
   const pior = meses.reduce((a, x) => (x.sobra < a.sobra ? x : a));
   const ult = meses[n - 1];

@@ -2,7 +2,7 @@
 
 import { S, commit } from '../lib/store.js';
 import { pc } from '../lib/calc.js';
-import { az, letraSobre } from '../lib/util.js';
+import { az, letraSobre, resolverConta } from '../lib/util.js';
 import Icone from './Icone.jsx';
 import { Xicara } from './Xicara.jsx';
 
@@ -20,6 +20,34 @@ export function Campo({ rotulo, ...props }) {
       {rotulo}
       <input {...props} />
     </label>
+  );
+}
+
+/** Campo de valor em reais: aceita conta (16+16), resolvida ao sair dele */
+export function CampoValor({ rotulo, valor, onChange, ajuda, ...props }) {
+  return (
+    <label className="fl">
+      {rotulo}
+      <input inputMode="text" placeholder="R$ 0,00" value={valor} onChange={(e) => onChange(e.target.value)} onBlur={(e) => onChange(resolverConta(e.target.value))} {...props} />
+      {ajuda && <small className="mu">{ajuda}</small>}
+    </label>
+  );
+}
+
+/** Opção com título e explicação, uma embaixo da outra */
+export function Opcoes({ rotulo, nome, valor, onChange, itens }) {
+  return (
+    <div className="fl">
+      {rotulo}
+      <div className="mt-ops" role="radiogroup" aria-label={rotulo}>
+        {itens.map(([k, titulo, texto]) => (
+          <label key={k} className={'mt-op larga' + (valor === k ? ' on' : '')}>
+            <input type="radio" name={nome} checked={valor === k} onChange={() => onChange(k)} />
+            <span><b>{titulo}</b><small>{texto}</small></span>
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }
 

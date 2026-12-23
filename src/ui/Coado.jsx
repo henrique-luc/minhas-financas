@@ -130,7 +130,7 @@ function Movimento({ x }) {
     <>
       <Linha nome="Entrou" valor={R(x.entrou)} classe="ent" />
       {x.voltou > 0.004 && <Linha nome="Voltou das metas" valor={R(x.voltou)} classe="ent" />}
-      <Linha nome="Saiu" sub={x.faturas > 0.004 ? 'com ' + R(x.faturas) + ' de faturas em aberto' : partes} valor={menos(x.saiu)} />
+      <Linha nome="Saiu" sub={[x.faturas > 0.004 ? 'com ' + R(x.faturas) + ' de faturas em aberto' : partes, x.vale > 0.004 && 'sem os ' + R(x.vale) + ' do vale'].filter(Boolean).join(', ')} valor={menos(x.saiu)} />
       {x.guardou > 0.004 && <Linha nome="Guardou" sub={paraOnde} valor={menos(x.guardou)} />}
     </>
   );

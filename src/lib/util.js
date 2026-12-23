@@ -66,6 +66,12 @@ export function addM(m, i) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 }
 
+/** Dia "AAAA-MM-DD" do mês m (dia 31 vira o último dia em meses curtos) */
+export function diaNoMes(m, dia) {
+  const [y, mo] = m.split('-').map(Number);
+  return m + '-' + String(Math.min(dia || 1, new Date(y, mo, 0).getDate())).padStart(2, '0');
+}
+
 /** "AAAA-MM" -> "jan/2026" */
 export function lbl(m) {
   const p = m.split('-');
@@ -75,6 +81,12 @@ export function lbl(m) {
 /** Nome do mês de "AAAA-MM" */
 export function nomeMes(m) {
   return MN[+m.split('-')[1] - 1];
+}
+
+/** "AAAA-MM-DD" -> "1º de janeiro" */
+export function diaMes(dt) {
+  const d = +dt.slice(8);
+  return (d === 1 ? '1º' : d) + ' de ' + nomeMes(dt).toLowerCase();
 }
 
 /** "AAAA-MM" -> número sequencial do mês */

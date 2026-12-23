@@ -99,8 +99,8 @@ export function ProvedorUI({ children }) {
 }
 
 /** Janela (diálogo) padrão do app: título, conteúdo e botões. O primeiro botão é o principal. */
-/** extra: [rótulo, ação] de um botão que fica do lado oposto (à direita) de Salvar/Cancelar */
-export function Dialogo({ titulo, botoes = [], extra, cancelar = 'Cancelar', children }) {
+/** extra: [rótulo, ação] de um botão que fica do lado oposto (à direita) de Salvar/Cancelar. cancelar: null tira o botão (o X fecha). */
+export function Dialogo({ titulo, botoes = [], extra, cancelar = 'Cancelar', aoCancelar, children }) {
   const { fechar } = useUI();
   useEffect(() => {
     const tecla = (e) => {
@@ -121,7 +121,7 @@ export function Dialogo({ titulo, botoes = [], extra, cancelar = 'Cancelar', chi
           {botoes.map(([rotulo, acao], i) => (
             <button key={rotulo} className={'btn' + (i ? '' : ' pri')} onClick={acao}>{rotulo}</button>
           ))}
-          <button className="btn" onClick={fechar}>{cancelar}</button>
+          {cancelar && <button className="btn" onClick={aoCancelar || fechar}>{cancelar}</button>}
           {extra && <button className="btn" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }} onClick={extra[1]}>{extra[0]}</button>}
         </div>
       </div>

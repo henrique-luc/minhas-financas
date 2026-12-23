@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { version as VERSAO } from '../../package.json';
 import { S, commit, save, substituirDados, useDados } from '../lib/store.js';
 import { R, az, lbl, letraSobre, mesAtual } from '../lib/util.js';
+import { recargaEm, saldoDoVale } from '../lib/vales.js';
 import {
   adicionarPessoa, anosComDados, baixarArquivo, corPessoa, dicaFechamento, marcarDiferentes, parecidas, pessoas, planilha,
   renomearCartao, renomearPessoa, trocarCategoria, usoCartoes, usoCategorias,
@@ -13,13 +14,13 @@ import { definirIcone, iconeDe } from '../lib/categorias.js';
 import { copiarTexto } from '../ui/comuns.jsx';
 import { DesenhoCategoria, ICONES_CATEGORIA, IconeCategoria } from '../ui/IconeCategoria.jsx';
 import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
+import { EditarVale, NovoCartao, Paleta } from '../dialogos/Cartoes.jsx';
+import { CorrigirVale } from '../dialogos/Vale.jsx';
 import Icone from '../ui/Icone.jsx';
 import { useFalhaCopia } from '../ui/AvisoCopia.jsx';
 
 // Ponte com o programa instalado (preload.js). No navegador (npm run dev) não existe.
 const app = typeof window !== 'undefined' && window.coffree && window.coffree.infoApp ? window.coffree : null;
-
-const CORES = ['#7A3FC4', '#257DE0', '#F47230', '#00B894', '#E24D8B', '#F2A600', '#008A17', '#2A1A12'];
 
 const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
@@ -94,48 +95,14 @@ function Voce() {
 // Cartões
 // ---------------------------------------------------------------------------
 
-function Paleta({ cor, mudar }) {
-  return (
-    <div className="aj-cores" role="radiogroup" aria-label="Cor do cartão">
-      {CORES.map((c) => (
-        <button
-          key={c}
-          type="button"
-          role="radio"
-          aria-checked={c.toLowerCase() === (cor || '').toLowerCase()}
-          aria-label={'Cor ' + c}
-          className={c.toLowerCase() === (cor || '').toLowerCase() ? 'on' : ''}
-          style={{ background: c }}
-          onClick={() => mudar(c)}
-        />
-      ))}
-      <label className="bd aj-outra">
-        Outra cor…
-        <input type="color" value={cor || '#7A3FC4'} onChange={(e) => mudar(e.target.value)} />
-      </label>
-    </div>
-  );
-}
-
 function Cartoes() {
-  const { ask, toast } = useUI();
-  const [novo, setNovo] = useState(null); // { n, c } enquanto cria
+  const { abrir, ask, toast } = useUI();
   const [editando, setEditando] = useState('');
   const uso = usoCartoes();
+  const vales = S.vales || [];
   const ativos = S.cards.filter((c) => !c.arq);
-  const arquivados = S.cards.filter((c) => c.arq);
-
-  const adicionar = () => {
-    const n = (novo.n || '').trim();
-    if (!n || S.cards.some((c) => c.n === n)) {
-      toast(n ? 'Já existe um cartão com esse nome.' : 'Digite o nome do cartão.');
-      return;
-    }
-    S.cards.push({ n, c: novo.c });
-    if (!S.defCard) S.defCard = n;
-    setNovo(null);
-    commit();
-  };
+  const valesAtivos = vales.filter((v) => !v.arq);
+  const arquivados = S.cards.concat(vales).filter((c) => c.arq);
   const mudarDia = (cartao, campo, valor) => {
     const n = parseInt(valor);
     cartao[campo] = n >= 1 && n <= 31 ? n : null;
@@ -153,37 +120,24 @@ function Cartoes() {
       }
     );
   };
+  // Sem lançamentos, gasto que se repete nem assinatura nele
+  const semUso = (c) => !uso[c.n] && !(S.gasFixos || []).some((g) => g.pay === c.n) && !(S.assin || []).some((a) => a.cartao === c.n);
   const remover = (c) =>
     ask('Remover o ' + c.n + '? Ele não tem lançamentos.', () => {
       S.cards = S.cards.filter((x) => x !== c);
+      if (S.vales) S.vales = S.vales.filter((x) => x !== c);
       commit();
     });
 
   return (
     <section className="sec">
       <Cabeca titulo="Cartões" sub="a cor marca os gastos de cada cartão no app">
-        {!novo && (
-          <button className="btn" onClick={() => setNovo({ n: '', c: CORES[S.cards.length % CORES.length] })}>
-            <Icone n="mais" /> Novo cartão
-          </button>
-        )}
+        <button className="btn" onClick={() => abrir(<NovoCartao />)}>
+          <Icone n="mais" /> Novo cartão
+        </button>
       </Cabeca>
 
-      {novo && (
-        <div className="aj-cartao aj-novo">
-          <div className="aj-tile" style={{ background: novo.c, color: letraSobre(novo.c) }}><i /><span>{novo.n || 'Novo'}</span></div>
-          <div>
-            <div className="aj-linha">
-              <input autoFocus aria-label="Nome do cartão" placeholder="Nome do cartão" value={novo.n} onChange={(e) => setNovo({ ...novo, n: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && adicionar()} />
-              <button className="btn pri" onClick={adicionar}>Adicionar</button>
-              <button className="btn" onClick={() => setNovo(null)}>Cancelar</button>
-            </div>
-            <Paleta cor={novo.c} mudar={(c) => setNovo({ ...novo, c })} />
-          </div>
-        </div>
-      )}
-
-      {!ativos.length && !novo && <p className="mu">Nenhum cartão ainda. Adicione os seus para separar as faturas no Mês.</p>}
+      {!ativos.length && !valesAtivos.length && <p className="mu">Nenhum cartão ainda. Adicione os seus para separar as faturas no Mês.</p>}
 
       {ativos.map((c) => {
         const padrao = S.defCard === c.n;
@@ -204,7 +158,7 @@ function Cartoes() {
                         if (renomearCartao(c.n, n)) {
                           setEditando(n);
                           commit();
-                        } else toast('Já existe um cartão com esse nome.');
+                        } else toast('Já existe um cartão ou pagamento com esse nome.');
                       }
                     }}
                     onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
@@ -258,6 +212,28 @@ function Cartoes() {
         );
       })}
 
+      {valesAtivos.map((v) => {
+        const r = recargaEm(v, mesAtual());
+        return (
+          <div key={v.id} className="aj-cartao">
+            <div className="aj-tile" style={{ background: v.c, color: letraSobre(v.c) }}><i /><span>{v.n}</span></div>
+            <div className="aj-cartao-info">
+              <div><b>{v.n}</b></div>
+              <small className="mu">{r.v > 0 ? 'entram ' + R(r.v) + ' todo dia ' + r.dia : 'não entra valor novo'}</small>
+              <small className="mu">hoje tem {R(saldoDoVale(v))}</small>
+            </div>
+            <div className="ac">
+              <button className="x" title="Editar vale" aria-label={'Editar ' + v.n} onClick={() => abrir(<EditarVale id={v.id} />)}>
+                <Icone n="editar" />
+              </button>
+              <button className="x" title="Arquivar" aria-label={'Arquivar ' + v.n} onClick={() => arquivar(v)}>
+                <Icone n="arquivar" />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+
       {arquivados.length > 0 && (
         <div className="aj-arq">
           <small className="lb">Arquivados</small>
@@ -276,11 +252,13 @@ function Cartoes() {
                     onClick={() => {
                       delete c.arq;
                       commit();
+                      // Enquanto estava arquivado, o vale pode ter sido usado sem anotar
+                      if (vales.includes(c)) abrir(<CorrigirVale id={c.id} soAcertar />);
                     }}
                   >
                     Reativar
                   </button>
-                  {!u && (
+                  {semUso(c) && (
                     <button className="x" aria-label={'Remover ' + c.n} title="Remover" onClick={() => remover(c)}>
                       <Icone n="excluir" />
                     </button>
@@ -722,7 +700,7 @@ function SeusDados() {
   const anos = anosComDados();
   const [ano, setAno] = useState(mesAtual().slice(0, 4));
   const meses = S.tx.map((t) => t.m || (t.date || '').slice(0, 7)).filter(Boolean).sort();
-  const cartoes = S.cards.filter((c) => !c.arq).length;
+  const cartoes = S.cards.concat(S.vales || []).filter((c) => !c.arq).length;
   const nAssin = (S.assin || []).filter((a) => a.ativo !== false).length;
 
   const exportar = async () => {

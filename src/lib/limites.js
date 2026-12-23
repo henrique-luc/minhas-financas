@@ -7,21 +7,28 @@ import { S } from './store.js';
 import { calc, ovs } from './calc.js';
 import { mesAtual } from './util.js';
 import { mesesFechados } from './previsao.js';
+import { doBolso } from './vales.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const PERTO = 0.8; // avisa a partir de 80% do limite
 
-/** Total por categoria no mês (cat) e só a sua parte (catm). c = calc(mês) */
+/**
+ * Total por categoria no mês (cat) e só a sua parte (catm). c = calc(mês). Contam também as
+ * compras com vale: vale e valem dizem quanto de cada um foi pago assim.
+ */
 export function totaisPorCategoria(c) {
-  const cat = {};
-  const catm = {};
-  const somar = (k, v, minha) => {
-    cat[k] = (cat[k] || 0) + v;
-    catm[k] = (catm[k] || 0) + minha;
-  };
-  c.sp.forEach((x) => somar(x.c || 'Sem categoria', x.v, x.v - ovs(x)));
-  c.abg.forEach((x) => somar(x.c || 'Sem categoria', x.v, x.v));
-  return { cat, catm };
+  const r = { cat: {}, catm: {}, vale: {}, valem: {} };
+  const somar = (o, k, v) => (o[k] = (o[k] || 0) + v);
+  c.sp.concat(c.abg).forEach((x) => {
+    const k = x.c || 'Sem categoria';
+    const minha = x.v - ovs(x);
+    somar(r.cat, k, x.v);
+    somar(r.catm, k, minha);
+    if (doBolso(x)) return;
+    somar(r.vale, k, x.v);
+    somar(r.valem, k, minha);
+  });
+  return r;
 }
 
 /** Limite da categoria que vale no mês m (0 = sem limite) */

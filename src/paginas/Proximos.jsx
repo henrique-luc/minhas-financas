@@ -175,6 +175,12 @@ function ContaDoMes({ x }) {
       {x.entra.length ? x.entra.map(linha) : <p className="mu px-nada">Nada previsto para entrar.</p>}
       <div className="px-tot"><b>Sai</b><b>− {R0(x.totSai)}</b></div>
       {x.sai.length ? x.sai.map(linha) : <p className="mu px-nada">Nada previsto para sair.</p>}
+      {x.vales.map((v) => (
+        <div key={v.n} className="px-l px-vale">
+          <span><b>{v.n}</b><small className="mu">fora desta conta: só paga comida</small></span>
+          <span className="v mu">{R0(v.v)}</span>
+        </div>
+      ))}
       <div className="px-pe"><button type="button" className="btn sm" onClick={abrirMes}>Abrir {mesMin(x.m)} no Mês</button></div>
     </section>
   );

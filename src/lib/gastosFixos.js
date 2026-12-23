@@ -7,11 +7,13 @@
 //   so: 1 = "Gasto que vem", de uma vez só (IPVA, matrícula): ini e fim são o mesmo mês.
 // S.entPulo['AAAA-MM|id'] = 1  -> não aparece previsto naquele mês (o mesmo mapa das entradas).
 // tx.ef = id do gasto fixo de onde o lançamento veio (ou que ele criou).
+// tx.pt = id do lançamento de que este é o resto: a compra passou do saldo do vale (vales.js).
 // S.gasPerg = 1  -> a pergunta da primeira vez ("Quais se repetem?") já foi respondida.
 
 import { S } from './store.js';
-import { addM, mesAtual, norm, uid } from './util.js';
+import { addM, mesAtual, norm, sum, uid } from './util.js';
 import { mesDaCompra } from './faturas.js';
+import { anotarEmPartes } from './vales.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const mesDe = (t) => t.m || t.date.slice(0, 7);
@@ -92,6 +94,15 @@ export function divisaoPara(p, v) {
   return p.os.map((o) => ({ w: o.w, v: r2((o.v / p.v) * v) }));
 }
 
+/** O gasto inteiro: quando o vale não cobriu tudo, soma o lançamento com o resto dele */
+function inteiro(t) {
+  const l = [t, ...S.tx.filter((x) => x.pt === t.id)];
+  if (l.length < 2) return t;
+  const os = {};
+  l.forEach((x) => (x.os || []).forEach((o) => (os[o.w] = r2((os[o.w] || 0) + o.v))));
+  return { ...t, v: r2(sum(l)), os: Object.keys(os).map((w) => ({ w, v: os[w] })) };
+}
+
 /**
  * Gastos previstos do mês m, até anotar ou pular: [{id, d, v, c, pay, os, dia, date, m, so}].
  * O valor, a categoria, o pagamento e a divisão vêm do último mês anotado. Um gasto
@@ -104,24 +115,30 @@ export function gastosPrevistos(m, lancamentosDoMes) {
   const pulo = S.entPulo || {};
   return S.gasFixos
     .filter((e) => m >= e.ini && (!e.fim || m <= e.fim) && !pulo[m + '|' + e.id] && !(e.so && ultimo(e.id)))
-    .map((e) => ({ e, b: ultimo(e.id, m) || e }))
-    .filter(({ e, b }) => !lancamentosDoMes.some((t) => t.ef === e.id || (ehGasto(t) && !t.as && !t.par && !t.ef && norm(t.d) === norm(b.d))))
+    .map((e) => ({ e, b: inteiro(ultimo(e.id, m) || e) }))
+    .filter(({ e, b }) => !lancamentosDoMes.some((t) => t.ef === e.id || (ehGasto(t) && !t.as && !t.par && !t.ef && !t.pt && norm(t.d) === norm(b.d))))
     .map(({ e, b }) => ({
       id: e.id, d: b.d, v: b.v, c: b.c || '', pay: b.pay || '', os: b.os || (b.o ? [b.o] : []),
       dia: e.dia, date: dataPrevista(m, e.dia, b.pay), m, so: e.so,
     }));
 }
 
-/** Anota o gasto previsto p como pago, no mês em que estava previsto. */
-export function pagarPrevisto(p, { v, date, pay }) {
+/** O lançamento do gasto previsto p, no mês em que estava previsto */
+export function previstoPago(p, { v, date, pay }) {
   const os = divisaoPara(p, v);
-  const t = {
+  return {
     id: uid(), k: 'fixo', date, m: p.m, d: p.d, c: p.c, pay, par: '', v, paid: false, ef: p.id,
     os: os.length ? os : undefined,
   };
-  S.tx.push(t);
-  const e = gastoFixo(p.id);
-  if (ultimo(p.id) === t) Object.assign(e, { v, pay });
+}
+
+/** Anota o gasto previsto p como pago. partes = [{ pay, v }] quando o vale não cobriu tudo */
+export function pagarPrevisto(p, { v, date, pay }, partes) {
+  const t = previstoPago(p, { v, date, pay });
+  if (partes) anotarEmPartes(t, partes);
+  else S.tx.push(t);
+  // É o mais novo desse gasto: o valor e o pagamento dele valem daqui para a frente.
+  if (mesDe(ultimo(p.id)) === p.m) Object.assign(gastoFixo(p.id), { v, pay });
   return t;
 }
 
@@ -155,7 +172,7 @@ export function candidatosARepetir() {
   const por = {};
   S.tx.forEach((t) => {
     const m = mesDe(t);
-    if (t.k !== 'fixo' || t.par || !t.d || m < desde || m > cur) return;
+    if (t.k !== 'fixo' || t.par || t.pt || !t.d || m < desde || m > cur) return;
     const n = norm(t.d);
     if (!por[n] || m >= mesDe(por[n])) por[n] = t;
   });

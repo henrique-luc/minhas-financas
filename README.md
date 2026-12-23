@@ -20,7 +20,7 @@ No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execu�
 | `src/paginas/` | Uma página por arquivo: `Mes.jsx`, `Ano.jsx`, `Dividas.jsx`, `Assinaturas.jsx`, `Ajustes.jsx` e `Metas.jsx` (com a lista "Quero comprar"). |
 | `src/dialogos/` | As janelas que abrem por cima (editar lançamento, dividir gasto, assinatura…). |
 | `src/ui/` | Peças da tela usadas em vários lugares (lista de lançamentos, formulário de novo lançamento…). |
-| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês, das assinaturas e do que te devem), `ano.js`, `faturas.js` (em que mês a compra no cartão entra), `dividas.js`, `metas.js`, `entradasFixas.js` e `gastosFixos.js` (o que aparece como previsto), `avisos.js`, `busca.js`, `conta.js` (saldo da conta), `importar.js` (extratos), `ajustes.js` (renomear/juntar pessoas e categorias), `util.js` (datas, dinheiro). |
+| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês, das assinaturas e do que te devem), `ano.js`, `faturas.js` (em que mês a compra no cartão entra), `dividas.js`, `metas.js`, `entradasFixas.js` e `gastosFixos.js` (o que aparece como previsto), `avisos.js`, `busca.js`, `conta.js` (saldo da conta), `vales.js` (vale alimentação: saldo que diminui a cada compra), `importar.js` (extratos), `ajustes.js` (renomear/juntar pessoas e categorias), `util.js` (datas, dinheiro). |
 | `src/config.js` | **Páginas trancadas** ("em breve") e a lista de abas. |
 | `src/estilos.css` | O visual (cores, botões, quadros). |
 | `src/assets/fonts/` | As fontes Fredoka e Inter, embutidas para funcionar sem internet. |

@@ -269,7 +269,7 @@ input:disabled,select:disabled{opacity:.4;cursor:not-allowed}
 .bd.y{background:var(--leite)}.bd.g{background:var(--leite)}.bd.n{background:var(--superficie)}
 .bd.r{background:var(--saida-suave);color:var(--tinta)}
 .bar{height:14px;background:var(--leite);border:2px solid var(--contorno);border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--caramelo);border-right:2px solid var(--contorno)}
-.bar.cb{height:10px;border-width:2px}
+.bar.cb{display:flex;height:10px;border-width:2px}.bar.cb i{flex:none}
 .dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-bottom:8px}
 .lb{display:block;font-size:var(--t-mini);color:var(--tinta-suave);margin-bottom:2px}
 .tl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:4px}
@@ -564,7 +564,7 @@ main.pg-str{padding-bottom:120px}
 .aj-cartao:first-of-type,.sec-top+.aj-cartao{border-top:0;padding-top:4px}
 .aj-tile{width:104px;height:66px;border-radius:12px;border:2.5px solid #2A1A12;box-shadow:3px 3px 0 var(--sombra);color:#fff;padding:8px 10px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;font:700 var(--t-apoio) var(--f-titulo);overflow:hidden}
 .aj-tile i{display:block;width:18px;height:13px;border-radius:3px;background:rgba(255,255,255,.75)}
-.aj-tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aj-tile span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}
 .aj-cartao-info{min-width:0}
 .aj-cartao-info>div:first-child{display:flex;align-items:center;gap:8px;min-height:32px}
 .aj-cartao-info b{font-size:var(--t-texto)}
@@ -580,7 +580,6 @@ main.pg-str{padding-bottom:120px}
 .aj-cores button:focus-visible{outline:3px solid var(--tinta);outline-offset:2px}
 .aj-outra{position:relative;cursor:pointer;font-size:var(--t-apoio);padding:2px 12px;line-height:1.7}
 .aj-outra input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;min-height:0;padding:0;border:0}
-.aj-novo .aj-linha input{max-width:280px}
 .aj-arq{border-top:2px dashed var(--tracejado);padding-top:12px}
 .aj-arq .lb{font-weight:700}
 .aj-arq-l{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:8px}
@@ -1312,3 +1311,40 @@ button.fid-c:hover .fid-furo{background:#F6E7D3}
   .fid-cheio{right:14px}
   .fid-casas{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* ---------- Vale: um saldo que diminui a cada compra ---------- */
+.saco{display:block;flex:none}
+.vale{display:flex;align-items:center;gap:20px}
+.vale>div{min-width:0}
+.vale p{margin:2px 0 0;font-size:var(--t-apoio)}
+.vale p+p{margin-top:8px}
+.vale-v{font:700 var(--t-pagina)/1.15 var(--f-titulo);white-space:nowrap;font-variant-numeric:tabular-nums}
+.vale .neg,.vale-l .neg{color:var(--saida)}
+.vale-l{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:10px 0;border:0;border-top:2px dashed var(--tracejado);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.sec-top+.vale-l{border-top:0}
+.vale-l:hover{background:var(--leite)}
+.vale-l b{display:block;font-weight:600}
+.vale-l small{display:block;font-size:var(--t-apoio);color:var(--tinta-suave)}
+.vale-n{font:700 var(--t-titulo)/1.2 var(--f-titulo);white-space:nowrap;font-variant-numeric:tabular-nums}
+.gas-tit{flex:1 1 300px;min-width:0}.gas-tit:has(.gas-vale)+.busca{flex-basis:270px}.gas-vale{margin:2px 0 0;font-size:var(--t-apoio)}
+.px-vale{margin-top:8px}
+/* Extrato */
+.vale-topo .mt-kpi{flex:1}
+.vale-mes{display:flex;align-items:center;justify-content:space-between;margin:14px 0 4px}
+.vale-mes b{font:600 var(--t-texto) var(--f-titulo)}
+.vale-mes .x:disabled{opacity:.3;cursor:default;background:none}
+.vale-i{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:2px dashed var(--tracejado)}
+.vale-i>.mu,.vale-i small{font-size:var(--t-apoio)}
+.vale-i b{font-weight:600;overflow-wrap:anywhere}
+.vale-i small{display:block;color:var(--tinta-suave)}
+.vale-i .v{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vale-i .ent{color:var(--entrada)}
+/* Compra, cadastro e correção */
+.vale-dica{margin:0 0 12px;padding:10px 14px;font-size:var(--t-apoio);color:var(--tinta-suave);background:var(--leite);border:2px dashed var(--contorno);border-radius:14px}
+.vale-dica b{font-weight:600;color:var(--tinta);white-space:nowrap}
+.vale-p{margin:0 0 12px}
+.vale-parte{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-top:2px dashed var(--tracejado)}
+.vale-parte>b{white-space:nowrap}
+.vale-parte .fl{flex:1;margin:0}
+.vale-parte .fl~b{align-self:flex-end;padding-bottom:10px}
+.vale-sobra .segc{margin:4px 0 0}

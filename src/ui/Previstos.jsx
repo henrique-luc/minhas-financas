@@ -6,8 +6,10 @@ import { S, commit } from '../lib/store.js';
 import { formasPagamento, ovs, pc } from '../lib/calc.js';
 import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, uid, valorCampo } from '../lib/util.js';
 import { entradaFixa } from '../lib/entradasFixas.js';
-import { candidatosARepetir, divisaoPara, gastoFixo, pagarPrevisto, repetirEscolhidos } from '../lib/gastosFixos.js';
+import { candidatosARepetir, divisaoPara, gastoFixo, pagarPrevisto, previstoPago, repetirEscolhidos } from '../lib/gastosFixos.js';
+import { ehVale } from '../lib/vales.js';
 import { GastoQueVem } from '../dialogos/GastoQueVem.jsx';
+import { DicaVale, ValeNaoCobre, avisoPartes, faltaNoVale } from '../dialogos/Vale.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
 import { Chip } from './comuns.jsx';
 import Icone from './Icone.jsx';
@@ -49,7 +51,7 @@ export function LinhaGastoPrevisto({ p }) {
       <span className="n">
         <b>{p.d}<span className="tag">previsto</span></b>
         <small>
-          {p.so ? 'só neste mês' : 'todo dia ' + p.dia} · não entra no saldo até você anotar
+          {p.so ? 'só neste mês' : 'todo dia ' + p.dia} · {ehVale(p.pay) ? 'sai do vale quando você anotar' : 'não entra no saldo até você anotar'}
           {outros > 0.004 && ' · com ' + p.os.map((o) => o.w).join(', ') + ' (sua parte ' + R(p.v - outros) + ')'}
         </small>
       </span>
@@ -72,17 +74,17 @@ export function LinhaGastoPrevisto({ p }) {
   );
 }
 
-/** "Paguei": confere o valor (vem o do mês passado), a data e o pagamento */
-function PagarPrevisto({ p }) {
-  const { fechar, toast } = useUI();
+/** "Paguei": confere o valor (vem o do mês passado), a data e o pagamento. ja = o que estava preenchido */
+function PagarPrevisto({ p, ja }) {
+  const { abrir, fechar, toast } = useUI();
   const hj = hoje();
   const cartao = S.cards.some((c) => c.n === p.pay);
   const pays = formasPagamento(p.pay);
   if (p.pay && !pays.includes(p.pay)) pays.push(p.pay);
-  const [v, setV] = useState(valorCampo(p.v));
+  const [v, setV] = useState(ja ? ja.v : valorCampo(p.v));
   // Conta paga à mão: hoje. No cartão a cobrança cai sozinha: o dia de sempre, se já passou.
-  const [dt, setDt] = useState(p.m !== mesAtual() || (cartao && !p.so && p.date <= hj) ? p.date : hj);
-  const [pay, setPay] = useState(p.pay || pays[0] || '');
+  const [dt, setDt] = useState(ja ? ja.dt : p.m !== mesAtual() || (cartao && !p.so && p.date <= hj) ? p.date : hj);
+  const [pay, setPay] = useState(ja ? ja.pay : p.pay || pays[0] || '');
   const valor = ev(v) || 0;
   const os = valor > 0 ? divisaoPara(p, valor) : [];
   const anotar = (e) => {
@@ -90,10 +92,15 @@ function PagarPrevisto({ p }) {
     const data = dt && arrumarData(dt);
     if (!(valor > 0)) return toast('Informe um valor maior que zero.');
     if (!data) return toast('Confira o ano da data.');
-    pagarPrevisto(p, { v: valor, date: data, pay });
-    commit();
-    fechar();
-    toast('Anotado! ' + p.d + ' entrou nos gastos de ' + lbl(p.m) + '.');
+    const pago = { v: valor, date: data, pay };
+    const gravar = (partes) => {
+      pagarPrevisto(p, pago, partes);
+      commit();
+      fechar();
+      toast(partes ? avisoPartes(partes, data) : 'Anotado! ' + p.d + ' entrou nos gastos de ' + lbl(p.m) + '.');
+    };
+    if (faltaNoVale(pay, data, valor) > 0) abrir(<ValeNaoCobre t={previstoPago(p, pago)} anotar={gravar} voltar={() => abrir(<PagarPrevisto p={p} ja={{ v, dt, pay }} />)} />);
+    else gravar();
   };
   return (
     <Dialogo titulo={p.d} botoes={[['Anotar', anotar]]}>
@@ -113,6 +120,7 @@ function PagarPrevisto({ p }) {
             {pays.map((x) => <option key={x}>{x}</option>)}
           </select>
         </label>
+        <DicaVale pay={pay} data={dt && arrumarData(dt)} valor={valor} />
         {os.length > 0 && <p className="mu">Dividido como no mês passado: {os.map((o) => o.w + ' ' + R(o.v)).join(', ')}.</p>}
         {dt.slice(0, 7) !== p.m && <p className="mu">Fica nos gastos de {lbl(p.m)}, o mês em que estava previsto.</p>}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />

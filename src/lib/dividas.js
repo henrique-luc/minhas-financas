@@ -4,7 +4,7 @@
 
 import { S } from './store.js';
 import { dividaSaldo, dividaTotal, gruposPendentes, pagamentosDivida, parcelas } from './calc.js';
-import { addM, hoje, mesAtual, sum, uid } from './util.js';
+import { addM, diaNoMes, hoje, mesAtual, sum, uid } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -12,12 +12,6 @@ export const TIPOS = { emp: 'emprestou', parc: 'parcelado', pagou: 'pagou por vo
 
 export function tipoDe(dv) {
   return dv.parc ? 'parc' : dv.tipo === 'pagou' ? 'pagou' : 'emp';
-}
-
-/** Dia "AAAA-MM-DD" do mês m (dia 31 vira o último dia em meses curtos) */
-export function diaNoMes(m, dia) {
-  const [y, mo] = m.split('-').map(Number);
-  return m + '-' + String(Math.min(dia || 1, new Date(y, mo, 0).getDate())).padStart(2, '0');
 }
 
 /** Já pagou algo (de verdade, sem contar acerto) no mês m? */

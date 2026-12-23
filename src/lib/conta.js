@@ -13,6 +13,7 @@
 import { S } from './store.js';
 import { asTx, calc, gruposAReceber, inM, pagamentosDivida } from './calc.js';
 import { aindaPrevisto, mediaDia } from './previsao.js';
+import { doBolso } from './vales.js';
 import { addM, hoje, mesAtual, sum, uid } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -27,11 +28,11 @@ export function baseDaConta(m) {
 const nada = () => ({ entrou: 0, saiu: 0, guardou: 0 });
 const total = (p) => p.entrou - p.saiu - p.guardou;
 
-/** Soma um lançamento nas partes (cartão não mexe: conta a fatura) */
+/** Soma um lançamento nas partes (cartão não mexe: conta a fatura; vale também não: tem o saldo dele) */
 function somar(p, t, sinal) {
   if (t.k === 'in') p.entrou += sinal * t.v;
   else if (t.k === 'inv') p.guardou += sinal * t.v;
-  else if (!((t.k === 'fixo' || t.k === 'var') && S.cards.some((c) => c.n === t.pay))) p.saiu += sinal * t.v;
+  else if (!((t.k === 'fixo' || t.k === 'var') && (S.cards.some((c) => c.n === t.pay) || !doBolso(t)))) p.saiu += sinal * t.v;
 }
 
 const partesDoMes = (c) => ({ entrou: c.ent, saiu: c.out, guardou: c.inv - c.ret });

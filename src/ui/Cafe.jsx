@@ -1,6 +1,6 @@
 // O café que mostra informação: a xícara do mês (de lado, com o nível do que
-// resta), o pote de grãos das metas e o coador da comanda. São decorativos para
-// leitores de tela: o mesmo número está sempre escrito ao lado.
+// resta), o pote de grãos das metas, o coador da comanda e o saco do vale. São
+// decorativos para leitores de tela: o mesmo número está sempre escrito ao lado.
 
 import { useId, useState } from 'react';
 
@@ -134,6 +134,58 @@ export function Pote({ n, total = 10, tam = 58, tampa, de = n }) {
       <rect x="8" y="24" width="88" height="88" rx="20" fill="none" stroke="var(--contorno)" strokeWidth={linha} />
       <rect x="20" y="11" width="64" height="13" rx="5" fill="var(--superficie)" stroke="var(--contorno)" strokeWidth={linha} />
       {tampa && <rect x="14" y="3" width="76" height="17" rx="6" fill={tampa} stroke="var(--contorno)" strokeWidth={linha} />}
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Saco de café do vale: a janela dele mostra quanto resta
+// ---------------------------------------------------------------------------
+
+const SACO = 'M17 30h76l3 78a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9z';
+/** Os grãos atrás da janela, de baixo para cima: [x, y, giro] */
+const NO_SACO = [
+  [34, 100, 30], [46, 102, -38], [58, 100, 62], [70, 102, 12], [40, 90, -60], [52, 91, 24], [64, 89, -20], [76, 91, 48],
+  [34, 80, 70], [46, 81, -12], [58, 79, 40], [70, 81, -52], [40, 70, 16], [52, 71, -34], [64, 69, 58], [76, 71, -8],
+  [34, 60, -48], [46, 61, 34], [58, 59, -16], [70, 61, 66], [40, 50, 44], [52, 51, -62], [64, 49, 10], [76, 51, -36],
+];
+
+/** pct: quanto resta do vale (0 a 100). cor: a do vale, na faixa que fecha o saco. */
+export function Saco({ pct = 0, cor, tam = 96 }) {
+  const janela = useId();
+  // Um restinho sempre aparece, como na xícara. O que já saiu é uma tampa branca que desce.
+  const y = 108 - 62 * Math.max(0.13, Math.min(1, pct / 100));
+  return (
+    <svg className="saco" width={tam} height={Math.round((tam * 124) / 110)} viewBox="0 0 110 124" aria-hidden="true" focusable="false">
+      <path d={SACO} transform="translate(5 5)" fill="var(--sombra)" stroke="var(--sombra)" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M24 6h62l4 20H20z" fill="#D3A871" stroke={TRACO} strokeWidth="4" strokeLinejoin="round" />
+      <path d={SACO} fill="#EBCB9E" stroke={TRACO} strokeWidth="4" strokeLinejoin="round" />
+      <rect x="10" y="22" width="90" height="12" rx="5" fill={cor} stroke={TRACO} strokeWidth="4" />
+      <clipPath id={janela}><rect x="27" y="45" width="56" height="63" rx="11" /></clipPath>
+      <g clipPath={`url(#${janela})`}>
+        {pct > 0 ? (
+          <>
+            <path d="M20 40h70v75H20z" fill="#3F2414" />
+            {NO_SACO.map(([x, gy, giro]) => (
+              <g key={x + '-' + gy} transform={`rotate(${giro} ${x} ${gy})`}>
+                <ellipse cx={x} cy={gy} rx="5.2" ry="7.2" fill={CAFE} stroke={TRACO} strokeWidth="1.6" />
+                <path d={`M${x} ${gy - 4}v8`} stroke={TRACO} strokeWidth="1.8" strokeLinecap="round" />
+              </g>
+            ))}
+            <g className="xic-nivel" style={{ transform: `translateY(${y.toFixed(1)}px)` }}>
+              <path d="M20-80h70V0H20z" fill="#FFFFFF" />
+              <path d="M20 0h70" stroke={TRACO} strokeWidth="3" />
+            </g>
+          </>
+        ) : (
+          <>
+            <path d="M20 40h70v75H20z" fill="#FFFFFF" />
+            <path d="M36 64h16M59 64h7" stroke={CAFE} strokeWidth="3" strokeLinecap="round" />
+            <path d="M40 102h.1M52 104h.1M63 102h.1" stroke={CAFE} strokeWidth="4" strokeLinecap="round" />
+          </>
+        )}
+      </g>
+      <rect x="27" y="45" width="56" height="63" rx="11" fill="none" stroke={TRACO} strokeWidth="3.5" />
     </svg>
   );
 }

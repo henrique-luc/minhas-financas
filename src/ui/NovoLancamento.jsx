@@ -21,6 +21,8 @@ import { ligarAoPrevisto, repetirGasto } from '../lib/gastosFixos.js';
 import { mesSugerido } from '../lib/faturas.js';
 import { MesDestino } from './MesDestino.jsx';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
+import { DicaVale, ValeNaoCobre, avisoPartes, faltaNoVale } from '../dialogos/Vale.jsx';
+import { anotarEmPartes, ehVale } from '../lib/vales.js';
 
 let rascunho = null; // { ym, f }
 
@@ -119,12 +121,13 @@ function formInicial(ym) {
 
 /**
  * tipo: já abre nesse tipo. meta: id da meta escolhida em "Guardar" (da página Metas, sempre no mês atual).
+ * pay: já abre com essa forma de pagamento (do extrato do vale). mes: em vez do mês que está na tela.
  * volta: o que abrir depois de anotar, se foi mesmo para essa meta.
  */
-export function NovoLancamento({ tipo, meta, volta } = {}) {
+export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
   const { ym: ymTela, setTab, toast, abrir, fechar } = useUI();
-  const ym = meta ? mesAtual() : ymTela;
-  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo ? rascunho.f : { ...formInicial(ym), ...(tipo ? { k: tipo } : {}), ...(meta ? { meta } : {}) }));
+  const ym = meta ? mesAtual() : mes || ymTela;
+  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo && !pay ? rascunho.f : { ...formInicial(ym), ...(tipo ? { k: tipo } : {}), ...(meta ? { meta } : {}), ...(pay ? { pay } : {}) }));
   const [maisOpcoes, setMaisOpcoes] = useState(() => !!(f.parcelas || f.divisao.length));
   const setF = (atualizar) =>
     setFBruto((x) => {
@@ -139,12 +142,20 @@ export function NovoLancamento({ tipo, meta, volta } = {}) {
     toast(msg);
   };
 
-  const data = f.dt ? arrumarData(f.dt) : ym + '-01';
-  const sugerido = data ? mesSugerido(f.k, f.pay, data) : ym;
-  const destino = f.mes || sugerido;
+  /** Volta para este formulário, com x preenchido */
+  const reabrir = (x) => {
+    rascunho = { ym, f: x };
+    abrir(<NovoLancamento mes={ym} />);
+  };
 
   // Entrada, investimento e dívida não têm categoria, pagamento, parcelas nem divisão.
   const semDetalhes = f.k === 'in' || f.k === 'inv' || f.k === 'divpag';
+  // O vale não tem fatura nem parcelas: a compra fica no mês da data.
+  const vale = !semDetalhes && ehVale(f.pay);
+
+  const data = f.dt ? arrumarData(f.dt) : ym + '-01';
+  const sugerido = data ? mesSugerido(f.k, f.pay, data) : ym;
+  const destino = (!vale && f.mes) || sugerido;
 
   const mudarTipo = (k) => {
     setF((x) => {
@@ -173,10 +184,7 @@ export function NovoLancamento({ tipo, meta, volta } = {}) {
       toast('Informe o valor do gasto antes de dividir.');
       return;
     }
-    abrir(<DividirComPessoas titulo="Dividir gasto" total={v} lista={f.divisao} aoSalvar={(l) => {
-          rascunho = { ym, f: { ...f, divisao: l } };
-          setTimeout(() => abrir(<NovoLancamento />), 0);
-        }} aoRemover={null} />);
+    abrir(<DividirComPessoas titulo="Dividir gasto" total={v} lista={f.divisao} aoSalvar={(l) => setTimeout(() => reabrir({ ...f, divisao: l }), 0)} aoRemover={null} />);
   };
 
   const adicionar = () => {
@@ -217,10 +225,8 @@ export function NovoLancamento({ tipo, meta, volta } = {}) {
     }
     let n = Math.max(1, Math.min(60, parseInt(f.parcelas) || 1));
     let dvs = f.divisao.slice();
-    if (k === 'in' || k === 'inv') {
-      n = 1;
-      dvs = [];
-    }
+    if (semDetalhes) dvs = [];
+    if (semDetalhes || vale) n = 1;
     if (sum(dvs) > v + 0.004) {
       toast('A divisão passa do valor do gasto. Refaça em "Dividir com pessoas".');
       return;
@@ -236,13 +242,19 @@ export function NovoLancamento({ tipo, meta, volta } = {}) {
       concluir(f.fixa ? 'Anotado! ' + t.d + ' vai aparecer como prevista nos próximos meses.' : anotado);
       return;
     }
-    if (k === 'fixo' && n === 1) {
+    if (vale || (k === 'fixo' && n === 1)) {
       const t = { id: uid(), k, date: dt, m: destino, d: desc, c: f.c, pay: f.pay, par: '', v, paid: false, os: dvs.length ? dvs.map((q) => ({ w: q.w, v: q.v })) : undefined };
-      const repete = ligarAoPrevisto(t) || f.fixa;
-      if (repete) repetirGasto(t, true, !t.ef);
-      S.tx.push(t);
-      commit();
-      concluir(repete ? anotado + ' ' + desc + ' aparece como previsto nos próximos meses.' : anotado);
+      // partes = [{ pay, v }] quando o vale não cobriu tudo
+      const gravar = (partes) => {
+        const repete = k === 'fixo' && (ligarAoPrevisto(t) || f.fixa);
+        if (repete) repetirGasto(t, true, !t.ef);
+        if (partes) anotarEmPartes(t, partes);
+        else S.tx.push(t);
+        commit();
+        concluir((partes ? avisoPartes(partes, dt) : anotado) + (repete ? ' ' + desc + ' aparece como previsto nos próximos meses.' : ''));
+      };
+      if (vale && faltaNoVale(f.pay, dt, v) > 0) abrir(<ValeNaoCobre t={t} anotar={gravar} voltar={() => reabrir(f)} />);
+      else gravar();
       return;
     }
     for (let i = 0; i < n; i++) {
@@ -317,7 +329,8 @@ export function NovoLancamento({ tipo, meta, volta } = {}) {
             </>
           )}
         </div>
-        {f.k !== 'divpag' && data && (
+        {vale && <DicaVale pay={f.pay} data={data} valor={ev(f.v)} />}
+        {f.k !== 'divpag' && !vale && data && (
           <MesDestino gasto={!semDetalhes} pay={f.pay} sugerido={sugerido} valor={destino} onChange={(m) => mudar('mes', m)} />
         )}
         {f.k === 'inv' && (
@@ -328,7 +341,7 @@ export function NovoLancamento({ tipo, meta, volta } = {}) {
             <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Entrada fixa (repete todo mês, aparece como prevista até você confirmar)
           </label>
         )}
-        {f.k === 'fixo' && !(parseInt(f.parcelas) > 1) && (
+        {f.k === 'fixo' && (vale || !(parseInt(f.parcelas) > 1)) && (
           <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Repete todo mês (aparece como previsto até você anotar)
           </label>
@@ -337,15 +350,17 @@ export function NovoLancamento({ tipo, meta, volta } = {}) {
           <div className="mais">
             <button type="button" className="lnk-forte" aria-expanded={maisOpcoes} onClick={() => setMaisOpcoes((m) => !m)}>
               <Icone n="abaixo" tam={16} className={'ico' + (maisOpcoes ? ' gira-180' : '')} />
-              Parcelar ou dividir com alguém
+              {vale ? 'Dividir com alguém' : 'Parcelar ou dividir com alguém'}
             </button>
             {maisOpcoes && (
-              <div className="dupla" style={{ marginTop: 10 }}>
-                <label className="fl">
-                  Parcelas
-                  <input inputMode="numeric" placeholder="1 = à vista" value={f.parcelas} onChange={(e) => mudar('parcelas', e.target.value)} />
-                  <small className="mu">Valor de cada parcela; as próximas entram nos meses seguintes.</small>
-                </label>
+              <div className={vale ? undefined : 'dupla'} style={{ marginTop: 10 }}>
+                {!vale && (
+                  <label className="fl">
+                    Parcelas
+                    <input inputMode="numeric" placeholder="1 = à vista" value={f.parcelas} onChange={(e) => mudar('parcelas', e.target.value)} />
+                    <small className="mu">Valor de cada parcela; as próximas entram nos meses seguintes.</small>
+                  </label>
+                )}
                 <div className="fl">
                   Divisão
                   <button type="button" className="btn" onClick={dividir}>Dividir com pessoas…</button>

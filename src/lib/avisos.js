@@ -3,12 +3,13 @@
 //
 // S.avOk['idAssinatura|AAAA-MM-DD'] = 1  -> "Ok" no aviso daquela cobrança.
 // S.avOk['lim|situação|Categoria|último dia do mês'] = 1  -> "Ok" no aviso do limite.
+// S.avOk['vale|idVale|dia da próxima recarga'] = 1  -> "Ok" no aviso do vale.
 
 import { S } from './store.js';
 import { asAtiva, calc, cfgFor, dividasAtrasadas, nextCharge } from './calc.js';
-import { addM, fd, hoje, mesAtual } from './util.js';
-import { diaNoMes } from './dividas.js';
+import { addM, diaNoMes, fd, hoje, mesAtual } from './util.js';
 import { limitesDoMes } from './limites.js';
+import { vaiAcabar, valesAtivos } from './vales.js';
 
 const DIAS_FATURA = 3; // avisa a fatura quando faltam 3 dias ou menos
 const MESES_FATURA = 3; // até quantos meses atrás procura fatura sem marcar
@@ -36,6 +37,7 @@ export function faturasAntigas() {
  *   'divida'    {dv, v, meses, dia}
  *   'limite'    {c, usado, lim, resta, est, chave}  categoria perto do limite ou acima dele
  *   'confirmar' {m, l: [{d, v}]}              previstos do mês passado que ficaram sem resposta
+ *   'vale'      {vale, saldo, prox, chave}    no seu ritmo, acaba antes da próxima recarga
  *   'assin'     {a, v, cartao, chave}         cobra amanhã
  */
 export function avisos() {
@@ -72,6 +74,12 @@ export function avisos() {
   if (falta.length) l.push({ tipo: 'confirmar', id: 'confirmar', m: mAnt, l: falta });
   l.push(...limites.filter((x) => x.est !== 'passou'));
 
+  valesAtivos().forEach((vale) => {
+    const x = vaiAcabar(vale);
+    const chave = x && 'vale|' + vale.id + '|' + x.prox.dt;
+    if (x && !(S.avOk || {})[chave]) l.push({ tipo: 'vale', id: 'v' + vale.id, vale, ...x, chave });
+  });
+
   (S.assin || []).forEach((A) => {
     const prox = nextCharge(cfgFor(A, cur));
     if (!prox || prox.dias !== 1) return;
@@ -87,7 +95,7 @@ export function avisos() {
   return l;
 }
 
-/** "Ok" no aviso da assinatura (volta na próxima cobrança) ou do limite (volta se mudar de situação ou no mês seguinte). Guarda só os que ainda valem. */
+/** "Ok" no aviso da assinatura (volta na próxima cobrança), do limite (volta se mudar de situação ou no mês seguinte) ou do vale (depois da próxima recarga). Guarda só os que ainda valem. */
 export function dispensar(chave) {
   const hj = hoje();
   const novo = { [chave]: 1 };

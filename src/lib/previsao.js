@@ -7,6 +7,7 @@
 import { S } from './store.js';
 import { calc, dividasAtrasadas, ovs } from './calc.js';
 import { agendaMes } from './dividas.js';
+import { doBolso } from './vales.js';
 import { addM, hoje, mesAtual, sum } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -14,6 +15,8 @@ const mesDe = (t) => t.m || t.date.slice(0, 7);
 
 /** Gasto do dia a dia (mercado, combustível, lazer): variável e sem parcela */
 export const ehDia = (t) => t.k === 'var' && !t.par;
+/** O mesmo, só com o seu dinheiro: é o que a previsão conta (o vale tem o saldo dele) */
+export const ehMeuDia = (t) => ehDia(t) && doBolso(t);
 
 /** Os últimos 3 meses que já fecharam e têm algo anotado (parcela de compra antiga não conta), do mais novo ao mais antigo */
 export function mesesFechados() {
@@ -33,7 +36,7 @@ export function mediaDia() {
   const cat = {};
   let v = 0;
   S.tx.forEach((t) => {
-    if (!ehDia(t) || !meses.includes(mesDe(t))) return;
+    if (!ehMeuDia(t) || !meses.includes(mesDe(t))) return;
     const minha = t.v - ovs(t);
     v += minha;
     if (t.c) cat[t.c] = (cat[t.c] || 0) + minha;
@@ -60,7 +63,7 @@ export function dividasAPagar(m) {
 /** Quanto do dia a dia ainda deve sair no mês m. No mês atual, só pelos dias que faltam. */
 function faltaDia(m, c, media) {
   if (!media || S.semDia) return 0;
-  const falta = Math.max(0, media.v - sum(c.sp.filter(ehDia).map((t) => ({ v: t.v - ovs(t) }))));
+  const falta = Math.max(0, media.v - sum(c.sp.filter(ehMeuDia).map((t) => ({ v: t.v - ovs(t) }))));
   if (m > mesAtual()) return r2(falta);
   const [y, mo] = m.split('-').map(Number);
   const dias = new Date(y, mo, 0).getDate();

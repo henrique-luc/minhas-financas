@@ -10,6 +10,7 @@
 import { S } from './store.js';
 import { asAtiva, asCalc, calc, dividaSaldo, ovs, parcelas, resumoAno } from './calc.js';
 import { previsao, quitada, quitadaEm, tipoDe } from './dividas.js';
+import { doBolso } from './vales.js';
 import { addM, mesAtual } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -40,6 +41,7 @@ export function painelAno(y) {
   let fatMax = null;
   const div = { pagou: 0, recebeu: 0, falta: 0, pessoas: {}, faltaDe: {} };
   const catMes = {};
+  const valeCat = {};
 
   ate.forEach((q) => {
     const c = calc(q.m);
@@ -48,8 +50,10 @@ export function painelAno(y) {
     ent.rec += c.rec;
     ent.avulsas += c.ent - c.rec - fixas;
 
+    // Os tipos dividem os gastos do seu dinheiro; as categorias contam também o vale, como no Mês.
     c.sp.forEach((x) => {
-      if (x.as) tipos.assinaturas += x.v;
+      if (!doBolso(x)) valeCat[x.c || 'Sem categoria'] = (valeCat[x.c || 'Sem categoria'] || 0) + x.v;
+      else if (x.as) tipos.assinaturas += x.v;
       else if (x.par) tipos.parcelados += x.v;
       else if (x.k === 'fixo') tipos.fixos += x.v;
       else tipos.dia += x.v;
@@ -125,6 +129,7 @@ export function painelAno(y) {
       med: r.cat[k] / nMed,
       medAnt: nAnt && ant.cat[k] ? ant.cat[k] / nAnt : 0,
       meses: catMes[k] || Array(12).fill(0),
+      vale: valeCat[k] || 0,
     }))
     .sort((a, b) => b.v - a.v);
 

@@ -2,9 +2,10 @@
 // Tudo aqui só LÊ os dados (S); nada é alterado.
 
 import { S } from './store.js';
-import { CASH, CORES_PAGAMENTO, MN, R, addM, az, sum, lbl, mIdx, mkm, norm, mesAtual, hoje } from './util.js';
+import { CASH, CORES_PAGAMENTO, MN, R, addM, az, diaNoMes, sum, lbl, mIdx, mkm, norm, mesAtual, hoje } from './util.js';
 import { previstas } from './entradasFixas.js';
 import { gastosPrevistos } from './gastosFixos.js';
+import { acharVale, doBolso } from './vales.js';
 
 // ---------------------------------------------------------------------------
 // Lançamentos
@@ -25,15 +26,15 @@ export function ovs(x) {
   return sum(ofs(x).map((o) => ({ v: o.v })));
 }
 
-/** Cor de uma forma de pagamento (cartão ou Pix/Débito/...) */
+/** Cor de uma forma de pagamento (cartão, vale ou Pix/Débito/...) */
 export function pc(n) {
-  const f = S.cards.find((c) => c.n === n);
+  const f = S.cards.find((c) => c.n === n) || acharVale(n);
   return f ? f.c : CORES_PAGAMENTO[n] || '#94a3b8';
 }
 
-/** Formas de pagamento para escolher num lançamento (sem os cartões arquivados, a não ser o atual) */
+/** Formas de pagamento para escolher num lançamento (sem os cartões e vales arquivados, a não ser o atual) */
 export function formasPagamento(atual) {
-  return CASH.concat(S.cards.filter((c) => !c.arq || c.n === atual).map((c) => c.n)).sort(az);
+  return CASH.concat(S.cards.concat(S.vales || []).filter((c) => !c.arq || c.n === atual).map((c) => c.n)).sort(az);
 }
 
 /**
@@ -75,7 +76,9 @@ export function calc(m, rapido) {
   S.cards.forEach((c) => {
     ct[c.n] = sum(sp.filter((x) => x.pay === c.n));
   });
-  let out = sum(sp.filter((x) => !(x.pay in ct)));
+  // O que foi pago com um vale não sai do seu dinheiro: fica em sp, mas fora de out.
+  let out = sum(sp.filter((x) => !(x.pay in ct) && doBolso(x)));
+  const vale = sum(sp.filter((x) => !doBolso(x)));
   S.cards.forEach((c) => {
     if (S.cp[m + '|' + c.n]) out += ct[c.n];
   });
@@ -134,7 +137,7 @@ export function calc(m, rapido) {
   const prev = sum(prevLst);
   // E os gastos fixos ainda não anotados (também fora do saldo e das faturas)
   const gprevLst = gastosPrevistos(m, t);
-  const gprev = sum(gprevLst);
+  const gprev = sum(gprevLst.filter(doBolso));
 
   let emAberto = 0;
   S.cards.forEach((c) => {
@@ -143,7 +146,7 @@ export function calc(m, rapido) {
 
   return {
     ent: ent + rec, inv, out, ret, saldo: ent + rec - out - inv + ret, ct, sp, t, oth, rec, pen, dvPag, dpx, dvOut, emAberto,
-    recLst, grupos, atrasados, abg, prevLst, prev, gprevLst, gprev,
+    recLst, grupos, atrasados, abg, prevLst, prev, gprevLst, gprev, vale,
   };
 }
 
@@ -304,23 +307,18 @@ export function parcelas(dv) {
     const cur = mesAtual();
     const hj = hoje();
     l.forEach((x) => {
-      if (!x.pago && x.m >= (p.autoDesde || '') && (x.m < cur || (x.m === cur && diaNo(cur, p.dia) <= hj))) x.pago = 'auto';
+      if (!x.pago && x.m >= (p.autoDesde || '') && (x.m < cur || (x.m === cur && diaNoMes(cur, p.dia) <= hj))) x.pago = 'auto';
     });
   }
   return l;
 }
-
-const diaNo = (m, dia) => {
-  const [y, mo] = m.split('-').map(Number);
-  return m + '-' + String(Math.min(dia || 1, new Date(y, mo, 0).getDate())).padStart(2, '0');
-};
 
 /** Pagamentos da dívida, com as parcelas lançadas sozinhas (auto) */
 export function pagamentosDivida(dv) {
   const l = dv.pagamentos.slice();
   if (dv.parc && dv.parc.auto) {
     parcelas(dv).forEach((x) => {
-      if (x.pago === 'auto') l.push({ id: 'auto' + x.m, v: x.v, dt: diaNo(x.m, dv.parc.dia), m: x.m, ps: [x.m], auto: 1 });
+      if (x.pago === 'auto') l.push({ id: 'auto' + x.m, v: x.v, dt: diaNoMes(x.m, dv.parc.dia), m: x.m, ps: [x.m], auto: 1 });
     });
   }
   return l;
@@ -338,10 +336,10 @@ export function dividasAtrasadas() {
     const saldo = dividaSaldo(dv);
     if (saldo <= 0.004) return;
     if (dv.parc) {
-      const x = parcelas(dv).filter((p) => !p.pago && (dv.parc.dia ? diaNo(p.m, dv.parc.dia) < hj : p.m < cur));
+      const x = parcelas(dv).filter((p) => !p.pago && (dv.parc.dia ? diaNoMes(p.m, dv.parc.dia) < hj : p.m < cur));
       if (x.length) l.push({ dv, v: r2(sum(x)), meses: x.map((p) => p.m), dia: dv.parc.dia || null });
     } else if (dv.tipo !== 'pagou' && dv.mensal > 0 && dv.dia) {
-      const vence = diaNo(cur, dv.dia);
+      const vence = diaNoMes(cur, dv.dia);
       const desde = dv.itens.map((i) => i.dt || '').sort()[0] || '';
       const pagou = dv.pagamentos.some((p) => p.m === cur && !p.ac);
       if (vence < hj && desde <= vence && !pagou) l.push({ dv, v: r2(Math.min(dv.mensal, saldo)), meses: [cur], dia: dv.dia });
@@ -602,14 +600,14 @@ export function resumoAno(y) {
   for (let i = 1; i <= 12; i++) {
     const m = y + '-' + String(i).padStart(2, '0');
     const c = calc(m);
-    const gastos = sum(c.sp) + sum(c.abg);
-    const tem = c.ent > 0.004 || c.out > 0.004 || c.inv > 0.004 || gastos > 0.004;
+    const gastos = sum(c.sp) - c.vale + sum(c.abg);
+    const tem = c.ent > 0.004 || c.out > 0.004 || c.inv > 0.004 || gastos + c.vale > 0.004;
     const res = c.saldo - c.emAberto;
     let estado = 'futuro';
     if (m <= atual) estado = !tem ? 'vazio' : m === atual ? 'aberto' : res < -0.004 ? 'vermelho' : 'azul';
     const metaPropria = S.ig && S.ig[m] > 0 ? S.ig[m] : 0;
     const meta = metaPropria || c.ent * JORNADA_META;
-    meses.push({ m, ent: c.ent, gastos, inv: c.inv, ret: c.ret, dvOut: c.dvOut, res, tem, estado, meta, metaPropria: !!metaPropria });
+    meses.push({ m, ent: c.ent, gastos, vale: c.vale, inv: c.inv, ret: c.ret, dvOut: c.dvOut, res, tem, estado, meta, metaPropria: !!metaPropria });
     if (m <= atual) {
       c.sp.forEach((x) => {
         const k = x.c || 'Sem categoria';
@@ -633,6 +631,7 @@ export function resumoAno(y) {
     meses,
     ent: tot('ent'),
     gastos: tot('gastos'),
+    vale: tot('vale'),
     inv: tot('inv'),
     ret: tot('ret'),
     dvOut: tot('dvOut'),

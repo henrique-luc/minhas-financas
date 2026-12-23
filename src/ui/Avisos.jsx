@@ -7,6 +7,7 @@ import { MN, R, br, lbl, mesAtual } from '../lib/util.js';
 import { avisos, dispensar, faturasAntigas } from '../lib/avisos.js';
 import { Dialogo, useUI } from './contexto.jsx';
 import Icone from './Icone.jsx';
+import { Extrato } from './Vales.jsx';
 
 const nomeMes = (m) => MN[+m.slice(5) - 1].toLowerCase() + (m.slice(0, 4) === mesAtual().slice(0, 4) ? '' : ' de ' + m.slice(0, 4));
 const quando = (n) => (n < 0 ? 'venceu há ' + -n + (n === -1 ? ' dia' : ' dias') : n === 0 ? 'vence hoje' : n === 1 ? 'vence amanhã' : 'vence em ' + n + ' dias');
@@ -80,6 +81,16 @@ function Aviso({ a }) {
     return (
       <Linha icone="mes" titulo={'Falta confirmar em ' + nomeMes(a.m)} sub={a.l.map((p) => p.d + ' (' + R(p.v) + ')').join(', ')}>
         {bt('Ver', () => verMes(a.m, a.l.some((p) => !p.m) ? 'sec-in' : 'sec-gas'))}
+      </Linha>
+    );
+  }
+  if (a.tipo === 'vale') {
+    const dia = +a.prox.dt.slice(8);
+    const nome = (S.vales || []).filter((v) => !v.arq).length > 1 ? 'O ' + a.vale.n : 'O vale';
+    return (
+      <Linha icone="alerta" titulo={nome + ' deve acabar antes do dia ' + (dia === 1 ? '1º' : dia)} sub={'restam ' + R(a.saldo) + ' para ' + a.prox.dias + ' dias'}>
+        {bt('Ver', () => abrir(<Extrato id={a.vale.id} />))}
+        {bt('Ok', () => { dispensar(a.chave); commit(); })}
       </Linha>
     );
   }

@@ -9,9 +9,10 @@ import {
   historico, metaDoItem, metasAbertas, mudarGuardadoAntes, precisaPorMes, situacao, tirarDaMeta,
 } from '../lib/metas.js';
 import { mesDaCompra } from '../lib/faturas.js';
+import { ehVale } from '../lib/vales.js';
 import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, sum, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Campo, SelectCategoria } from '../ui/comuns.jsx';
+import { Campo, CampoValor, Opcoes, SelectCategoria } from '../ui/comuns.jsx';
 import { Pote } from '../ui/Cafe.jsx';
 import { BarrasMeses, mesMin, r0, rs } from '../ui/MetaPecas.jsx';
 import { NovoLancamento } from '../ui/NovoLancamento.jsx';
@@ -31,33 +32,6 @@ export const ESTADOS = {
 export function ChipMeta({ s }) {
   const [nome, cls] = s.estado === 'parada' && s.nuncaGuardou ? ['ainda sem ritmo', 'livre'] : ESTADOS[s.estado];
   return <span className={'mt-chip ' + cls}>{nome}</span>;
-}
-
-function CampoValor({ rotulo, valor, onChange, ajuda, ...props }) {
-  return (
-    <label className="fl">
-      {rotulo}
-      <input inputMode="text" placeholder="R$ 0,00" value={valor} onChange={(e) => onChange(e.target.value)} onBlur={(e) => onChange(resolverConta(e.target.value))} {...props} />
-      {ajuda && <small className="mu">{ajuda}</small>}
-    </label>
-  );
-}
-
-/** Opção com título e explicação, uma embaixo da outra */
-function Opcoes({ rotulo, nome, valor, onChange, itens }) {
-  return (
-    <div className="fl">
-      {rotulo}
-      <div className="mt-ops" role="radiogroup" aria-label={rotulo}>
-        {itens.map(([k, titulo, texto]) => (
-          <label key={k} className={'mt-op larga' + (valor === k ? ' on' : '')}>
-            <input type="radio" name={nome} checked={valor === k} onChange={() => onChange(k)} />
-            <span><b>{titulo}</b><small>{texto}</small></span>
-          </label>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -350,7 +324,7 @@ const nomePrio = { Alta: 'Alta', 'Média': 'Média', Baixa: 'Baixa' };
 export function ComprouItem({ id }) {
   const { fechar, toast } = useUI();
   const x = S.lista.find((i) => i.id === id);
-  const pays = formasPagamento();
+  const pays = formasPagamento().filter((n) => !ehVale(n)); // a compra sai do dinheiro ou da meta
   const [v, setV] = useState(x && x.c > 0 ? valorCampo(x.c) : '');
   const [dt, setDt] = useState(hoje);
   const [c, setC] = useState('');
