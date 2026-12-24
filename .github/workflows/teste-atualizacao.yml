@@ -1,5 +1,5 @@
-# Só neste ramo de teste: instala a versão publicada, atualiza para a nova e confere se os dados continuam lá.
-name: Teste da atualização
+# Só neste ramo de teste: repete a instalação no Windows, com a versão publicada e a nova.
+name: Teste do instalador
 
 on:
   push:
@@ -10,120 +10,29 @@ permissions:
   contents: read
 
 jobs:
-  windows:
+  instalar:
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [1, 2, 3, 4]
     runs-on: windows-latest
-    timeout-minutes: 25
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: 'npm'
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - name: Montar as versões de teste
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: |
-          npx electron-builder --publish never -c.extraMetadata.version=2.18.1 -c.directories.output=novo1
-          if [ "$RUNNER_OS" = Windows ]; then npx electron-builder --publish never -c.extraMetadata.version=2.18.2 -c.directories.output=novo2; fi
-      - if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: programa-mac
-          path: |
-            novo1/*.zip
-            novo1/*.dmg
-          compression-level: 0
-          retention-days: 1
-      - name: Baixar a versão publicada
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then P='*.exe'; else P='*.zip'; fi
-          gh release download v2.18.0 --repo "$GITHUB_REPOSITORY" --dir velho --pattern "$P"
-      - name: Atualizar e conferir
-        timeout-minutes: 12
-        run: node teste-atualizacao.cjs
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fotos-windows
-          path: fotos
-
-  mac-intel:
-    runs-on: macos-26-intel
-    timeout-minutes: 25
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: 'npm'
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - name: Montar as versões de teste
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: |
-          npx electron-builder --publish never -c.extraMetadata.version=2.18.1 -c.directories.output=novo1
-          if [ "$RUNNER_OS" = Windows ]; then npx electron-builder --publish never -c.extraMetadata.version=2.18.2 -c.directories.output=novo2; fi
-      - if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: programa-mac
-          path: |
-            novo1/*.zip
-            novo1/*.dmg
-          compression-level: 0
-          retention-days: 1
-      - name: Baixar a versão publicada
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then P='*.exe'; else P='*.zip'; fi
-          gh release download v2.18.0 --repo "$GITHUB_REPOSITORY" --dir velho --pattern "$P"
-      - name: Atualizar e conferir
-        timeout-minutes: 12
-        run: node teste-atualizacao.cjs
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fotos-mac-intel
-          path: fotos
-
-  # O mesmo arquivo montado na máquina Intel (é assim que a versão sai), aberto num Mac com chip Apple
-  chip-apple:
-    needs: mac-intel
-    if: ${{ !cancelled() }}
-    runs-on: macos-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
-        with:
-          name: programa-mac
-          path: novo1
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build
+      - name: Montar a versão nova
+        run: npx electron-builder --publish never -c.extraMetadata.version=2.18.1 -c.directories.output=novo1
       - name: Baixar a versão publicada
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v2.18.0 --repo "$GITHUB_REPOSITORY" --dir velho --pattern '*.zip'
-      - name: Atualizar e conferir
-        timeout-minutes: 12
-        run: node teste-atualizacao.cjs
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fotos-chip-apple
-          path: fotos
+        run: gh release download v2.18.0 --repo "$GITHUB_REPOSITORY" --dir velho --pattern '*.exe'
+      - name: Instalar várias vezes
+        run: node teste-instalador.cjs ${{ matrix.maquina }}
