@@ -9,7 +9,7 @@
 //  - verifica e instala atualizações sozinho (electron-updater);
 //  - no Windows, lembra quem está há dias sem abrir o programa.
 
-const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, Notification, clipboard, nativeImage } = require("electron");
+const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, Notification, clipboard, ClipboardItem, nativeImage } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
@@ -52,6 +52,7 @@ if (!app.requestSingleInstanceLock()) {
 let iniciado = false;
 let recuperando = false; // a tela não conseguiu abrir os dados e espera a pessoa escolher
 let falhaCopia = null; // { quando, motivo } da última cópia automática que deu erro
+let pastaDoArquivo = null; // onde a pessoa salvou ou abriu um backup por último (nesta abertura do app)
 let segunda = null; // segunda cópia: { pasta, ok (ms da última), falta, motivo }, ou null (desligada)
 
 function abrirOuFocar() {
@@ -349,17 +350,20 @@ async function exportarBackup() {
   });
   if (r.canceled || !r.filePath) return false;
   fs.writeFileSync(r.filePath, dados, "utf8");
+  pastaDoArquivo = path.dirname(r.filePath);
   return true;
 }
 
 async function importarBackup() {
   const r = await dialog.showOpenDialog(janela, {
     title: "Importar backup",
-    ...(recuperando ? { defaultPath: pastaBackups() } : {}),
+    // Sem isto, o Electron abre sempre em Downloads.
+    defaultPath: recuperando ? pastaBackups() : pastaDoArquivo || app.getPath("documents"),
     properties: ["openFile"],
     filters: [{ name: "Backup", extensions: ["json", "txt"] }],
   });
   if (r.canceled || !r.filePaths[0]) return;
+  pastaDoArquivo = path.dirname(r.filePaths[0]);
 
   let texto;
   try {
@@ -384,8 +388,9 @@ async function importarBackup() {
   const antes = recuperando;
   recuperando = false; // a tela recarrega e, se este também não abrir, avisa de novo
   try {
+    // Até a tela recarregar, nada mais grava: senão um salvamento atrasado passaria por cima do backup.
     await janela.webContents.executeJavaScript(
-      `localStorage.setItem(${JSON.stringify(CHAVE)}, ${JSON.stringify(texto)}); location.reload();`
+      `localStorage.setItem(${JSON.stringify(CHAVE)}, ${JSON.stringify(texto)}); Storage.prototype.setItem = () => {}; location.reload();`
     );
   } catch {
     recuperando = antes;
@@ -547,11 +552,10 @@ function pngDaTela(bytes) {
   const b = Buffer.from(bytes);
   return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? b : null;
 }
-ipcMain.handle("copiar-imagem", (_e, bytes) => {
+ipcMain.handle("copiar-imagem", async (_e, bytes) => {
   const png = pngDaTela(bytes);
-  const imagem = png && nativeImage.createFromBuffer(png);
-  if (!imagem || imagem.isEmpty()) return false;
-  clipboard.writeImage(imagem);
+  if (!png || nativeImage.createFromBuffer(png).isEmpty()) return false;
+  await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }) })]);
   return true;
 });
 ipcMain.handle("salvar-imagem", async (_e, nome, bytes) => {
