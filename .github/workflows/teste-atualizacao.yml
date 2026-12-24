@@ -10,12 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  testar:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-26-intel]
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     timeout-minutes: 25
     defaults:
       run:
@@ -35,6 +31,15 @@ jobs:
         run: |
           npx electron-builder --publish never -c.extraMetadata.version=2.18.1 -c.directories.output=novo1
           if [ "$RUNNER_OS" = Windows ]; then npx electron-builder --publish never -c.extraMetadata.version=2.18.2 -c.directories.output=novo2; fi
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: programa-mac
+          path: |
+            novo1/*.zip
+            novo1/*.dmg
+          compression-level: 0
+          retention-days: 1
       - name: Baixar a versão publicada
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,5 +51,76 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fotos-${{ matrix.os }}
+          name: fotos-windows
+          path: fotos
+
+  mac-intel:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Montar as versões de teste
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          npx electron-builder --publish never -c.extraMetadata.version=2.18.1 -c.directories.output=novo1
+          if [ "$RUNNER_OS" = Windows ]; then npx electron-builder --publish never -c.extraMetadata.version=2.18.2 -c.directories.output=novo2; fi
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: programa-mac
+          path: |
+            novo1/*.zip
+            novo1/*.dmg
+          compression-level: 0
+          retention-days: 1
+      - name: Baixar a versão publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then P='*.exe'; else P='*.zip'; fi
+          gh release download v2.18.0 --repo "$GITHUB_REPOSITORY" --dir velho --pattern "$P"
+      - name: Atualizar e conferir
+        run: node teste-atualizacao.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-mac-intel
+          path: fotos
+
+  # O mesmo arquivo montado na máquina Intel (é assim que a versão sai), aberto num Mac com chip Apple
+  chip-apple:
+    needs: mac-intel
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: programa-mac
+          path: novo1
+      - name: Baixar a versão publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v2.18.0 --repo "$GITHUB_REPOSITORY" --dir velho --pattern '*.zip'
+      - name: Atualizar e conferir
+        run: node teste-atualizacao.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-chip-apple
           path: fotos

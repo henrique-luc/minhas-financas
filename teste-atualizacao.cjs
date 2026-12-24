@@ -90,7 +90,7 @@ function dadosDeMentira() {
   for (let i = 0; i < 14; i++) {
     const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 5);
     const m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-    tx.push({ id: 'e' + i, k: 'ent', v: 3000, date: m + '-05', m, d: 'Salário', c: '', pay: '', par: '', paid: false });
+    tx.push({ id: 'e' + i, k: 'in', v: 3000, date: m + '-05', m, d: 'Salário', c: '', pay: '', par: '', paid: false });
     for (let j = 0; j < 40; j++) tx.push({ id: 'g' + i + '-' + j, k: j % 5 ? 'var' : 'fixo', v: 10 + j + 0.35, date: m + '-' + String(1 + (j % 27)).padStart(2, '0'), m, d: 'Compra ação nº ' + j, c: ['Supermercado', 'Lazer', 'Transporte'][j % 3], pay: j % 2 ? 'Pix' : 'Banco Azul', par: '', paid: false });
   }
   const mm = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
@@ -237,23 +237,63 @@ async function windows() {
 }
 
 async function mac() {
+  const ARQ = process.arch === 'arm64' ? 'arm64' : 'x64';
   const abre = (zip, dest) => (fs.mkdirSync(dest, { recursive: true }), execFileSync('ditto', ['-xk', zip, dest]), path.join(path.resolve(dest), 'Coffree.app'));
   const acha = (p, fim) => path.join(p, fs.readdirSync(p).find((f) => f.endsWith(fim)));
-  const velho = abre(acha('velho', 'x64.zip'), 'app-velho');
-  const novo = abre(acha('novo1', 'x64.zip'), 'app-novo');
-  const assinatura = (app) => (spawnSync('codesign', ['-dv', app], { encoding: 'utf8' }).stderr.match(/Signature=.*|not signed.*/g) || ['?']).join(' ') + ' / ' + (spawnSync('codesign', ['--verify', '--deep', app], { encoding: 'utf8' }).stderr.trim().split('\n')[0] || 'confere');
-  diz('assinatura x64: antes ' + assinatura(velho) + ' | agora ' + assinatura(novo));
-  diz('assinatura arm64: antes ' + assinatura(abre(acha('velho', 'arm64.zip'), 'arm-velho')) + ' | agora ' + assinatura(abre(acha('novo1', 'arm64.zip'), 'arm-novo')));
+  const roda = (c, a) => { const r = spawnSync(c, a, { encoding: 'utf8' }); return { ok: r.status === 0, t: (r.stdout + r.stderr).trim().replace(/\/\S*\//g, '').replace(/\s*\n\s*/g, ' · ') }; };
+  const apps = {};
+  diz('Esta máquina: ' + ARQ + ', macOS ' + roda('sw_vers', ['-productVersion']).t + ', ' + roda('spctl', ['--status']).t);
+  for (const arq of ['x64', 'arm64']) {
+    for (const [nome, pasta] of [['velho', 'velho'], ['novo', 'novo1']]) {
+      const app = (apps[nome + arq] = abre(acha(pasta, arq + '.zip'), 'app-' + nome + '-' + arq));
+      const v = roda('codesign', ['--verify', '--deep', '--strict', app]);
+      // O que o Mac acha de um programa baixado da internet (só avalia, não abre)
+      const g = roda('spctl', ['--assess', '--type', 'execute', '-vv', app]);
+      diz('  ' + nome + ' ' + arq + ': ' + (roda('codesign', ['-dv', app]).t.match(/Signature=\w+|not signed at all/) || ['?'])[0] + ' | ' + (v.ok ? 'completa' : v.t.slice(0, 120)) + ' | spctl: ' + g.t.slice(0, 160));
+      if (nome === 'novo') {
+        confere('assinatura completa ' + arq, v.ok, v.t.slice(0, 160));
+        confere('programa certo ' + arq, roda('lipo', ['-archs', path.join(app, 'Contents/MacOS/Coffree')]).t === (arq === 'x64' ? 'x86_64' : 'arm64'));
+      }
+    }
+  }
+  const novo = apps['novo' + ARQ];
+  const velho = apps['velho' + ARQ];
   diz('macOS mínimo: ' + execFileSync('plutil', ['-extract', 'LSMinimumSystemVersion', 'raw', path.join(novo, 'Contents/Info.plist')], { encoding: 'utf8' }).trim());
-  diz('arquivos: ' + fs.readdirSync('novo1').filter((f) => /\.(dmg|zip|yml)$/.test(f)).join(', '));
   const dentro = (app) => path.join(app, 'Contents', 'MacOS', 'Coffree');
   const antes = await semear(dentro(velho));
   diz('\nTroca pelo programa novo');
-  const a = await abrir(dentro(novo));
+  let a = await abrir(dentro(novo));
   compara(antes, await retrato(a), '2.18.1', '45.');
   confere('cópia de antes da atualização', copias().some((f) => f.startsWith('financas-antes-da-2.18.1')), copias().join(', '));
   await passear(a, '3-depois');
   await a.fechar();
+
+  // O instalador (.dmg) deste Mac
+  const dmg = acha('novo1', ARQ + '.dmg');
+  fs.mkdirSync('dentro-do-dmg', { recursive: true });
+  const m = roda('hdiutil', ['attach', dmg, '-nobrowse', '-readonly', '-mountpoint', path.resolve('dentro-do-dmg')]);
+  confere('o .dmg abre', m.ok, m.ok ? fs.readdirSync('dentro-do-dmg').filter((f) => !f.startsWith('.')).join(', ') : m.t.slice(0, 160));
+  if (m.ok) {
+    confere('assinatura completa no .dmg', roda('codesign', ['--verify', '--deep', '--strict', 'dentro-do-dmg/Coffree.app']).ok);
+    fs.mkdirSync('instalado', { recursive: true });
+    execFileSync('ditto', ['dentro-do-dmg/Coffree.app', 'instalado/Coffree.app']); // como arrastar para Aplicativos
+    roda('hdiutil', ['detach', path.resolve('dentro-do-dmg')]);
+    a = await abrir(dentro(path.resolve('instalado/Coffree.app')));
+    confere('o que saiu do .dmg abre com os mesmos dados', (await retrato(a)).texto === antes.texto);
+    await a.fechar();
+  }
+
+  // Que aviso aparece em quem baixou pela internet: marca como baixado, abre e fotografa a tela
+  for (const [nome, app] of [['antes', velho], ['agora', novo]]) {
+    roda('xattr', ['-r', '-w', 'com.apple.quarantine', '0083;' + Math.floor(Date.now() / 1000).toString(16) + ';Safari;', app]);
+    const o = roda('open', [app]);
+    await esp(9000);
+    const f = roda('screencapture', ['-x', path.join(FOTOS, 'aviso-' + nome + '.png')]);
+    diz('aviso ' + nome + ': open ' + (o.ok ? 'aceito' : o.t.slice(0, 160)) + ' | rodando: ' + rodando() + ' | foto: ' + (f.ok ? 'sim' : f.t.slice(0, 100)));
+    spawnSync('killall', ['CoreServicesUIAgent']);
+    if (rodando()) spawnSync('pkill', ['-x', 'Coffree']);
+    await esp(1500);
+  }
 }
 
 async function ensaio() {
