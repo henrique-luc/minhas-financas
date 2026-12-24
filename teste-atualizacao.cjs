@@ -167,9 +167,16 @@ function servir(porta) {
 async function windows() {
   const instalador = fs.readdirSync('velho').find((f) => f.endsWith('.exe'));
   diz('Instalando ' + instalador);
-  spawnSync(path.resolve('velho', instalador), ['/S'], { stdio: 'inherit' });
   const progs = path.join(process.env.LOCALAPPDATA, 'Programs');
-  const exe = await ate('instalar', 90, async () => fs.readdirSync(progs).map((p) => path.join(progs, p, 'Coffree.exe')).find((f) => fs.existsSync(f)));
+  const achar = () => (fs.existsSync(progs) ? fs.readdirSync(progs) : []).map((p) => path.join(progs, p, 'Coffree.exe')).find((f) => fs.existsSync(f));
+  // Se o Windows ainda estiver conferindo o arquivo que acabou de chegar, o instalador pode não abrir: tenta de novo e anota.
+  for (let i = 1; i <= 3 && !achar(); i++) {
+    const r = spawnSync(path.resolve('velho', instalador), ['/S'], { stdio: 'inherit' });
+    diz('  tentativa ' + i + ': saída ' + r.status + (r.error ? ', ' + r.error.message : '') + ', ' + fs.statSync(path.join('velho', instalador)).size + ' bytes');
+    await ate('instalar', 40, async () => achar()).catch(() => diz('  pastas em Programs: ' + (fs.existsSync(progs) ? fs.readdirSync(progs).join(', ') : 'não existe')));
+  }
+  const exe = achar();
+  if (!exe) throw new Error('A versão publicada não se instalou');
   await esp(3000);
   diz('Instalado em ' + exe);
   const antes = await semear(exe);
@@ -240,7 +247,7 @@ async function mac() {
   const ARQ = process.arch === 'arm64' ? 'arm64' : 'x64';
   const abre = (zip, dest) => (fs.mkdirSync(dest, { recursive: true }), execFileSync('ditto', ['-xk', zip, dest]), path.join(path.resolve(dest), 'Coffree.app'));
   const acha = (p, fim) => path.join(p, fs.readdirSync(p).find((f) => f.endsWith(fim)));
-  const roda = (c, a) => { const r = spawnSync(c, a, { encoding: 'utf8' }); return { ok: r.status === 0, t: (r.stdout + r.stderr).trim().replace(/\/\S*\//g, '').replace(/\s*\n\s*/g, ' · ') }; };
+  const roda = (c, a) => { const r = spawnSync(c, a, { encoding: 'utf8', timeout: 45000, killSignal: 'SIGKILL' }); return { ok: r.status === 0, t: ((r.error ? r.error.code + ' ' : '') + (r.stdout || '') + (r.stderr || '')).trim().replace(/\/\S*\//g, '').replace(/\s*\n\s*/g, ' · ') }; };
   const apps = {};
   diz('Esta máquina: ' + ARQ + ', macOS ' + roda('sw_vers', ['-productVersion']).t + ', ' + roda('spctl', ['--status']).t);
   for (const arq of ['x64', 'arm64']) {
@@ -286,11 +293,15 @@ async function mac() {
   // Que aviso aparece em quem baixou pela internet: marca como baixado, abre e fotografa a tela
   for (const [nome, app] of [['antes', velho], ['agora', novo]]) {
     roda('xattr', ['-r', '-w', 'com.apple.quarantine', '0083;' + Math.floor(Date.now() / 1000).toString(16) + ';Safari;', app]);
-    const o = roda('open', [app]);
-    await esp(9000);
+    // Sem esperar: o "open" só volta quando alguém responde ao aviso
+    const o = spawn('open', [app], { stdio: 'ignore' });
+    let saida = null;
+    o.on('exit', (c) => (saida = c));
+    await esp(12000);
     const f = roda('screencapture', ['-x', path.join(FOTOS, 'aviso-' + nome + '.png')]);
-    diz('aviso ' + nome + ': open ' + (o.ok ? 'aceito' : o.t.slice(0, 160)) + ' | rodando: ' + rodando() + ' | foto: ' + (f.ok ? 'sim' : f.t.slice(0, 100)));
-    spawnSync('killall', ['CoreServicesUIAgent']);
+    diz('aviso ' + nome + ': open ' + (saida === null ? 'esperando resposta' : 'saiu com ' + saida) + ' | rodando: ' + rodando() + ' | foto: ' + (f.ok ? 'sim' : f.t.slice(0, 100)));
+    roda('killall', ['CoreServicesUIAgent']);
+    if (saida === null) o.kill('SIGKILL');
     if (rodando()) spawnSync('pkill', ['-x', 'Coffree']);
     await esp(1500);
   }
