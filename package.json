@@ -68,7 +68,9 @@
 			],
 			"artifactName": "coffree-${version}-${arch}.${ext}",
 			"icon": "build/icon.png",
-			"category": "public.app-category.finance"
+			"category": "public.app-category.finance",
+			"identity": "-",
+			"hardenedRuntime": false
 		},
 		"nsis": {
 			"oneClick": true,
