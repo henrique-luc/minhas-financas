@@ -8,7 +8,8 @@
 //       v  = dinheiro que chegou; dt = o dia ('' = não se sabe); m = mês em que entra nas Entradas
 //       it = quanto de cada gasto ele quitou, { idDoLançamento: valor }. Com abatimento, soma mais que v
 //       pt = gastos que já estavam na conta e ficaram faltando uma parte, ou tudo: [ids]
-//   S.ab[chave]    abatimentos: [{ id, v, d, dt, g?, c?, de? }]. de = chave em que a pessoa pagou a mais
+//   S.ab[chave]    abatimentos: [{ id, v, d, dt, g?, c?, de?, est? }]. de = chave em que a pessoa pagou a mais;
+//       est = id do estorno que devolveu a parte dela (src/lib/estornos.js)
 //
 // Um gasto que não está em nenhum pagamento foi dividido depois, então fica em aberto. Sem S.rcPg a
 // marca vale por tudo o que está na chave: é assim nas assinaturas, em que o repasse é um valor só.
@@ -27,8 +28,15 @@ export const abatimentos = (chave) => (S.ab && S.ab[chave]) || [];
 
 /** Tira um abatimento de uma chave. O que ele cobria volta a faltar. */
 export function tirarAbatimento(chave, id) {
-  S.ab[chave] = abatimentos(chave).filter((a) => a.id !== id);
+  const a = abatimentos(chave).find((x) => x.id === id);
+  S.ab[chave] = abatimentos(chave).filter((x) => x.id !== id);
   if (!S.ab[chave].length) delete S.ab[chave];
+  // Era a parte da pessoa num estorno (estornos.js): ela volta a dever, e o que voltou fica todo para você
+  const e = a && a.est && S.tx.find((t) => t.id === a.est);
+  if (!e || !e.os) return;
+  const w = chave.split('|')[1];
+  e.os = e.os.map((o) => (o.w === w ? { w, v: r2(o.v + a.v) } : o)).filter((o) => o.v < -MIN);
+  if (!e.os.length) delete e.os;
 }
 
 // As chaves com pagamento de cada mês: { AAAA-MM: [chave] }. S.rcPg é trocado inteiro a cada mudança

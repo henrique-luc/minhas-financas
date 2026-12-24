@@ -6,6 +6,7 @@
 
 import { S } from './store.js';
 import { abatimentos, asTx, ovs } from './calc.js';
+import { acharCompra } from './estornos.js';
 import { ehDia } from './previsao.js';
 import { addM, hoje, mesAtual } from './util.js';
 
@@ -15,9 +16,10 @@ const ehGasto = (t) => t.k === 'fixo' || t.k === 'var';
 
 /**
  * { dias: [{ dia, v, futuro, itens }], total, zero, caro }
- *   itens: [{ id, d, c, v, outros, par, fora, cartao }] do maior para o menor
+ *   itens: [{ id, d, c, v, outros, par, fora, cartao, est }] do maior para o menor
  *     outros = parte de outras pessoas; par = 'em 3x' ou 'parcela 2/10'
  *     fora = mês em que entra nas contas, quando não é o da compra (cartao: por causa da fatura)
+ *     est = dinheiro que voltou (v negativo): aparece no dia, mas não diminui o que se gastou nele, só o total
  *   zero = dias que já passaram sem gasto; caro = o dia de maior gasto (0 = nenhum)
  */
 export function gastosPorDia(m, tudo = false) {
@@ -28,13 +30,16 @@ export function gastosPorDia(m, tudo = false) {
     const x = dias[+date.slice(8) - 1];
     if (!x) return;
     x.itens.push(it);
-    x.v = r2(x.v + it.v);
+    if (it.v > 0) x.v = r2(x.v + it.v);
+    else voltou -= it.v;
   };
+  let voltou = 0;
 
   const compras = {}; // parcelas da mesma compra viram um item só
   S.tx.forEach((t) => {
     if (!ehGasto(t) || t.date.slice(0, 7) !== m || !(tudo || ehDia(t))) return;
-    const it = { id: t.id, d: t.d, c: t.c || '', v: t.v, outros: ovs(t), par: '', fora: '', cartao: false };
+    if (t.est && !tudo && (acharCompra(t.est) || {}).n) return; // a compra parcelada também não aparece
+    const it = { id: t.id, d: t.d, c: t.c || '', v: t.v, outros: ovs(t), par: '', fora: '', cartao: false, est: !!t.est };
     if (!t.par) {
       if (mesDe(t) !== m) Object.assign(it, { fora: mesDe(t), cartao: S.cards.some((c) => c.n === t.pay) });
       por(t.date, it);
@@ -71,7 +76,7 @@ export function gastosPorDia(m, tudo = false) {
   const maior = dias.reduce((a, b) => (b.v > a.v ? b : a));
   return {
     dias,
-    total: r2(dias.reduce((s, x) => s + x.v, 0)),
+    total: r2(dias.reduce((s, x) => s + x.v, 0) - voltou),
     zero: dias.filter((x) => !x.futuro && x.v <= 0.004).length,
     caro: maior.v > 0.004 ? maior.dia : 0,
   };
@@ -89,7 +94,7 @@ export function escalaDias() {
   const hj = hoje();
   const soma = {};
   S.tx.forEach((t) => {
-    if (ehDia(t) && t.date >= desde && t.date <= hj) soma[t.date] = (soma[t.date] || 0) + t.v;
+    if (ehDia(t) && !t.est && t.date >= desde && t.date <= hj) soma[t.date] = (soma[t.date] || 0) + t.v;
   });
   const dias = Object.keys(soma);
   const fechados = dias.filter((d) => d.slice(0, 7) < cur);

@@ -179,6 +179,7 @@ export function gruposAReceber(m, sp) {
   const G = {};
   const ordem = [];
   sp.forEach((x) => {
+    if (x.est) return; // o que voltou para as outras pessoas entra como abatimento (estornos.js)
     ofs(x).forEach((o) => {
       const key = chaveReceber(m, o.w, x.as);
       let g = G[key];
@@ -379,16 +380,35 @@ export function dividaSaldo(dv) {
 // ---------------------------------------------------------------------------
 
 // Campos que podem mudar "a partir de um mês" (o histórico fica em a.prev).
-export const CFGK = ['v', 'parts', 'eu', 'eupos', 'modo', 'cartao', 'dia'];
+// per: 'ano' = cobra uma vez por ano, no mês mc (1 a 12), e v é o valor do ano. Ausente = todo mês.
+export const CFGK = ['v', 'parts', 'eu', 'eupos', 'modo', 'cartao', 'dia', 'per', 'mc'];
 
 /** Configuração da assinatura válida no mês m */
 export function cfgFor(a, m) {
   const ps = (a.prev || []).slice().sort((x, y) => (x.ate < y.ate ? -1 : 1));
   for (let i = 0; i < ps.length; i++) {
-    if (m <= ps[i].ate) return Object.assign({}, a, ps[i].cfg);
+    // As fotos de antes do plano anual não têm per nem mc: eram mensais
+    if (m <= ps[i].ate) return Object.assign({}, a, { per: undefined, mc: undefined }, ps[i].cfg);
   }
   return a;
 }
+
+export const ehAnual = (c) => c.per === 'ano';
+
+/** Mês da próxima cobrança anual a partir de m (o próprio m, se é nele) */
+const mesAnual = (c, m) => +m.slice(0, 4) + (+m.slice(5) > c.mc ? 1 : 0) + '-' + String(c.mc).padStart(2, '0');
+
+/** Mês da próxima cobrança da assinatura, a partir de m: o próprio m nas mensais */
+export function proxCobranca(a, m) {
+  const c = cfgFor(a, m);
+  return ehAnual(c) ? mesAnual(c, m) : m;
+}
+
+/** A assinatura cobra no mês m? (as mensais, sempre) */
+export const cobraEm = (a, m) => proxCobranca(a, m) === m;
+
+/** "12 de março", ou "março" sem dia definido */
+export const diaMes = (c) => (c.dia ? c.dia + ' de ' : '') + MN[c.mc - 1].toLowerCase();
 
 /** O nome é o do usuário (cadastrado em Ajustes)? */
 export function isMe(n) {
@@ -415,11 +435,13 @@ export function aPeople(a) {
   return l;
 }
 
-/** Quem paga no mês m pela ordem do rodízio */
+/** Quem paga no mês m pela ordem do rodízio (nas anuais, um por ano) */
 export function respAuto(a, m) {
-  const o = aPeople(cfgFor(a, m));
+  const c = cfgFor(a, m);
+  const o = aPeople(c);
   if (!o.length) return '';
-  return o[(((mIdx(m) - mIdx(a.ini || m)) % o.length) + o.length) % o.length];
+  const vez = (x) => (ehAnual(c) ? +mesAnual(c, x).slice(0, 4) : mIdx(x));
+  return o[(((vez(m) - vez(a.ini || m)) % o.length) + o.length) % o.length];
 }
 
 /** Quem paga no mês m (considera trocas feitas à mão) */
@@ -429,7 +451,16 @@ export function respDe(a, m) {
 
 /** A assinatura entra nos gastos do mês m? */
 export function asAtiva(a, m) {
-  return a.ativo !== false && !!a.desde && m >= a.desde && !(a.fim && m >= a.fim);
+  return a.ativo !== false && !!a.desde && m >= a.desde && !(a.fim && m >= a.fim) && cobraEm(a, m);
+}
+
+/** Quanto você paga de assinaturas nos 12 meses a partir de m: só a sua parte, e no rodízio só os seus meses */
+export function assinaturasNoAno(m) {
+  let v = 0;
+  (S.assin || []).forEach((a) => {
+    for (let i = 0; i < 12; i++) if (asAtiva(a, addM(m, i))) v += asCalc(a, addM(m, i)).sua;
+  });
+  return r2(v);
 }
 
 /** Quanto cada um paga da assinatura no mês m */
@@ -466,16 +497,14 @@ export function asTx(m) {
   return out;
 }
 
-/** Em quantos dias a assinatura cobra (null se não tem dia definido) */
+/** Quando a assinatura cobra: { dt, dias que faltam } (null se não tem dia definido) */
 export function nextCharge(a) {
   if (!a.dia) return null;
-  const t = new Date();
-  t.setHours(0, 0, 0, 0);
-  const y = t.getFullYear();
-  const mo = t.getMonth();
-  let d = new Date(y, mo, Math.min(a.dia, new Date(y, mo + 1, 0).getDate()));
-  if (d < t) d = new Date(y, mo + 1, Math.min(a.dia, new Date(y, mo + 2, 0).getDate()));
-  return { dias: Math.round((d - t) / 864e5) };
+  const hj = hoje();
+  const m = ehAnual(a) ? mesAnual(a, mesAtual()) : mesAtual();
+  let dt = diaNoMes(m, a.dia);
+  if (dt < hj) dt = diaNoMes(addM(m, ehAnual(a) ? 12 : 1), a.dia);
+  return { dt, dias: Math.round((new Date(dt + 'T00:00') - new Date(hj + 'T00:00')) / 864e5) };
 }
 
 /** Texto do contrato: "contrato de 12 meses: jan/2026 a dez/2026 (faltam 3 meses)" */
@@ -516,7 +545,7 @@ export function mensagemCobranca(a, w, ym) {
   const v = repasse(a, w, ym, o.v).aberto;
   return (
     'Oi, ' + pnome(w) + '! Passando pra lembrar do pagamento do ' + a.n + ' (' + lbl(ym) + ')' + venceDia(r.cfg.dia) + '. ' +
-    (r.cfg.modo === 'rodizio' ? 'Este mês é a sua vez: ' : 'A sua parte: ') + R(v) + '.' +
+    (r.cfg.modo === 'rodizio' ? (ehAnual(r.cfg) ? 'Este ano' : 'Este mês') + ' é a sua vez: ' : 'A sua parte: ') + R(v) + '.' +
     msgPix()
   );
 }
@@ -568,14 +597,14 @@ export function historicoPreco(a) {
   const per = [];
   let ini = a.ini || a.desde || null;
   ps.forEach((p) => {
-    per.push({ de: ini, ate: p.ate, v: p.cfg && p.cfg.v != null ? p.cfg.v : a.v });
+    per.push({ de: ini, ate: p.ate, v: p.cfg && p.cfg.v != null ? p.cfg.v : a.v, anual: ehAnual(p.cfg || {}) });
     ini = addM(p.ate, 1);
   });
-  per.push({ de: ini, ate: null, v: a.v });
+  per.push({ de: ini, ate: null, v: a.v, anual: ehAnual(a) });
   const out = [];
   per.forEach((x) => {
     const l = out[out.length - 1];
-    if (l && Math.abs(l.v - x.v) < 0.005) l.ate = x.ate;
+    if (l && l.anual === x.anual && Math.abs(l.v - x.v) < 0.005) l.ate = x.ate;
     else out.push({ ...x });
   });
   return out;
@@ -584,7 +613,8 @@ export function historicoPreco(a) {
 /** Mudanças de preço: [{ m: mês em que mudou, de, para }] (da mais antiga para a mais nova) */
 export function mudancasPreco(a) {
   const h = historicoPreco(a);
-  return h.slice(1).map((x, i) => ({ m: x.de, de: h[i].v, para: x.v }));
+  // De mensal para anual (ou o contrário) não é aumento: são valores de períodos diferentes
+  return h.slice(1).map((x, i) => (x.anual === h[i].anual ? { m: x.de, de: h[i].v, para: x.v } : null)).filter(Boolean);
 }
 
 // ---------------------------------------------------------------------------
@@ -598,6 +628,7 @@ export function resumoAno(y) {
   const atual = mesAtual();
   const meses = [];
   const cat = {};
+  const catOutros = {}; // de cada categoria, o que era das outras pessoas
   for (let i = 1; i <= 12; i++) {
     const m = y + '-' + String(i).padStart(2, '0');
     const c = calc(m);
@@ -608,15 +639,12 @@ export function resumoAno(y) {
     if (m <= atual) estado = !tem ? 'vazio' : m === atual ? 'aberto' : res < -0.004 ? 'vermelho' : 'azul';
     const metaPropria = S.ig && S.ig[m] > 0 ? S.ig[m] : 0;
     const meta = metaPropria || c.ent * JORNADA_META;
-    meses.push({ m, ent: c.ent, gastos, vale: c.vale, inv: c.inv, ret: c.ret, dvOut: c.dvOut, res, tem, estado, meta, metaPropria: !!metaPropria });
+    meses.push({ m, ent: c.ent, gastos, vale: c.vale, inv: c.inv, ret: c.ret, dvOut: c.dvOut, res, tem, estado, meta, metaPropria: !!metaPropria, rec: c.rec, outros: sum(c.sp.filter(doBolso).map((x) => ({ v: ovs(x) }))) });
     if (m <= atual) {
-      c.sp.forEach((x) => {
+      c.sp.concat(c.abg).forEach((x) => {
         const k = x.c || 'Sem categoria';
         cat[k] = (cat[k] || 0) + x.v;
-      });
-      c.abg.forEach((x) => {
-        const k = x.c || 'Sem categoria';
-        cat[k] = (cat[k] || 0) + x.v;
+        catOutros[k] = (catOutros[k] || 0) + ovs(x);
       });
     }
   }
@@ -641,6 +669,9 @@ export function resumoAno(y) {
     noAzul: meses.filter((x) => x.estado === 'azul').length,
     melhorSeq,
     comDados: ate.filter((x) => x.tem).length,
+    rec: tot('rec'),
+    outros: tot('outros'),
     cat,
+    catOutros,
   };
 }

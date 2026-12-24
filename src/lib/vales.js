@@ -225,7 +225,7 @@ export function vdDaCompra(pay, dt, o) {
 /** Compras do mês do cadastro, de antes dele, que ninguém disse se o saldo informado já contava */
 export function semResposta(vale) {
   if (vale.arq || passos(vale, hoje()).some((x) => x.tipo === 'entrou' && x.z)) return [];
-  return comprasDe(vale).filter((t) => t.vd === undefined && t.date < vale.sd[0].dt && noMesDoCadastro(vale, t.date));
+  return comprasDe(vale).filter((t) => t.vd === undefined && !t.est && t.date < vale.sd[0].dt && noMesDoCadastro(vale, t.date));
 }
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 // Busca do Mês: no mês aberto ou em todos os meses.
 
 import { S } from './store.js';
-import { asAtiva, cfgFor, gruposAReceber, ofs, pagamentosDivida } from './calc.js';
+import { asAtiva, cfgFor, ehAnual, gruposAReceber, ofs, pagamentosDivida } from './calc.js';
 import { addM, mesAtual, norm } from './util.js';
 
 /**
@@ -21,7 +21,7 @@ export function filtroBusca(busca) {
 }
 
 /** Textos de um lançamento que a busca olha */
-export const textosTx = (t) => [t.d, t.c, t.pay, ...ofs(t).map((o) => o.w)];
+export const textosTx = (t) => [t.d, t.est && 'estorno', t.c, t.pay, ...ofs(t).map((o) => o.w)];
 export const tituloRecebido = (g) => (g.as ? g.nomes.join(', ') + ' (' + g.w + ')' : 'Recebido de ' + g.w);
 export const nomePagamento = (x) => (x.parc ? '' : 'Pagamento para ') + x.pessoa;
 
@@ -64,7 +64,7 @@ export function buscarTudo(busca, fora) {
       n++;
       total += cfgFor(a, m).v;
     }
-    assin.push({ a, n, v: cfgFor(a, cur).v, total });
+    assin.push({ a, n, v: cfgFor(a, cur).v, total, anual: ehAnual(cfgFor(a, cur)) });
   });
 
   return {

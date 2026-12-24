@@ -10,6 +10,7 @@ import { R0, addM, mesAtual, nomeMes, sum } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
 import { TelaVazia } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
+import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
 import { NovoLancamento } from '../ui/NovoLancamento.jsx';
 import { QuaisRepetem } from '../ui/Previstos.jsx';
 import { GastoQueVem } from '../dialogos/GastoQueVem.jsx';
@@ -39,10 +40,7 @@ export default function Proximos() {
           </div>
         )}
       </div>
-      <button type="button" className="btn pri fab" onClick={() => abrir(<GastoQueVem mes={mes.m} />)}>
-        <Icone n="mais" tam={22} />
-        Gasto que vem
-      </button>
+      <BotaoPrincipal aoClicar={() => abrir(<GastoQueVem mes={mes.m} />)}>Gasto que vem</BotaoPrincipal>
     </>
   );
 }

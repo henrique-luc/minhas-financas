@@ -14,6 +14,7 @@ import { MN, R, addM, arrumarData, br, ev, hoje, lbl, letraSobre, mesAtual, sum,
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, TelaVazia, Vazio } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
+import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
 
 const mes3 = (m) => MN[+m.slice(5) - 1].slice(0, 3).toLowerCase();
 const mesAno = (m) => (m ? mes3(m) + '/' + m.slice(0, 4) : '');
@@ -122,10 +123,7 @@ export default function Dividas() {
           </div>
         </div>
       </div>
-      <button type="button" className="btn pri fab" onClick={() => abrir(<FormDivida />)}>
-        <Icone n="mais" tam={22} />
-        Nova dívida
-      </button>
+      <BotaoPrincipal aoClicar={() => abrir(<FormDivida />)}>Nova dívida</BotaoPrincipal>
     </>
   );
 }

@@ -10,6 +10,7 @@ const CABEM = 3; // itens do dia que aparecem sem pedir; o espaço deles fica se
 
 const nota = (x) =>
   [
+    x.est && 'estorno',
     x.c,
     x.par,
     x.fora && (x.cartao ? 'fatura de ' : 'entra em ') + nomeMes(x.fora).toLowerCase(),
@@ -74,7 +75,7 @@ export function GastosPorDia({ ym, r, tudo, setTudo }) {
           <>
             <div className="dia-l"><b>{atual && sel === +hoje().slice(8) ? 'Hoje' : nomeDia(sel)}, {sel} de {mes}</b><b>{x.v > 0.004 ? R(x.v) : 'nada gasto'}</b></div>
             {itens.map((it) => (
-              <div key={it.id} className="dia-l"><span title={it.d + (nota(it) ? ' · ' + nota(it) : '')}>{it.d}{nota(it) && <span className="mu"> · {nota(it)}</span>}</span><b>{R(it.v)}</b></div>
+              <div key={it.id} className="dia-l"><span title={it.d + (nota(it) ? ' · ' + nota(it) : '')}>{it.d}{nota(it) && <span className="mu"> · {nota(it)}</span>}</span>{it.est ? <b className="est-v">− {R(-it.v)}</b> : <b>{R(it.v)}</b>}</div>
             ))}
             {mais > 0 && <button type="button" className="lnk" onClick={() => setTodos(true)}>Ver mais {mais} deste dia</button>}
           </>

@@ -6,7 +6,8 @@
 import { useState } from 'react';
 import { S, commit, useDados } from '../lib/store.js';
 import {
-  aPeople, aReceber, asCalc, cfgFor, contrato, mensagemCobranca, mesesTxt, mudancasPreco, nextCharge, pc, pnome, porNome, repasse, respDe,
+  aPeople, aReceber, asCalc, assinaturasNoAno, cfgFor, cobraEm, contrato, diaMes, ehAnual, mensagemCobranca, mesesTxt, mudancasPreco, nextCharge, pc, pnome,
+  porNome, proxCobranca, repasse, respDe,
 } from '../lib/calc.js';
 import { desfazerPagamento, receber } from '../lib/recebidos.js';
 import { CASH, MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
@@ -15,6 +16,7 @@ import { Chip, TelaVazia } from '../ui/comuns.jsx';
 import { FormAssinatura, EscolherResponsavel, ExcluirAssinatura, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
 import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
 import Icone from '../ui/Icone.jsx';
+import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
 
 const mes3 = (m) => MN[+m.slice(5) - 1].slice(0, 3).toLowerCase();
 const encerradaEm = (A, m) => !!(A.fim && m >= A.fim);
@@ -31,7 +33,7 @@ function quando(A, ym) {
   if (!a.dia || ym !== mesAtual()) return null;
   const d = diaNoMes(a.dia, ym);
   const h = +hoje().slice(8);
-  if (d < h) return a.cartao && !CASH.includes(a.cartao) ? { txt: 'já caiu no ' + a.cartao, curto: 'já caiu no cartão', passou: true } : { txt: 'já passou', passou: true };
+  if (d < h && cobraEm(A, ym)) return a.cartao && !CASH.includes(a.cartao) ? { txt: 'já caiu no ' + a.cartao, curto: 'já caiu no cartão', passou: true } : { txt: 'já passou', passou: true };
   const n = nextCharge(a);
   if (!n) return null;
   if (n.dias === 0) return { txt: 'hoje', urg: true };
@@ -70,12 +72,17 @@ export default function Assinaturas() {
   let nRep = 0;
   let nRec = 0;
   let ativas = 0;
+  let anuais = 0;
   A.forEach((a) => {
-    if (encerradaEm(a, ym)) return;
+    const m = proxCobranca(a, ym); // nas anuais, a próxima vez que ela cobra
+    if (encerradaEm(a, m)) return;
     ativas++;
-    const r = asCalc(a, ym);
-    tot += r.cfg.v;
-    sua += r.sua;
+    const r = asCalc(a, m);
+    const anual = ehAnual(r.cfg);
+    if (anual) anuais++;
+    tot += r.cfg.v / (anual ? 12 : 1);
+    sua += r.sua / (anual ? 12 : 1);
+    if (m !== ym) return;
     r.os.forEach((o) => {
       const g = repasse(a, o.w, ym, o.v);
       nRep++;
@@ -98,12 +105,12 @@ export default function Assinaturas() {
           <div className="big">{R(sua)}</div>
           <p className="apoio">
             {ativas === 1 ? '1 assinatura soma ' : ativas + ' assinaturas somam '}
-            <b>{R(tot)}</b>.
+            <b>{R(tot)}</b>{anuais > 0 && (anuais === 1 ? ', com a anual dividida por 12' : ', com as anuais divididas por 12')}.
           </p>
         </div>
         <div className="h-lado">
           <div className="g3">
-            <div className="caixa"><b>{R(sua * 12)}</b><span>Você paga no ano</span></div>
+            <div className="caixa"><b>{R(assinaturasNoAno(ym))}</b><span>Você paga no ano</span></div>
             {nRep > 0 && (
               <button type="button" onClick={() => document.getElementById('sec-deve')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
                 <b>{R(pen)}</b>
@@ -145,10 +152,7 @@ export default function Assinaturas() {
           </div>
         </div>
       </div>
-      <button type="button" className="btn pri fab" onClick={() => abrir(<FormAssinatura />)}>
-        <Icone n="mais" tam={22} />
-        Nova assinatura
-      </button>
+      <BotaoPrincipal aoClicar={() => abrir(<FormAssinatura />)}>Nova assinatura</BotaoPrincipal>
     </>
   );
 }
@@ -159,6 +163,7 @@ function Situacao({ A, ym }) {
   const r = asCalc(A, ym);
   if (encerradaEm(A, ym)) return <span className="bd n">encerrada</span>;
   if (A.desde && ym < A.desde) return <span className="bd n">começa em {lbl(A.desde)}</span>;
+  if (!cobraEm(A, ym)) return <span className="bd n">não cobra</span>;
   if (a.modo === 'rodizio') {
     if (!r.resp) return <span className="bd n">sem participantes</span>;
     if (r.resp === 'Eu') return <span className="bd n">{mes3(ym)}: você paga</span>;
@@ -190,7 +195,8 @@ function LinhaAssinatura({ A }) {
   const { ym, abrir } = useUI();
   const a = cfgFor(A, ym);
   const subiu = aumentoRecente(A, ym);
-  const r = asCalc(A, ym);
+  const anual = ehAnual(a);
+  const r = asCalc(A, proxCobranca(A, ym));
   const enc = encerradaEm(A, ym);
   const q = enc ? null : quando(A, ym);
   const detalhe = () => abrir(<DetalheAssinatura id={A.id} />);
@@ -215,17 +221,18 @@ function LinhaAssinatura({ A }) {
       }}
     >
       <span className="n">
-        <b>{A.n}</b>
+        <b>{A.n}{anual && <span className="tag">anual</span>}</b>
         <small>{descricaoModo(a)}</small>
         {subiu && <small className="subiu">subiu {R(subiu.para - subiu.de)} em {mes3(subiu.m)}</small>}
       </span>
       <span className="n">
-        <b className="dia-c">{a.dia ? 'dia ' + a.dia : '—'}</b>
+        <b className="dia-c">{anual ? diaMes(a) : a.dia ? 'dia ' + a.dia : '—'}</b>
         {q && <small className={q.urg ? 'urg' : ''}>{q.curto || q.txt}</small>}
       </span>
       <span className="v sua">
         {enc ? '—' : R(r.sua)}
-        {!enc && Math.abs(r.sua - a.v) > 0.004 && <small>de {R(a.v)}</small>}
+        {!enc && anual && <small>por ano</small>}
+        {!enc && !anual && Math.abs(r.sua - a.v) > 0.004 && <small>de {R(a.v)}</small>}
       </span>
       <span><Situacao A={A} ym={ym} /></span>
       <span className="ac">
@@ -241,10 +248,15 @@ function LinhaAssinatura({ A }) {
 function Cobrancas({ A }) {
   const { ym } = useUI();
   const atual = ym === mesAtual();
-  const l = A.filter((a) => !encerradaEm(a, ym) && !(a.desde && ym < a.desde))
+  const l = A.filter((a) => !encerradaEm(a, ym) && !(a.desde && ym < a.desde) && cobraEm(a, ym))
     .map((a) => ({ A: a, c: cfgFor(a, ym) }))
     .sort((x, y) => (x.c.dia || 99) - (y.c.dia || 99));
-  if (!l.length) return null;
+  // A anual que cobra primeiro, das que não cobram neste mês
+  const prox = A.filter((a) => !cobraEm(a, ym))
+    .map((a) => ({ a, m: proxCobranca(a, ym), c: cfgFor(a, ym) }))
+    .filter((x) => !encerradaEm(x.a, x.m))
+    .sort((x, y) => (x.m < y.m ? -1 : x.m > y.m ? 1 : (x.c.dia || 99) - (y.c.dia || 99)))[0];
+  if (!l.length && !prox) return null;
   return (
     <section className="sec" aria-label="Cobranças do mês">
       <div className="sec-top">
@@ -259,13 +271,15 @@ function Cobrancas({ A }) {
           <div key={a.id} className={'cob' + (q && q.passou ? ' feito' : '')}>
             <span className="cob-d">{c.dia ? diaNoMes(c.dia, ym) : '—'}<small>{mes3(ym)}</small></span>
             <span className="cob-n">
-              <b>{a.n}</b>
+              <b>{a.n}{ehAnual(c) && <span className="tag">anual</span>}</b>
               <small>{c.dia ? sub.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>) : 'sem dia definido'}</small>
             </span>
             <span className="v">{R(c.v)}</span>
           </div>
         );
       })}
+      {!l.length && <p className="mu" style={{ margin: 0 }}>Nenhuma assinatura cobra neste mês.</p>}
+      {prox && <p className="mu cob-prox">Próxima anual: <b className="tx">{prox.a.n}</b>, {diaMes(prox.c)}, {R(prox.c.v)}.</p>}
     </section>
   );
 }
@@ -327,7 +341,8 @@ function DetalheAssinatura({ id }) {
   const A = (S.assin || []).find((x) => x.id === id);
   if (!A) return null;
   const a = cfgFor(A, ym);
-  const r = asCalc(A, ym);
+  const anual = ehAnual(a);
+  const r = asCalc(A, proxCobranca(A, ym));
   const ppl = aPeople(a);
   const us = ppl.length;
   const extras = [];
@@ -342,16 +357,16 @@ function DetalheAssinatura({ id }) {
       extra={['Pausar ou cancelar', () => abrir(<PausarAssinatura id={A.id} />)]}
     >
       <div className="det-as">
-        <p style={{ margin: '0 0 12px' }}><b>{R(a.v)}</b> por mês</p>
+        <p style={{ margin: '0 0 12px' }}><b>{R(a.v)}</b> {anual ? <>por ano <span className="mu">({R(a.v / 12)} por mês)</span></> : 'por mês'}</p>
         <div className="dg">
           <div><small className="lb">Pagamento</small>{a.cartao ? <Chip n={a.cartao} /> : <span className="mu">definir em Editar</span>}</div>
-          <div><small className="lb">Cobra</small><div>{a.dia ? 'dia ' + a.dia : '—'}</div></div>
+          <div><small className="lb">Cobra</small><div>{anual ? diaMes(a) : a.dia ? 'dia ' + a.dia : '—'}</div></div>
           <div><small className="lb">Divisão</small><div>{a.modo === 'rodizio' ? 'Rodízio' : a.modo === 'igual' ? 'Dividir igual' : 'Só eu pago'}</div></div>
           <div>
             <small className="lb">{a.modo === 'rodizio' ? 'Cada um paga' : 'Por pessoa'}</small>
             <div>
               {a.modo === 'rodizio' && us > 0
-                ? us === 1 ? R(a.v) + ' todo mês' : R(a.v) + ' a cada ' + us + ' meses'
+                ? us === 1 ? R(a.v) + (anual ? ' todo ano' : ' todo mês') : R(a.v) + ' a cada ' + us + (anual ? ' anos' : ' meses')
                 : a.modo === 'igual' && us > 0 ? R(a.v / us) : '—'}
             </div>
           </div>
@@ -420,14 +435,16 @@ function LinhaRepasse({ nome, texto, valor, aid }) {
 
 function DetalheMes({ A, a, r, ppl }) {
   const { ym, abrir } = useUI();
+  const anual = ehAnual(a);
+  const prox = proxCobranca(A, ym);
   let linhaDoTempo = null;
   if (a.modo === 'rodizio' && ppl.length) {
     let algumManual = false;
     const meses = [0, 1, 2, 3].map((i) => {
-      const m = addM(ym, i);
+      const m = addM(prox, anual ? 12 * i : i);
       const quem = A.fim && m >= A.fim ? '' : respDe(A, m);
       const manual = A.resp && A.resp[m];
-      const rotulo = mes3(m) + (m.slice(0, 4) !== ym.slice(0, 4) ? '/' + m.slice(2, 4) : '');
+      const rotulo = anual ? m.slice(0, 4) : mes3(m) + (m.slice(0, 4) !== ym.slice(0, 4) ? '/' + m.slice(2, 4) : '');
       if (quem && manual) algumManual = true;
       return quem ? (
         <button key={m} className={i === 0 ? 'on' : ''} title="Clique para trocar o responsável" onClick={() => abrir(<EscolherResponsavel id={A.id} mes={m} />)}>
@@ -440,9 +457,18 @@ function DetalheMes({ A, a, r, ppl }) {
     });
     linhaDoTempo = (
       <>
-        <small className="lb">Quem paga nos próximos meses (clique para trocar)</small>
+        <small className="lb">Quem paga nos próximos {anual ? 'anos' : 'meses'} (clique para trocar)</small>
         <div className="tl">{meses}</div>
         {algumManual && <small className="lb" style={{ marginTop: 2 }}>• definido manualmente</small>}
+      </>
+    );
+  }
+
+  if (prox !== ym) {
+    return (
+      <>
+        {linhaDoTempo}
+        <p className="mu" style={{ margin: '4px 0 0' }}>Não cobra em {MN[+ym.split('-')[1] - 1].toLowerCase()}. A próxima cobrança é em {lbl(prox)}.</p>
       </>
     );
   }
@@ -482,10 +508,11 @@ function VagasLivres({ a, r, us }) {
   if (livres <= 0 || !(a.v > 0)) return null;
   const n = us + 1;
   const nova = a.v / n;
+  const [cada, vez, vezes] = ehAnual(a) ? ['por ano', 'ano', 'anos'] : ['por mês', 'mês', 'meses'];
   let txt;
-  if (a.modo === 'rodizio') txt = <>Com mais 1 pessoa no rodízio, você pagaria 1 mês a cada {n} em vez de a cada {Math.max(us, 1)}: em média <b>{R(nova)}</b> por mês.</>;
-  else if (a.modo === 'igual') txt = <>Com mais 1 pessoa, sua parte cai de {R(r.sua)} para <b>{R(nova)}</b> por mês ({R((r.sua - nova) * 12)} a menos no ano).</>;
-  else txt = <>Você paga sozinho um plano com {a.vagas} vagas. Dividindo com mais 1 pessoa, sua parte cairia para <b>{R(a.v / 2)}</b> por mês.</>;
+  if (a.modo === 'rodizio') txt = <>Com mais 1 pessoa no rodízio, você pagaria 1 {vez} a cada {n} {vezes} em vez de a cada {Math.max(us, 1)}: em média <b>{R(nova)}</b> {cada}.</>;
+  else if (a.modo === 'igual') txt = <>Com mais 1 pessoa, sua parte cai de {R(r.sua)} para <b>{R(nova)}</b> {cada}{!ehAnual(a) && ' (' + R((r.sua - nova) * 12) + ' a menos no ano)'}.</>;
+  else txt = <>Você paga sozinho um plano com {a.vagas} vagas. Dividindo com mais 1 pessoa, sua parte cairia para <b>{R(a.v / 2)}</b> {cada}.</>;
   return (
     <p className="dica-as">
       <b>{livres === 1 ? '1 vaga livre' : livres + ' vagas livres'}.</b> {txt}

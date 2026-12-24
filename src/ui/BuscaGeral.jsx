@@ -50,10 +50,10 @@ export function BuscaGeral({ r, total, abrirMes }) {
               <IconeCategoria c="Assinaturas" />
               <span className="n">
                 <b>{x.a.n}</b>
-                <small>{x.n ? plural(x.n, 'cobrança', 'cobranças') + ' desde ' + lbl(x.a.desde) + ' · ' + R(x.total) + ' no total' : 'começa em ' + lbl(x.a.desde)}</small>
+                <small>{x.n ? plural(x.n, 'cobrança', 'cobranças') + ' desde ' + lbl(x.a.desde) + ' · ' + R(x.total) + ' no total' : x.anual ? 'ainda não cobrou' : 'começa em ' + lbl(x.a.desde)}</small>
               </span>
               <div className="mt" />
-              <span className="v">{R(x.v)}<small className="tt">por mês</small></span>
+              <span className="v">{R(x.v)}<small className="tt">{x.anual ? 'por ano' : 'por mês'}</small></span>
               <span className="ac"><button className="x ed" aria-label={'Ver ' + x.a.n + ' em Assinaturas'} title="Ver em Assinaturas" onClick={() => setTab('str')}><Icone n="ir" /></button></span>
             </div>
           ))}

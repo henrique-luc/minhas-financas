@@ -7,7 +7,8 @@
 
 import { S } from './store.js';
 import { asTx } from './calc.js';
-import { R, norm } from './util.js';
+import { comprasParaEstorno, partesDoEstorno } from './estornos.js';
+import { R, br, norm } from './util.js';
 
 /** Bytes -> texto. Tenta UTF-8; se não for, usa o padrão do Windows (bancos antigos). */
 export function decodificar(bytes) {
@@ -263,6 +264,8 @@ export function memoriaCategorias() {
   return mem;
 }
 
+// Num extrato da conta, só é estorno o que diz que é. Na fatura, é tudo o que voltou e não é pagamento dela.
+const PARECE_ESTORNO = /\b(estorno|estornad[ao]|devolucao|reembolso|chargeback)\b/;
 const PARECE_FATURA = /pagamento (de |da )?fatura|pgto fatura|pag fatura|fatura (do )?cart|pagamento recebido|pagamento efetuado/;
 
 /**
@@ -277,6 +280,8 @@ export function classificar(linhas, { pay, cartao, mesFatura }) {
   const mem = memoriaCategorias();
   return linhas.map((l, i) => {
     const gasto = Math.sign(l.v) === sinalGasto;
+    const fatura = PARECE_FATURA.test(norm(l.d));
+    const voltou = !gasto && (cartao ? !fatura : PARECE_ESTORNO.test(norm(l.d)));
     const m = cartao ? mesFatura : l.date.slice(0, 7);
     const p = {
       n: i,
@@ -284,22 +289,25 @@ export function classificar(linhas, { pay, cartao, mesFatura }) {
       m,
       d: l.d,
       v: Math.abs(l.v),
-      k: gasto ? 'var' : 'in',
+      k: gasto ? 'var' : voltou ? 'est' : 'in',
       c: '',
-      pay: gasto ? pay : '',
+      pay: gasto || voltou ? pay : '',
       par: gasto ? parcelaDe(l.d) : '',
       marcado: true,
       aviso: '',
     };
-    const lembra = gasto && lembrar(mem, l.d);
+    const lembra = (gasto || voltou) && lembrar(mem, l.d);
     if (lembra) {
       p.c = lembra.c;
-      if (lembra.k === 'fixo') p.k = 'fixo';
+      if (gasto && lembra.k === 'fixo') p.k = 'fixo';
     }
-    if (cartao && !gasto) {
+    if (voltou) {
+      ligarEstorno(p);
+      p.marcado = !cartao; // na fatura, a pessoa confere antes
+    } else if (cartao && !gasto) {
       p.marcado = false;
-      p.aviso = 'Pagamento da fatura ou estorno';
-    } else if (!cartao && PARECE_FATURA.test(norm(l.d))) {
+      p.aviso = 'Pagamento da fatura';
+    } else if (!cartao && fatura) {
       p.marcado = false;
       p.aviso = 'Parece pagamento de fatura (os gastos já entram pelo cartão)';
     }
@@ -307,7 +315,7 @@ export function classificar(linhas, { pay, cartao, mesFatura }) {
     if (dup) {
       p.marcado = false;
       p.aviso = 'Já lançado: ' + dup.d;
-    } else if (p.k !== 'in') {
+    } else if (gasto) {
       const as = assinaturaDoMes(p);
       if (as) {
         p.marcado = false;
@@ -318,16 +326,38 @@ export function classificar(linhas, { pay, cartao, mesFatura }) {
   });
 }
 
+/** Liga o estorno p à compra que ele devolve, se achar, e diz isso no aviso da linha */
+export function ligarEstorno(p) {
+  const x = compraDoEstorno(p);
+  const partes = x ? partesDoEstorno(x, p.v) : [];
+  if (x) Object.assign(p, { compra: x.id, c: x.c });
+  p.aviso = !x ? 'Dinheiro que voltou: conta como gasto a menos'
+    : 'Voltou a compra ' + x.d + ', de ' + br(x.date) + (partes.length ? '. Desconta ' + partes.map((q) => R(q.v) + ' do que ' + q.w + ' te deve').join(' e ') : '');
+  return p;
+}
+
 /** Procura um lançamento igual no mesmo mês: mesmo valor e mesma data ou mesma loja. */
 export function jaLancado(p) {
   const loja = chaveLoja(p.d);
-  return S.tx.find(
-    (t) =>
-      t.m === p.m &&
-      Math.abs(t.v - p.v) < 0.011 &&
-      (p.k === 'in' ? t.k === 'in' : t.k !== 'in' && t.k !== 'inv') &&
-      (t.date === p.date || (loja && chaveLoja(t.d) === loja))
-  );
+  // O estorno guarda o valor negativo. Um que foi anotado como entrada, antes de existir o tipo Estorno, também vale.
+  const mesmo = (t) => (p.k === 'est' ? t.est || t.k === 'in' : p.k === 'in' ? t.k === 'in' : t.k !== 'in' && t.k !== 'inv' && !t.est);
+  return S.tx.find((t) => t.m === p.m && Math.abs((t.est ? -t.v : t.v) - p.v) < 0.011 && mesmo(t) && (t.date === p.date || (loja && chaveLoja(t.d) === loja)));
+}
+
+/**
+ * A compra que o estorno p devolve, ou null: a da mesma loja, no mesmo pagamento e de antes dele (de preferência
+ * com o mesmo valor). Sem o nome da loja, a única que tem exatamente esse valor.
+ */
+export function compraDoEstorno(p) {
+  const loja = palavrasLoja(norm(p.d).replace(/\b(estorno|estornad[ao]|devolucao|reembolso|chargeback|cancelad[ao])\b( de| da| do)?/g, ' '));
+  const l = comprasParaEstorno().filter((x) => x.pay === p.pay && x.date <= p.date && x.resta >= p.v - 0.011);
+  const igual = (x) => Math.abs(x.total - p.v) < 0.011;
+  const daLoja = !loja ? [] : l.filter((x) => {
+    const n = palavrasLoja(x.d);
+    return !!n && (n === loja || (n + ' ').startsWith(loja + ' ') || (loja + ' ').startsWith(n + ' '));
+  });
+  const iguais = l.filter(igual);
+  return daLoja.find(igual) || daLoja[0] || (iguais.length === 1 ? iguais[0] : null);
 }
 
 /** Só letras e números, sem espaço: "Prime Video" -> "primevideo" */

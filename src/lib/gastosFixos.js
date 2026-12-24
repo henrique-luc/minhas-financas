@@ -116,7 +116,7 @@ export function gastosPrevistos(m, lancamentosDoMes) {
   return S.gasFixos
     .filter((e) => m >= e.ini && (!e.fim || m <= e.fim) && !pulo[m + '|' + e.id] && !(e.so && ultimo(e.id)))
     .map((e) => ({ e, b: inteiro(ultimo(e.id, m) || e) }))
-    .filter(({ e, b }) => !lancamentosDoMes.some((t) => t.ef === e.id || (ehGasto(t) && !t.as && !t.par && !t.ef && !t.pt && norm(t.d) === norm(b.d))))
+    .filter(({ e, b }) => !lancamentosDoMes.some((t) => t.ef === e.id || (ehGasto(t) && !t.as && !t.par && !t.ef && !t.pt && !t.est && norm(t.d) === norm(b.d))))
     .map(({ e, b }) => ({
       id: e.id, d: b.d, v: b.v, c: b.c || '', pay: b.pay || '', os: b.os || (b.o ? [b.o] : []),
       dia: e.dia, date: dataPrevista(m, e.dia, b.pay), m, so: e.so,
@@ -173,7 +173,7 @@ export function candidatosARepetir() {
   const por = {};
   S.tx.forEach((t) => {
     const m = mesDe(t);
-    if (t.k !== 'fixo' || t.par || t.pt || !t.d || m < desde || m > cur) return;
+    if (t.k !== 'fixo' || t.par || t.pt || t.est || !t.d || m < desde || m > cur) return;
     const n = norm(t.d);
     if (!por[n] || m >= mesDe(por[n])) por[n] = t;
   });

@@ -22,11 +22,12 @@ const Rc = (v) => R(Math.round(v)).replace(/,00$/, '');
 /** Porcentagem com uma casa: "79,5%" */
 const pct1 = (v) => (Math.round(v * 1000) / 10).toLocaleString('pt-BR') + '%';
 const pct0 = (v) => Math.round(v * 100) + '%';
+const lista = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0]);
 
 export default function Ano() {
   const { ym, setTab } = useUI();
   const y = ym.slice(0, 4);
-  const p = painelAno(y);
+  const p = painelAno(y, !!S.anoMeu);
   const anoFuturo = y > mesAtual().slice(0, 4);
 
   if (!p.comDados) {
@@ -112,10 +113,37 @@ function Heroi({ p, y }) {
   );
 }
 
+/** Título do resumo, com "Tudo" ou "Só a minha parte" (S.anoMeu) quando algum gasto do ano foi dividido */
+function TituloResumo({ p, y }) {
+  if (!p.dividiu) return <h2>Resumo de {y}</h2>;
+  const escolher = (meu) => {
+    if (meu) S.anoMeu = 1;
+    else delete S.anoMeu;
+    commit();
+  };
+  const { v, pessoas } = p.deles;
+  const nomes = pessoas.length > 3 ? pessoas.slice(0, 2).concat('mais ' + (pessoas.length - 2)) : pessoas;
+  return (
+    <div className="ano-titulo">
+      <div>
+        <h2>Resumo de {y}</h2>
+        <p className="mu" role="status">
+          {!p.meu ? 'Tudo o que passou por você, com a parte das outras pessoas.' : (v > 0.004 && nomes.length ? 'Sem os ' + R(v) + ' que eram de ' + lista(nomes) : 'Só a sua parte de cada gasto') + '. O que sobrou não muda.'}
+        </p>
+      </div>
+      <div className="segc q2" role="group" aria-label="Quais gastos mostrar">
+        <button type="button" className={p.meu ? '' : 'on'} aria-pressed={!p.meu} onClick={() => escolher(false)}>Tudo</button>
+        <button type="button" className={p.meu ? 'on' : ''} aria-pressed={p.meu} onClick={() => escolher(true)}>Só a minha parte</button>
+      </div>
+    </div>
+  );
+}
+
 /** Barra de 100% (para onde foi o que entrou) com os 4 cartões, que servem de legenda */
 function Resumo({ p, y }) {
   const sobra = Math.max(0, p.sobra);
-  const total = Math.max(p.ent, p.gastos + p.dvOut + p.inv + sobra) || 1;
+  const falta = p.meu ? p.div.falta : 0; // saiu do seu dinheiro, mas não era seu gasto
+  const total = Math.max(p.meu ? 0 : p.ent, p.gastos + p.dvOut + p.inv + falta + sobra) || 1;
   const w = (v) => (v / total) * 100;
   const de = (v) => (p.ent > 0.004 && v > 0.004 ? pct1(v / p.ent) : '');
   const t = p.tipos;
@@ -125,20 +153,21 @@ function Resumo({ p, y }) {
     p.medAnt && variacao(p.med[k], p.medAnt[k]) !== null ? (
       <> · <Var agora={p.med[k]} antes={p.medAnt[k]} bomSubir={bomSubir} /> vs {+y - 1}</>
     ) : null;
-  const linha = (rot, v, extra) => ({ rot, v, extra });
+  const linha = (rot, v, extra, pt) => ({ rot, v, extra, pt });
 
   return (
     <section className="ano-resumo" aria-label={'Resumo de ' + y}>
-      <h2>Resumo de {y}</h2>
+      <TituloResumo p={p} y={y} />
       {p.ent > 0.004 && (
         <div
           className="ano-comp"
           role="img"
-          aria-label={'Do que entrou: ' + [['gastos', p.gastos], ['dívidas', p.dvOut], ['guardou', p.inv], ['sobrou', sobra]].filter((x) => x[1] > 0.004).map((x) => x[0] + ' ' + de(x[1])).join(', ')}
+          aria-label={'Do que entrou: ' + [['gastos', p.gastos], ['dívidas', p.dvOut], ['guardou', p.inv], ['falta devolverem', falta], ['sobrou', sobra]].filter((x) => x[1] > 0.004).map((x) => x[0] + ' ' + de(x[1])).join(', ')}
         >
           {p.gastos > 0.004 && <i className="c-gas" style={{ width: w(p.gastos) + '%' }} />}
           {p.dvOut > 0.004 && <i className="c-div" style={{ width: w(p.dvOut) + '%' }} />}
           {p.inv > 0.004 && <i className="c-gua" style={{ width: w(p.inv) + '%' }} />}
+          {falta > 0.004 && <i className="c-fal" style={{ width: w(falta) + '%' }} />}
           {sobra > 0.004 && (
             <i className="c-sob" style={{ width: w(sobra) + '%' }}>
               {w(sobra) >= 9 && <span>Sobrou {de(sobra)}</span>}
@@ -154,14 +183,14 @@ function Resumo({ p, y }) {
           valor={p.ent}
           azul
           sub={<>{Rc(p.med.ent)}/mês{vsAnt('ent', true)}</>}
-          linhas={[linha('Fixas (salário)', p.entDe.fixas), linha('Avulsas', p.entDe.avulsas), linha('Recebido de pessoas', p.entDe.rec)]}
+          linhas={[linha('Fixas (salário)', p.entDe.fixas), linha('Avulsas', p.entDe.avulsas), p.meu ? linha('Falta devolverem', falta, '', 'c-fal') : linha('Recebido de pessoas', p.entDe.rec)]}
         />
         <Kpi
           cls="c-gas"
           nome="Gastou"
           pct={de(p.gastos)}
           valor={p.gastos}
-          sub={<>{Rc(p.med.gastos)}/mês{vsAnt('gastos', false)}</>}
+          sub={<>{Rc(p.med.gastos)}/mês{p.meu && ', a sua parte'}{vsAnt('gastos', false)}</>}
           linhas={[
             linha('Fixos', t.fixos, pct0(t.fixos / tg)),
             linha('Dia a dia', t.dia, pct0(t.dia / tg)),
@@ -223,7 +252,7 @@ function Kpi({ cls, nome: n, pct, valor, azul, sub, linhas }) {
         <dl>
           {vis.map((l) => (
             <div key={l.rot}>
-              <dt>{l.rot}</dt>
+              <dt>{l.pt && <i className={'ak-pt ' + l.pt} aria-hidden="true" />}{l.rot}</dt>
               <dd>
                 {typeof l.v === 'string' ? l.v : R(l.v)}
                 {l.extra && <em> {l.extra}</em>}
@@ -439,7 +468,7 @@ function Cartoes({ p }) {
         ))}
       </div>
       <p className="mu ag-nota">
-        {p.gastos > 0.004 && <>{pct0(p.noCartao / p.gastos)} dos gastos passaram no cartão. </>}
+        {p.gastosTudo > 0.004 && <>{pct0(p.noCartao / p.gastosTudo)} dos gastos passaram no cartão. </>}
         {f && <>Fatura mais alta: {f.n} em {nome(f.m).toLowerCase()} ({R(f.v)}).</>}
       </p>
     </section>
@@ -498,6 +527,7 @@ function Categorias({ p, y }) {
                   <span className="ac-v">{R(c.v)}</span>
                   <span className="ac-sub">
                     {Rc(c.med)}/mês
+                    {c.cheio - c.v > 0.004 && <> · de {R(c.cheio)}</>}
                     {c.medAnt > 0.004 && <> · <Var agora={c.med} antes={c.medAnt} /> vs {ant}</>}
                   </span>
                   <span className="bar cb" aria-hidden="true"><i style={{ width: Math.max(1, (c.v / maior) * 100) + '%' }} /></span>
@@ -507,7 +537,7 @@ function Categorias({ p, y }) {
                     <div className="ac-meses" aria-label={c.k + ' mês a mês'}>
                       {c.meses.map((v, i) => (
                         <span key={i} title={MN[i] + ': ' + R(v)}>
-                          <i className={i === iMax && v > 0.004 ? 'max' : undefined} style={{ height: (v / topo) * 100 + '%' }} />
+                          <i className={i === iMax && v > 0.004 ? 'max' : undefined} style={{ height: (Math.max(0, v) / topo) * 100 + '%' }} />
                           {MN[i][0]}
                         </span>
                       ))}
@@ -543,7 +573,6 @@ function Divididos({ p }) {
   const d = p.div;
   if (d.pagou <= 0.004) return null;
   const top = d.pessoas.slice(0, 2);
-  const lista = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0]);
   return (
     <section className="sec" aria-label="Divididos com outras pessoas">
       <h2>Divididos com outras pessoas</h2>

@@ -3,7 +3,8 @@
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { calc, ofs, ovs } from '../lib/calc.js';
+import { calc } from '../lib/calc.js';
+import { fatura, vencimento } from '../lib/comprasFatura.js';
 import { buscarTudo, filtroBusca, nomePagamento, tituloRecebido, textosTx } from '../lib/busca.js';
 import { MN, R, addM, br, hoje, lbl, mesAtual, nomeMes, norm, sum } from '../lib/util.js';
 import { pagar } from '../lib/dividas.js';
@@ -26,6 +27,7 @@ import { Comanda, FraseXicara, deveSobrar } from '../ui/Coado.jsx';
 import { LinhaGastoPrevisto, LinhaPrevista } from '../ui/Previstos.jsx';
 import { QuantoPagou } from '../dialogos/Recebidos.jsx';
 import { LimiteCategoria } from '../dialogos/LimiteCategoria.jsx';
+import { Fatura, venceTexto } from '../dialogos/Fatura.jsx';
 import Icone from '../ui/Icone.jsx';
 import { IconeCategoria } from '../ui/IconeCategoria.jsx';
 import { Jornada } from '../ui/Jornada.jsx';
@@ -301,55 +303,46 @@ function Resumo({ c }) {
   );
 }
 
-/** Faturas dos cartões: uma linha por cartão, com vencimento e a sua parte quando há divisão */
+/** Faturas dos cartões: uma linha por cartão, com vencimento e a sua parte quando há divisão. A linha abre as compras. */
 function Faturas({ c }) {
-  const { ym, setTab } = useUI();
+  const { ym, setTab, abrir } = useUI();
   if (!S.cards.length) return null;
   const atual = mesAtual() === ym;
-  const t0 = new Date();
-  t0.setHours(0, 0, 0, 0);
-  const [ano, mes] = ym.split('-').map(Number);
   let falta = 0;
-  const definir = <button type="button" className="lnk" onClick={() => setTab('cfg')}>definir</button>;
+  const parar = (e) => e.stopPropagation();
+  const definir = <button type="button" className="lnk" onClick={(e) => { parar(e); setTab('cfg'); }}>definir</button>;
 
   // Cartão arquivado só aparece no mês em que ainda tem gasto.
-  const linhas = S.cards.filter((cd) => !cd.arq || c.ct[cd.n] > 0).map((cd) => {
+  const linhas = S.cards.filter((cd) => !cd.arq || Math.abs(c.ct[cd.n]) > 0.004).map((cd) => {
     const n = cd.n;
-    const v = c.ct[n] || 0;
-    const paga = !!S.cp[ym + '|' + n];
-    if (!paga) falta += v;
-    const doCartao = c.sp.filter((x) => x.pay === n);
-    const outros = sum(doCartao.map((x) => ({ v: ovs(x) })));
-    const nomes = [...new Set(doCartao.flatMap((x) => ofs(x).map((q) => q.w)))];
-    let venc;
-    let urgente = false;
-    if (paga) venc = 'paga';
-    else if (!cd.vc) venc = <>sem vencimento · {definir}</>;
-    else {
-      const dia = Math.min(cd.vc, new Date(ano, mes, 0).getDate());
-      if (atual) {
-        const dias = Math.round((new Date(ano, mes - 1, dia) - t0) / 864e5);
-        urgente = dias <= 3 && v > 0.004;
-        venc = dias < 0 ? 'venceu há ' + -dias + (dias === -1 ? ' dia' : ' dias') + ' (dia ' + dia + ')' : dias === 0 ? 'vence hoje' : 'vence em ' + dias + (dias === 1 ? ' dia' : ' dias') + ' (dia ' + dia + ')';
-      } else venc = 'vence dia ' + dia;
-    }
+    const { total: v, outros, pessoas, paga } = fatura(n, ym, c.sp);
+    const credito = v < -0.004; // voltou mais do que se gastou: abate a próxima fatura do mesmo cartão
+    if (!paga && !credito) falta += v;
+    const vence = vencimento(cd, ym);
+    const urgente = !paga && atual && !!vence && vence.dias <= 3 && v > 0.004;
+    const venc = credito ? 'crédito, nada a pagar' : paga ? 'paga' : !vence ? <>sem vencimento · {definir}</> : !atual ? 'vence dia ' + vence.dia : venceTexto(vence.dias) + (vence.dias ? ' (dia ' + vence.dia + ')' : '');
     return (
-      <div key={n} className={'fatura' + (paga ? ' paga' : '')} style={{ '--c': cd.c }}>
+      <div key={n} className={'fatura' + (paga ? ' paga' : '')} style={{ '--c': cd.c }} onClick={() => abrir(<Fatura n={n} mes={ym} />)}>
         <input
           className="chk"
           type="checkbox"
           aria-label={'Fatura do ' + n + ' paga'}
           checked={paga}
+          onClick={parar}
           onChange={() => {
             S.cp[ym + '|' + n] = !S.cp[ym + '|' + n];
             commit();
           }}
         />
         <div className="fat-d">
-          <div className="fat-l1"><b>{n}</b><span className="v">{R(v)}</span></div>
-          <span className={'fat-sub' + (urgente ? ' urg' : '')}>{venc}</span>
+          <div className="fat-l1"><b>{n}</b><span className={'v' + (credito ? ' est-v' : '')}>{comSinal(v)}</span></div>
+          <div className="fat-l2">
+            <span className={'fat-sub' + (urgente ? ' urg' : '')}>{venc}</span>
+            {/* O clique chega na linha, que abre a janela; o botão existe para o teclado */}
+            <button type="button" className="lnk" aria-label={'Ver compras da fatura do ' + n}>Ver compras</button>
+          </div>
           {outros > 0.004 && (
-            <span className="fat-sub">Sua parte: <b>{R(v - outros)}</b>. {R(outros)} é de {nomes.join(', ')}.</span>
+            <span className="fat-sub">Sua parte: <b>{R(v - outros)}</b>. {R(outros)} é de {pessoas.map((p) => p.w).join(', ')}.</span>
           )}
         </div>
       </div>
@@ -519,6 +512,9 @@ function LinhaPagamentoDivida({ x }) {
   );
 }
 
+/** Valor que pode ser negativo, quando voltou mais do que se gastou: "− R$ 240,00" */
+const comSinal = (v) => (v < -0.004 ? '− ' : '') + R(Math.abs(v));
+
 /** O que saiu do seu dinheiro: gastos lançados, sem os pagos com vale, + abatimentos que você marcou como gasto seu */
 function gastosDoMes(c) {
   return sum(c.sp) - c.vale + sum(c.abg);
@@ -547,7 +543,8 @@ const GRAFICOS = [
 const MAX_FATIAS = 5; // a rosca mostra as 5 maiores; o resto vira "Outras"
 
 /** Barra da categoria: o seu dinheiro e, encostada nele, a parte paga com vale (total e vale em % da barra) */
-function Barra({ total, vale, cor }) {
+function Barra({ total, vale: v, cor }) {
+  const vale = Math.max(0, v);
   return (
     <div className="bar cb">
       {total > vale && <i style={{ width: total - vale + '%' }} />}
@@ -564,7 +561,8 @@ function PorCategoria({ c }) {
   const cAnt = calc(mesAnt);
   const ant = gastosDoMes(cAnt) + cAnt.vale > 0.004 ? totaisPorCategoria(cAnt).cat : null;
   const nomeAnt = MN[+mesAnt.split('-')[1] - 1].slice(0, 3).toLowerCase();
-  const ck = Object.keys(cat).sort((a, b) => cat[b] - cat[a]);
+  // A que voltou inteira (estorno) sai da lista, a não ser que tenha limite
+  const ck = Object.keys(cat).filter((k) => Math.abs(cat[k]) > 0.004 || limiteDe(k, ym)).sort((a, b) => cat[b] - cat[a]);
   const todas = !!(S.cl && S.cl.catall);
   const tipo = GRAFICOS.some(([k]) => k === S.grafCat) ? S.grafCat : 'barras';
   const total = gastosDoMes(c) + c.vale;
@@ -576,7 +574,7 @@ function PorCategoria({ c }) {
   // passaram do que entrou, usa o total de gastos (assim nunca passa de 100%). Com vale também:
   // o que ele pagou não veio do que entrou.
   const peloQueEntrou = !comVale.length && c.ent > 0.004 && c.ent >= total;
-  const base = (peloQueEntrou ? c.ent : total) || 1;
+  const base = (peloQueEntrou ? c.ent : ck.reduce((s, k) => s + Math.max(0, cat[k]), 0)) || 1;
 
   // Limites: só na visão em barras. Categoria com limite aparece mesmo sem gasto no mês,
   // e a que está perto ou passou aparece mesmo fora das 5 maiores.
@@ -594,10 +592,10 @@ function PorCategoria({ c }) {
         <div className="lim-c">
           <b className="lim-n" title={k}>{k}</b>
           {s.est && <span className={'bd ' + (s.est === 'passou' ? 'r' : 'y')}>{s.est === 'cheio' ? 'no limite' : s.est}</span>}
-          <span className="v">{R(usado)}{' '}
+          <span className="v">{comSinal(usado)}{' '}
             {daqui ? <button type="button" className="lnk" title="Mudar o limite" onClick={() => mudarLimite(k)}>de {R(lim)}</button> : <small className="mu">de {R(lim)}</small>}
           </span>
-          <Barra total={s.pct} vale={s.est !== 'passou' && valem[k] ? (s.pct * valem[k]) / usado : 0} cor={corVale} />
+          <Barra total={s.pct} vale={s.est !== 'passou' && usado > 0 && valem[k] ? (s.pct * valem[k]) / usado : 0} cor={corVale} />
           <div className="m">
             <span className="lim-s">{s.est === 'passou' ? 'passou ' + R(-s.resta) : 'restam ' + R(s.resta)}</span>
             {doVale(valem[k])}
@@ -621,8 +619,8 @@ function PorCategoria({ c }) {
         </div>
       </div>
       <Barra total={Math.min(100, (cat[k] / base) * 100)} vale={((vale[k] || 0) / base) * 100} cor={corVale} />
-      <span className="pcn">{Math.round((cat[k] / base) * 100)}%</span>
-      <span className="v">{R(cat[k])}</span>
+      <span className="pcn">{cat[k] > -0.004 && Math.round((cat[k] / base) * 100) + '%'}</span>
+      <span className={'v' + (cat[k] < -0.004 ? ' est-v' : '')}>{comSinal(cat[k])}</span>
     </div>
   );
   const verTodas = ck.length > 5 && (
@@ -644,7 +642,7 @@ function PorCategoria({ c }) {
   let corpo;
   if (dias) corpo = <GastosPorDia key={ym} ym={ym} r={dias} tudo={tudo} setTudo={setTudo} />;
   else if (!ck.length && !limites.length) corpo = <Vazio>Ainda não há gastos neste mês. As categorias aparecem aqui conforme você lança.</Vazio>;
-  else if (tipo === 'rosca') corpo = <Rosca cat={cat} ck={ck} total={total} />;
+  else if (tipo === 'rosca') corpo = <Rosca cat={cat} ck={ck.filter((k) => cat[k] > 0.004)} total={total} />;
   else if (tipo === 'comparar') {
     const maior = Math.max(...visiveis.map((k) => Math.max(cat[k], (ant && ant[k]) || 0)), 1);
     corpo = (
@@ -658,10 +656,10 @@ function PorCategoria({ c }) {
           <div key={k} className="comp" title={k + ': ' + R(cat[k]) + (ant ? ' · antes ' + R(ant[k] || 0) : '')}>
             <IconeCategoria c={k} />
             <div>
-              <div className="comp-l1"><b>{k}</b><span className="v">{R(cat[k])}</span></div>
+              <div className="comp-l1"><b>{k}</b><span className="v">{comSinal(cat[k])}</span></div>
               <div className="comp-barras">
-                <i className="este" style={{ width: (cat[k] / maior) * 100 + '%' }} />
-                <i className="ant" style={{ width: (((ant && ant[k]) || 0) / maior) * 100 + '%' }} />
+                <i className="este" style={{ width: (Math.max(0, cat[k]) / maior) * 100 + '%' }} />
+                <i className="ant" style={{ width: (Math.max(0, (ant && ant[k]) || 0) / maior) * 100 + '%' }} />
               </div>
               {ant && <small><Variacao agora={cat[k]} antes={ant[k]} nomeAnt={nomeAnt} /></small>}
             </div>
@@ -727,18 +725,19 @@ function Rosca({ cat, ck, total }) {
     const resto = ck.slice(MAX_FATIAS);
     fatias.push({ k: 'Outras (' + resto.length + ')', v: sum(resto.map((k) => ({ v: cat[k] }))) });
   }
+  const inteira = sum(fatias); // o total gasto, a não ser que uma categoria tenha ficado negativa (estorno)
   const r = 74; // anel mais fino que antes, para o valor caber no meio
   const C = 2 * Math.PI * r;
   const fol = fatias.length > 1 ? 3 : 0; // espaço entre as fatias
   let acc = 0;
-  const pct = (v) => (total > 0 ? Math.round((v / total) * 100) : 0);
+  const pct = (v) => (inteira > 0 ? Math.round((v / inteira) * 100) : 0);
   const f = fatias[foco];
   return (
     <div className="rosca">
       <div className="rosca-g">
         <svg width="180" height="180" viewBox="0 0 200 200" role="img" aria-label={'Rosca dos gastos: ' + fatias.map((x) => x.k + ' ' + pct(x.v) + '%').join(', ')}>
           {fatias.map((x, i) => {
-            const len = total > 0 ? (x.v / total) * C : 0;
+            const len = inteira > 0 ? (x.v / inteira) * C : 0;
             const el = (
               <circle
                 key={x.k}

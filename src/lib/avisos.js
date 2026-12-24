@@ -6,12 +6,14 @@
 // S.avOk['vale|idVale|dia da próxima recarga'] = 1  -> "Ok" no aviso do vale.
 
 import { S } from './store.js';
-import { asAtiva, calc, cfgFor, dividasAtrasadas, nextCharge } from './calc.js';
-import { addM, diaNoMes, fd, hoje, mesAtual } from './util.js';
+import { asAtiva, calc, cfgFor, dividasAtrasadas, ehAnual, nextCharge } from './calc.js';
+import { addM, diaNoMes, hoje, mesAtual } from './util.js';
 import { limitesDoMes } from './limites.js';
+import { segundaCopiaParada } from './segundaCopia.js';
 import { vaiAcabar, valesAtivos } from './vales.js';
 
 const DIAS_FATURA = 3; // avisa a fatura quando faltam 3 dias ou menos
+const DIAS_ANUAL = 7; // a assinatura anual avisa antes, para dar tempo de cancelar
 const MESES_FATURA = 3; // até quantos meses atrás procura fatura sem marcar
 const dias = (dt) => Math.round((new Date(dt + 'T00:00') - new Date(hoje() + 'T00:00')) / 864e5);
 
@@ -38,7 +40,8 @@ export function faturasAntigas() {
  *   'limite'    {c, usado, lim, resta, est, chave}  categoria perto do limite ou acima dele
  *   'confirmar' {m, l: [{d, v}]}              previstos do mês passado que ficaram sem resposta
  *   'vale'      {vale, saldo, prox, chave}    no seu ritmo, acaba antes da próxima recarga
- *   'assin'     {a, v, cartao, chave}         cobra amanhã
+ *   'assin'     {a, v, cartao, chave, anual, dias}  cobra amanhã; a anual, em até 7 dias
+ *   'copia'     {dias, onde}                  segunda cópia parada há 30 dias ou mais
  */
 export function avisos() {
   const cur = mesAtual();
@@ -82,16 +85,18 @@ export function avisos() {
 
   (S.assin || []).forEach((A) => {
     const prox = nextCharge(cfgFor(A, cur));
-    if (!prox || prox.dias !== 1) return;
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    const dia = fd(d);
+    const anual = ehAnual(cfgFor(A, cur));
+    if (!prox || (anual ? prox.dias > DIAS_ANUAL : prox.dias !== 1)) return;
+    const dia = prox.dt;
     if (!asAtiva(A, dia.slice(0, 7))) return;
     const chave = A.id + '|' + dia;
     if ((S.avOk || {})[chave]) return;
     const a = cfgFor(A, dia.slice(0, 7));
-    l.push({ tipo: 'assin', id: 'a' + A.id, a: A, v: a.v, cartao: a.cartao || '', chave });
+    l.push({ tipo: 'assin', id: 'a' + A.id, a: A, v: a.v, cartao: a.cartao || '', chave, anual, dias: prox.dias });
   });
+
+  const parada = segundaCopiaParada();
+  if (parada) l.push({ tipo: 'copia', id: 'copia', dias: parada.dias, onde: parada.tipo });
   return l;
 }
 

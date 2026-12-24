@@ -18,6 +18,7 @@ import AvisoCopia from './ui/AvisoCopia.jsx';
 import AvisoSalvar from './ui/AvisoSalvar.jsx';
 import { QuaisRepetem } from './ui/Previstos.jsx';
 import Recuperar from './ui/Recuperar.jsx';
+import { useSegundaCopia } from './lib/segundaCopia.js';
 import { Comanda } from './ui/Coado.jsx';
 import Mes from './paginas/Mes.jsx';
 import Proximos from './paginas/Proximos.jsx';
@@ -137,6 +138,7 @@ function Lateral() {
   const { tab, setTab } = useUI();
   const temas = { claro: 'Tema: claro', escuro: 'Tema: escuro' };
   const tema = temaAtivo();
+  useSegundaCopia();
   const nAvisos = avisos().length;
   const trocarTema = () => {
     S.tema = tema === 'escuro' ? 'claro' : 'escuro';

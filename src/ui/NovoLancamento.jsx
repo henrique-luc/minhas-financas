@@ -12,6 +12,7 @@ import { faltaItem, quitada, resumo, situacaoItens } from '../lib/dividas.js';
 import { R, addM, arrumarData, ev, hoje, lbl, mesAtual, resolverConta, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from './contexto.jsx';
 import Icone from './Icone.jsx';
+import BotaoPrincipal from './BotaoPrincipal.jsx';
 import { SelectCategoria } from './comuns.jsx';
 import { DividirComPessoas } from '../dialogos/Lancamentos.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
@@ -24,6 +25,8 @@ import { MesDestino } from './MesDestino.jsx';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
 import { DicaVale, ValeNaoCobre, avisoPartes, faltaNoVale } from '../dialogos/Vale.jsx';
 import { anotarEmPartes, ehVale, vdDaCompra } from '../lib/vales.js';
+import { anotarEstorno, lerEstorno } from '../lib/estornos.js';
+import { CamposEstorno, avisoEstorno } from '../dialogos/Estorno.jsx';
 
 let rascunho = null; // { ym, f }
 
@@ -87,17 +90,13 @@ const TIPOS = [
   ['in', 'Entrada'],
   ['inv', 'Guardar'],
   ['divpag', 'Dívida'],
+  ['est', 'Estorno'],
 ];
 
 /** Botão flutuante que abre o diálogo */
 export function BotaoNovoLancamento() {
   const { abrir } = useUI();
-  return (
-    <button type="button" className="btn pri fab" onClick={() => abrir(<NovoLancamento />)}>
-      <Icone n="mais" tam={22} />
-      Novo lançamento
-    </button>
-  );
+  return <BotaoPrincipal aoClicar={() => abrir(<NovoLancamento />)}>Novo lançamento</BotaoPrincipal>;
 }
 
 function formInicial(ym) {
@@ -122,13 +121,17 @@ function formInicial(ym) {
 
 /**
  * tipo: já abre nesse tipo. meta: id da meta escolhida em "Guardar" (da página Metas, sempre no mês atual).
- * pay: já abre com essa forma de pagamento (do extrato do vale). mes: em vez do mês que está na tela.
- * volta: o que abrir depois de anotar, se foi mesmo para essa meta.
+ * pay: já abre com essa forma de pagamento (do extrato do vale ou da fatura). mes: em vez do mês que está na
+ * tela; dt: em vez do dia de hoje, um dia de compra desse mês (a fatura de dezembro tem compras de novembro).
+ * volta: o que abrir depois de anotar. Com meta, só se foi mesmo para ela; sem meta, também ao cancelar.
  */
-export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
+export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, volta } = {}) {
   const { ym: ymTela, setTab, toast, abrir, fechar } = useUI();
   const ym = meta ? mesAtual() : mes || ymTela;
-  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo && !pay ? rascunho.f : { ...formInicial(ym), ...(tipo ? { k: tipo } : {}), ...(meta ? { meta } : {}), ...(pay ? { pay } : {}) }));
+  const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo && !pay ? rascunho.f : {
+    ...formInicial(ym), ...(tipo ? { k: tipo } : {}), ...(meta ? { meta } : {}), ...(pay ? { pay } : {}),
+    ...(dia ? { dt: dia, mes: mesSugerido('var', pay, dia) === ym ? '' : ym } : {}),
+  }));
   const [maisOpcoes, setMaisOpcoes] = useState(() => !!(f.parcelas || f.divisao.length));
   const setF = (atualizar) =>
     setFBruto((x) => {
@@ -137,7 +140,8 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
       return n;
     });
   const mudar = (campo, valor) => setF((x) => ({ ...x, [campo]: valor }));
-  const concluir = (msg, depois = fechar) => {
+  const aoSair = (!meta && volta) || fechar;
+  const concluir = (msg, depois = aoSair) => {
     rascunho = null;
     depois();
     toast(msg);
@@ -146,11 +150,11 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
   /** Volta para este formulário, com x preenchido */
   const reabrir = (x) => {
     rascunho = { ym, f: x };
-    abrir(<NovoLancamento mes={ym} />);
+    abrir(<NovoLancamento mes={ym} volta={volta} />);
   };
 
-  // Entrada, investimento e dívida não têm categoria, pagamento, parcelas nem divisão.
-  const semDetalhes = f.k === 'in' || f.k === 'inv' || f.k === 'divpag';
+  // Entrada, investimento, dívida e estorno não têm categoria, pagamento, parcelas nem divisão.
+  const semDetalhes = f.k !== 'var' && f.k !== 'fixo';
   // O vale não tem fatura nem parcelas: a compra fica no mês da data.
   const vale = !semDetalhes && ehVale(f.pay);
 
@@ -164,7 +168,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
     setF((x) => {
       const n = { ...x, k };
       if (k !== x.k) n.fixa = k === 'fixo'; // gasto fixo já vem marcado para repetir
-      if (k === 'in' || k === 'inv' || k === 'divpag') {
+      if (k !== 'var' && k !== 'fixo') {
         n.parcelas = '';
         n.divisao = [];
       }
@@ -187,11 +191,19 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
       toast('Informe o valor do gasto antes de dividir.');
       return;
     }
-    const aoSalvar = (l, _, pagos) => setTimeout(() => reabrir({ ...f, divisao: l, jaPagou: { m: destino, l: pagos } }), 0);
-    abrir(<DividirComPessoas titulo="Dividir gasto" total={v} lista={f.divisao} mes={destino} jaPagou={jaPagou} aoSalvar={aoSalvar} aoRemover={null} />);
+    let x = f; // cancelar volta para o formulário como estava
+    const aoSalvar = (l, _, pagos) => (x = { ...f, divisao: l, jaPagou: { m: destino, l: pagos } });
+    abrir(<DividirComPessoas titulo="Dividir gasto" total={v} lista={f.divisao} mes={destino} jaPagou={jaPagou} aoSalvar={aoSalvar} aoRemover={null} voltar={() => reabrir(x)} />);
   };
 
   const adicionar = () => {
+    if (f.k === 'est') {
+      const r = lerEstorno(f);
+      if (r.erro) return toast(r.erro);
+      anotarEstorno(f, r);
+      commit();
+      return concluir(avisoEstorno(f, r, ymTela));
+    }
     const v = ev(f.v);
     const dt = data;
     if (!dt) {
@@ -291,7 +303,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
   };
 
   return (
-    <Dialogo titulo="Novo lançamento" botoes={[['Anotar', adicionar]]} extra={['Importar arquivo', () => abrir(<ImportarExtrato />)]}>
+    <Dialogo titulo="Novo lançamento" botoes={[['Anotar', adicionar]]} extra={['Importar arquivo', () => abrir(<ImportarExtrato />)]} aoCancelar={aoSair}>
       <form className="novo" onSubmit={enviar}>
         <div className="tipos" role="group" aria-label="Tipo">
           {TIPOS.map(([k, rotulo]) => (
@@ -299,13 +311,14 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
           ))}
         </div>
         {f.k === 'divpag' && <EscolherDivida f={f} setF={setF} irParaDividas={() => { rascunho = null; fechar(); setTab('mae'); }} />}
-        {f.k !== 'divpag' && (
+        {f.k === 'est' && <CamposEstorno f={f} mudar={(x) => setF((y) => ({ ...y, ...x }))} focar />}
+        {f.k !== 'divpag' && f.k !== 'est' && (
           <label className="fl">
             Descrição
             <input autoFocus placeholder={f.k === 'in' ? 'Ex.: salário' : f.k === 'inv' ? (acharMeta(f.meta) ? 'Onde guardou? Ex.: poupança' : 'Ex.: poupança, Tesouro Selic') : 'O que foi? Ex.: mercado'} value={f.d} onChange={(e) => mudar('d', e.target.value)} />
           </label>
         )}
-        <div className="dupla">
+        {f.k !== 'est' && <div className="dupla">
           <label className="fl">
             Valor
             <input
@@ -336,9 +349,9 @@ export function NovoLancamento({ tipo, meta, pay, mes, volta } = {}) {
               </label>
             </>
           )}
-        </div>
+        </div>}
         {vale && <DicaVale pay={f.pay} data={data} valor={ev(f.v)} desconta={f.desconta} onDesconta={(x) => mudar('desconta', x)} />}
-        {f.k !== 'divpag' && !vale && data && (
+        {f.k !== 'divpag' && f.k !== 'est' && !vale && data && (
           <MesDestino gasto={!semDetalhes} pay={f.pay} sugerido={sugerido} valor={destino} onChange={(m) => mudar('mes', m)} />
         )}
         {f.k === 'inv' && (

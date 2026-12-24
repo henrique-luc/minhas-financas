@@ -8,7 +8,7 @@
 //   quando um dos anos tem menos meses.
 
 import { S } from './store.js';
-import { asAtiva, asCalc, calc, dividaSaldo, ovs, parcelas, resumoAno } from './calc.js';
+import { abatimentos, asAtiva, asCalc, calc, dividaSaldo, ofs, ovs, parcelas, resumoAno } from './calc.js';
 import { previsao, quitada, quitadaEm, tipoDe } from './dividas.js';
 import { doBolso } from './vales.js';
 import { addM, mesAtual } from './util.js';
@@ -30,8 +30,19 @@ function mesesDaMedia(meses) {
 
 const media = (lista, k) => (lista.length ? lista.reduce((s, x) => s + x[k], 0) / lista.length : 0);
 
-export function painelAno(y) {
-  const r = resumoAno(y);
+/** O resumo só com a sua parte: sem o que era das outras pessoas nos gastos, nem o que elas devolveram nas entradas */
+function soMinha(r) {
+  const cat = {};
+  Object.keys(r.cat).forEach((k) => (cat[k] = r.cat[k] - r.catOutros[k]));
+  const meses = r.meses.map((x) => ({ ...x, ent: x.ent - x.rec, gastos: x.gastos - x.outros }));
+  return { ...r, cat, meses, ent: r.ent - r.rec, gastos: r.gastos - r.outros };
+}
+
+/** meu = só a sua parte (S.anoMeu) nas entradas, nos gastos e nas categorias. O que sobrou é o mesmo dos dois jeitos. */
+export function painelAno(y, meu) {
+  const tudo = resumoAno(y);
+  const r = meu ? soMinha(tudo) : tudo;
+  const valor = (x) => (meu ? x.v - ovs(x) : x.v);
   const atual = mesAtual();
   const ate = r.meses.filter((x) => x.estado !== 'futuro');
 
@@ -42,6 +53,8 @@ export function painelAno(y) {
   const div = { pagou: 0, recebeu: 0, falta: 0, pessoas: {}, faltaDe: {} };
   const catMes = {};
   const valeCat = {};
+  const outros = {};
+  let vale = 0;
 
   ate.forEach((q) => {
     const c = calc(q.m);
@@ -52,13 +65,16 @@ export function painelAno(y) {
 
     // Os tipos dividem os gastos do seu dinheiro; as categorias contam também o vale, como no Mês.
     c.sp.forEach((x) => {
-      if (!doBolso(x)) valeCat[x.c || 'Sem categoria'] = (valeCat[x.c || 'Sem categoria'] || 0) + x.v;
-      else if (x.as) tipos.assinaturas += x.v;
-      else if (x.par) tipos.parcelados += x.v;
-      else if (x.k === 'fixo') tipos.fixos += x.v;
-      else tipos.dia += x.v;
+      const v = valor(x);
+      if (!doBolso(x)) vale += v;
+      else if (x.as) tipos.assinaturas += v;
+      else if (x.par) tipos.parcelados += v;
+      else if (x.k === 'fixo') tipos.fixos += v;
+      else tipos.dia += v;
+      if (doBolso(x)) ofs(x).forEach((o) => (outros[o.w] = (outros[o.w] || 0) + o.v));
       const k = x.c || 'Sem categoria';
-      (catMes[k] = catMes[k] || Array(12).fill(0))[+q.m.slice(5) - 1] += x.v;
+      if (!doBolso(x)) valeCat[k] = (valeCat[k] || 0) + v;
+      (catMes[k] = catMes[k] || Array(12).fill(0))[+q.m.slice(5) - 1] += v;
     });
     c.abg.forEach((x) => {
       tipos.dia += x.v;
@@ -68,15 +84,17 @@ export function painelAno(y) {
 
     Object.keys(c.ct).forEach((n) => {
       const v = c.ct[n];
-      if (v <= 0.004) return;
+      if (Math.abs(v) <= 0.004) return; // negativa: voltou mais do que se gastou (estorno)
       cartoes[n] = (cartoes[n] || 0) + v;
-      if (!fatMax || v > fatMax.v) fatMax = { n, m: q.m, v };
+      if (v > (fatMax ? fatMax.v : 0)) fatMax = { n, m: q.m, v };
     });
 
     c.grupos.forEach((g) => {
-      div.pagou += g.bruto;
-      div.pessoas[g.w] = (div.pessoas[g.w] || 0) + g.bruto;
-      div.recebeu += g.bruto - g.aberto;
+      // O que voltou da compra (estorno) não foi pago por ela, nem recebido dela
+      const v = g.bruto - abatimentos(g.key).reduce((s, a) => s + (a.est ? a.v : 0), 0);
+      div.pagou += v;
+      div.pessoas[g.w] = (div.pessoas[g.w] || 0) + v;
+      div.recebeu += v - g.aberto;
       div.falta += g.aberto;
       if (g.aberto > 0.004) div.faltaDe[g.w] = (div.faltaDe[g.w] || 0) + g.aberto;
     });
@@ -120,9 +138,11 @@ export function painelAno(y) {
   const nMed = base.length || 1;
   const nAnt = baseAnt.length || 0;
   const cats = Object.keys(r.cat)
+    .filter((k) => Math.abs(r.cat[k]) > 0.004)
     .map((k) => ({
       k,
       v: r.cat[k],
+      cheio: tudo.cat[k], // com a parte das outras pessoas
       med: r.cat[k] / nMed,
       medAnt: nAnt && ant.cat[k] ? ant.cat[k] / nAnt : 0,
       meses: catMes[k] || Array(12).fill(0),
@@ -131,10 +151,17 @@ export function painelAno(y) {
     .sort((a, b) => b.v - a.v);
 
   const noCartao = Object.values(cartoes).reduce((s, v) => s + v, 0);
+  const deles = Object.keys(outros).filter((w) => outros[w] > 0.004).sort((a, b) => outros[b] - outros[a]);
+  const dividiu = tudo.rec > 0.004 || Object.values(tudo.catOutros).some((v) => v > 0.004);
 
   return {
     ...r,
     ate,
+    dividiu, // sem nada dividido no ano, os dois jeitos dão no mesmo
+    meu: !!meu && dividiu,
+    deles: { v: r2(tudo.outros), pessoas: deles },
+    gastosTudo: tudo.gastos,
+    vale: r2(vale),
     ent: r.ent,
     entDe: { fixas: r2(ent.fixas), avulsas: r2(Math.max(0, ent.avulsas)), rec: r2(ent.rec) },
     tipos,
@@ -149,7 +176,7 @@ export function painelAno(y) {
     melhorGuardar,
     dividas: { aindaDeve: r2(aindaDeve), livre, semPrevisao, quitadas },
     cats,
-    cartoes: Object.keys(cartoes).map((n) => ({ n, v: r2(cartoes[n]), c: (S.cards.find((c) => c.n === n) || {}).c || '#94a3b8' })).sort((a, b) => b.v - a.v),
+    cartoes: Object.keys(cartoes).map((n) => ({ n, v: r2(cartoes[n]), c: (S.cards.find((c) => c.n === n) || {}).c || '#94a3b8' })).filter((x) => x.v > 0.004).sort((a, b) => b.v - a.v),
     noCartao,
     fatMax,
     div: {

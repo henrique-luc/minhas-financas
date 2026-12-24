@@ -131,7 +131,7 @@ const ordinal = (n) => (n === 1 ? '1º' : n);
 function linhaExtrato(i) {
   const menos = '− ' + R(Math.abs(i.v));
   switch (i.tipo) {
-    case 'compra': return [i.t.d, [i.t.c, i.fora ? 'antes do cadastro, não mudou o saldo' : i.depois ? 'ainda não descontou' : i.t.date !== i.dt ? 'compra de ' + br(i.t.date) : ''].filter(Boolean).join(' · '), menos];
+    case 'compra': return [i.t.d, [i.t.est && 'estorno', i.t.c, i.fora ? 'antes do cadastro, não mudou o saldo' : i.depois ? 'ainda não descontou' : i.t.date !== i.dt ? 'compra de ' + br(i.t.date) : ''].filter(Boolean).join(' · '), ...(i.v > 0 ? ['+ ' + R(i.v), 'ent'] : [menos])];
     case 'entrou': return ['Entrou no vale', 'todo mês', '+ ' + R(i.v), 'ent'];
     case 'zerou': return ['Zerou o que tinha sobrado', 'este vale não acumula', menos];
     case 'acerto': return ['Saldo corrigido', 'pelo valor que você informou', i.v < 0 ? menos : '+ ' + R(i.v)];

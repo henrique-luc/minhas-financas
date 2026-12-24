@@ -19,6 +19,15 @@ contextBridge.exposeInMainWorld("coffree", {
     ipcRenderer.on("falha-copia", ouvinte);
     return () => ipcRenderer.removeListener("falha-copia", ouvinte);
   },
+  // Segunda cópia: recebe { tipo, servico, nome, caminho, ok, falta, motivo } quando muda, e null quando para.
+  aoMudarSegundaCopia: (cb) => {
+    const ouvinte = (_e, dados) => cb(dados);
+    ipcRenderer.on("segunda-copia", ouvinte);
+    return () => ipcRenderer.removeListener("segunda-copia", ouvinte);
+  },
+  escolherPastaCopia: () => ipcRenderer.invoke("escolher-pasta-copia"),
+  tentarSegundaCopia: () => ipcRenderer.invoke("tentar-segunda-copia"),
+  pararSegundaCopia: () => ipcRenderer.invoke("parar-segunda-copia"),
   // Página Ajustes
   infoApp: () => ipcRenderer.invoke("info-app"),
   salvarCopia: () => ipcRenderer.invoke("salvar-copia"),

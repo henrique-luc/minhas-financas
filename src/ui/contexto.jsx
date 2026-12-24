@@ -6,6 +6,7 @@ import { PAGINAS_BLOQUEADAS } from '../config.js';
 import { commit } from '../lib/store.js';
 import { addM, mesAtual } from '../lib/util.js';
 import Icone from './Icone.jsx';
+import { enterNoBotaoPrincipal, useTecladoDaJanela } from './teclado.js';
 
 const Contexto = createContext(null);
 
@@ -20,6 +21,7 @@ export function ProvedorUI({ children }) {
   const [busca, setBusca] = useState('');
   const [proxN, setProxN] = useState(6); // quantos meses a página Próximos meses mostra: 6 ou 12
   const [dialogo, setDialogo] = useState(null);
+  const voltarPara = useRef(null); // onde estava o foco quando a janela abriu
   const [aviso, setAviso] = useState('');
   const [podeDesfazer, setPodeDesfazer] = useState(false);
   const timer = useRef(null);
@@ -68,8 +70,20 @@ export function ProvedorUI({ children }) {
     [toast]
   );
 
+  // Fechou a janela: o foco volta para onde estava (o botão ou a linha que a abriu).
+  useEffect(() => {
+    const el = voltarPara.current;
+    if (dialogo || !el) return;
+    voltarPara.current = null;
+    if (el.isConnected && document.activeElement === document.body) el.focus({ preventScroll: true });
+  }, [dialogo]);
+
   const valor = useMemo(() => {
     const fechar = () => setDialogo(null);
+    const abrir = (elemento) => {
+      if (!dialogo) voltarPara.current = document.activeElement;
+      setDialogo(elemento);
+    };
     return {
       tab: PAGINAS_BLOQUEADAS.includes(tab) ? 'mes' : tab,
       setTab,
@@ -89,7 +103,7 @@ export function ProvedorUI({ children }) {
       sort,
       setSort: (k) => setSortBruto((s) => (s.k === k ? { k, d: -s.d } : { k, d: 1 })),
       dialogo,
-      abrir: (elemento) => setDialogo(elemento),
+      abrir,
       fechar,
       toast,
       aviso,
@@ -98,7 +112,7 @@ export function ProvedorUI({ children }) {
       mudou,
       desfazer: podeDesfazer ? desfazerApagados : null,
       /** Pergunta "Sim/Cancelar" e roda f() se a pessoa confirmar */
-      ask: (mensagem, f) => setDialogo(<Confirmar mensagem={mensagem} aoConfirmar={f} />),
+      ask: (mensagem, f) => abrir(<Confirmar mensagem={mensagem} aoConfirmar={f} />),
     };
   }, [tab, setTab, ym, busca, proxN, sort, dialogo, toast, aviso, apagou, mudou, podeDesfazer, desfazerApagados]);
 
@@ -107,18 +121,14 @@ export function ProvedorUI({ children }) {
 
 /** Janela (diálogo) padrão do app: título, conteúdo e botões. O primeiro botão é o principal. */
 /** extra: [rótulo, ação] de um botão que fica do lado oposto (à direita) de Salvar/Cancelar. cancelar: null tira o botão (o X fecha). */
-export function Dialogo({ titulo, botoes = [], extra, cancelar = 'Cancelar', aoCancelar, children }) {
+/** apaga: a janela apaga alguma coisa; o foco começa em Cancelar e o Enter só vale em cima do botão. semEnter: o Enter nos campos não faz o botão principal. */
+export function Dialogo({ titulo, botoes = [], extra, cancelar = 'Cancelar', aoCancelar, apaga, semEnter, children }) {
   const { fechar } = useUI();
-  useEffect(() => {
-    const tecla = (e) => {
-      if (e.key === 'Escape') fechar();
-    };
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [fechar]);
+  const caixa = useRef(null);
+  useTecladoDaJanela(caixa, fechar, apaga ? '.bt .cancela' : undefined);
   return (
     <div className="ov">
-      <div className="box" role="dialog" aria-modal="true" aria-label={titulo}>
+      <div className="box" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={caixa} onKeyDown={apaga || semEnter ? undefined : (e) => enterNoBotaoPrincipal(e, caixa.current)}>
         <div className="bh">
           <h2>{titulo}</h2>
           <button className="x" aria-label="Fechar" title="Fechar" onClick={fechar}><Icone n="fechar" tam={22} /></button>
@@ -128,7 +138,7 @@ export function Dialogo({ titulo, botoes = [], extra, cancelar = 'Cancelar', aoC
           {botoes.map(([rotulo, acao], i) => (
             <button key={rotulo} className={'btn' + (i ? '' : ' pri')} onClick={acao}>{rotulo}</button>
           ))}
-          {cancelar && <button className="btn" onClick={aoCancelar || fechar}>{cancelar}</button>}
+          {cancelar && <button className="btn cancela" onClick={aoCancelar || fechar}>{cancelar}</button>}
           {extra && <button className="btn" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }} onClick={extra[1]}>{extra[0]}</button>}
         </div>
       </div>
@@ -139,7 +149,7 @@ export function Dialogo({ titulo, botoes = [], extra, cancelar = 'Cancelar', aoC
 function Confirmar({ mensagem, aoConfirmar }) {
   const { fechar } = useUI();
   return (
-    <Dialogo titulo="Confirmar" botoes={[['Sim', () => { fechar(); aoConfirmar(); }]]}>
+    <Dialogo titulo="Confirmar" apaga botoes={[['Sim', () => { fechar(); aoConfirmar(); }]]}>
       <p>{mensagem}</p>
     </Dialogo>
   );

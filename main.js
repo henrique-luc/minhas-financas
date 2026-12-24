@@ -4,7 +4,8 @@
 //  - abre a janela com o app (app/index.html);
 //  - guarda os dados no próprio computador (o localStorage do programa fica na
 //    pasta de dados do usuário, que NÃO é apagada quando o programa é atualizado);
-//  - faz uma cópia de segurança automática por dia;
+//  - faz uma cópia de segurança automática por dia e, se a pessoa quiser, uma
+//    segunda em outra pasta (OneDrive, pendrive…);
 //  - verifica e instala atualizações sozinho (electron-updater);
 //  - no Windows, lembra quem está há dias sem abrir o programa.
 
@@ -51,6 +52,7 @@ if (!app.requestSingleInstanceLock()) {
 let iniciado = false;
 let recuperando = false; // a tela não conseguiu abrir os dados e espera a pessoa escolher
 let falhaCopia = null; // { quando, motivo } da última cópia automática que deu erro
+let segunda = null; // segunda cópia: { pasta, ok (ms da última), falta, motivo }, ou null (desligada)
 
 function abrirOuFocar() {
   if (!janela) {
@@ -76,6 +78,7 @@ function iniciar() {
     console.error("Cópia da versão anterior falhou:", erro);
   }
 
+  segunda = lerSegunda();
   criarJanela();
   anotarUso();
   janela.on("focus", anotarUso);
@@ -86,6 +89,8 @@ function iniciar() {
   // Cópia de segurança: pouco depois de abrir e a cada 6 horas.
   setTimeout(() => backupAutomatico().catch(console.error), 15000);
   setInterval(() => backupAutomatico().catch(console.error), 6 * 60 * 60 * 1000);
+  // Segunda cópia que não saiu (sem o pendrive, por exemplo): sai quando ele for conectado.
+  setInterval(() => tentarSegunda().catch(console.error), 60 * 1000);
 
   // O Chromium pode demorar minutos para gravar o localStorage no disco. Se o
   // programa for encerrado à força nesse meio-tempo, o que foi anotado se perde.
@@ -175,14 +180,117 @@ async function backupAutomatico() {
   if (recuperando) return; // não troca uma cópia boa por dados que não abriram
   const dados = await lerDados();
   if (!dados) return;
+  let falha = null;
   try {
     copias.gravarCopias(pastaBackups(), dados);
   } catch (erro) {
-    mudarFalhaCopia({ quando: Date.now(), motivo: motivoDoErro(erro) });
-    throw erro;
+    falha = erro;
   }
-  mudarFalhaCopia(null);
+  mudarFalhaCopia(falha && { quando: Date.now(), motivo: motivoDoErro(falha) });
+  await gravarSegunda(dados); // mesmo se a primeira falhou: aí ela faz ainda mais falta
+  if (falha) throw falha;
 }
+
+// ---------------------------------------------------------------------------
+// Segunda cópia, na pasta que a pessoa escolheu em Ajustes (OneDrive, pendrive…).
+// Um problema nela nunca atrapalha a cópia do computador.
+//
+// segunda-copia.json: { pasta, ok (ms da última que deu certo) }, ou null (desligada)
+// ---------------------------------------------------------------------------
+const arquivoSegunda = () => path.join(app.getPath("userData"), "segunda-copia.json");
+
+function lerSegunda() {
+  try {
+    const s = JSON.parse(fs.readFileSync(arquivoSegunda(), "utf8"));
+    return s && typeof s.pasta === "string" && s.pasta ? { pasta: s.pasta, ok: s.ok || null } : null;
+  } catch {
+    return null;
+  }
+}
+
+function infoSegunda() {
+  if (!segunda) return null;
+  const { pasta, ok, falta, motivo } = segunda;
+  return { ...copias.ondeFica(pasta, app.getPath("userData")), caminho: pasta, ok: ok || null, falta: falta || null, motivo: motivo || null };
+}
+
+function mudarSegunda(nova) {
+  const antes = JSON.stringify(segunda);
+  const salvo = (s) => s && JSON.stringify({ pasta: s.pasta, ok: s.ok || null });
+  const gravar = salvo(nova) !== salvo(segunda);
+  segunda = nova;
+  try {
+    if (gravar) fs.writeFileSync(arquivoSegunda(), salvo(nova) || "null", "utf8");
+  } catch (erro) {
+    console.error("Segunda cópia:", erro);
+  }
+  if (JSON.stringify(nova) !== antes && janela && !janela.isDestroyed()) janela.webContents.send("segunda-copia", infoSegunda());
+}
+
+// Devolve true se gravou.
+async function gravarSegunda(dados) {
+  if (!segunda || !copias.lerCopia(dados)) return false;
+  const { pasta } = segunda;
+  // Uma pasta de rede desligada pode demorar para responder: não espera mais de 4 segundos.
+  const falta = await Promise.race([copias.oQueFalta(pasta), new Promise((r) => setTimeout(() => r("pasta"), 4000))]);
+  if (!segunda || segunda.pasta !== pasta) return false; // trocou ou parou enquanto conferia
+  if (falta) {
+    mudarSegunda({ pasta, ok: segunda.ok, falta });
+    return false;
+  }
+  try {
+    copias.gravarCopias(pasta, dados);
+  } catch (erro) {
+    console.error("Segunda cópia:", erro);
+    mudarSegunda({ pasta, ok: segunda.ok, motivo: motivoDoErro(erro) });
+    return false;
+  }
+  mudarSegunda({ pasta, ok: Date.now() });
+  return true;
+}
+
+// Só quando a última não saiu.
+async function tentarSegunda() {
+  if (!segunda || recuperando || !(segunda.falta || segunda.motivo)) return;
+  const dados = await lerDados();
+  if (dados) await gravarSegunda(dados);
+}
+
+async function escolherPastaSegunda() {
+  const r = await dialog.showOpenDialog(janela, {
+    title: "Onde guardar a segunda cópia",
+    buttonLabel: "Usar esta pasta",
+    defaultPath: segunda ? path.dirname(segunda.pasta) : process.env.OneDrive || app.getPath("home"),
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (r.canceled || !r.filePaths[0]) return false;
+  const pasta = copias.destinoDe(r.filePaths[0]);
+  // A pasta do programa é apagada nas atualizações, e a dos dados já tem a primeira cópia.
+  if ([app.getPath("userData"), path.dirname(process.execPath)].some((dono) => copias.dentroDe(pasta, dono))) {
+    dialog.showMessageBox(janela, { type: "info", message: "Escolha outra pasta.", detail: "Esta é do próprio Coffree. Prefira o OneDrive, o Google Drive ou um pendrive." });
+    return false;
+  }
+  const dados = await lerDados();
+  try {
+    copias.ligarSegunda(pasta, dados);
+  } catch (erro) {
+    dialog.showMessageBox(janela, { type: "error", message: "Não consegui gravar nesta pasta.", detail: motivoDoErro(erro) + " Nada mudou: escolha outra pasta ou tente de novo." });
+    return false;
+  }
+  mudarSegunda({ pasta, ok: dados ? Date.now() : null });
+  return true;
+}
+
+ipcMain.handle("escolher-pasta-copia", () => escolherPastaSegunda());
+ipcMain.handle("tentar-segunda-copia", async () => {
+  const dados = await lerDados();
+  return dados ? gravarSegunda(dados) : false;
+});
+// Para de copiar; os arquivos que já estão na pasta continuam lá.
+ipcMain.handle("parar-segunda-copia", () => {
+  mudarSegunda(null);
+  return true;
+});
 
 // Avisa a tela (canto do app e Ajustes) quando a cópia automática falha ou volta a funcionar.
 function mudarFalhaCopia(falha) {
@@ -389,7 +497,7 @@ ipcMain.handle("info-app", () => {
   } catch {
     // sem pasta ainda
   }
-  return { versao: app.getVersion(), instalado: app.isPackaged, ultimaCopia, copias, falhaCopia, lembrete: process.platform === "win32" ? lerLembrete().dias : null };
+  return { versao: app.getVersion(), instalado: app.isPackaged, ultimaCopia, copias, falhaCopia, segunda: infoSegunda(), lembrete: process.platform === "win32" ? lerLembrete().dias : null };
 });
 ipcMain.handle("salvar-copia", async () => {
   try {

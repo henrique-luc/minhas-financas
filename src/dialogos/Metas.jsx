@@ -235,6 +235,7 @@ export function ExcluirMeta({ id }) {
   return (
     <Dialogo
       titulo={'Excluir ' + g.n + '?'}
+      apaga
       botoes={[]}
       extra={['Excluir meta', () => {
         excluirMeta(g);

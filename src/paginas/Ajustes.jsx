@@ -19,6 +19,7 @@ import { EditarVale, NovoCartao, Paleta } from '../dialogos/Cartoes.jsx';
 import { CorrigirVale } from '../dialogos/Vale.jsx';
 import Icone from '../ui/Icone.jsx';
 import { useFalhaCopia } from '../ui/AvisoCopia.jsx';
+import { useSegundaCopia } from '../lib/segundaCopia.js';
 
 // Ponte com o programa instalado (preload.js). No navegador (npm run dev) não existe.
 const app = typeof window !== 'undefined' && window.coffree && window.coffree.infoApp ? window.coffree : null;
@@ -408,7 +409,7 @@ function RenomearPessoa({ nome }) {
     <Dialogo titulo={'Renomear ' + nome} botoes={[[outro ? 'Juntar' : 'Renomear', salvar]]}>
       <label className="fl">
         Novo nome
-        <input autoFocus value={n} onChange={(e) => setN(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
+        <input autoFocus value={n} onChange={(e) => setN(e.target.value)} />
       </label>
       <p className="mu">
         {outro
@@ -431,7 +432,7 @@ function JuntarPessoa({ nome }) {
     toast('Pronto: tudo o que era de “' + nome + '” agora é de “' + alvo + '”.');
   };
   return (
-    <Dialogo titulo={'Juntar ' + nome + ' com outra pessoa'} botoes={[['Juntar', juntar]]}>
+    <Dialogo titulo={'Juntar ' + nome + ' com outra pessoa'} semEnter botoes={[['Juntar', juntar]]}>
       <label className="fl">
         Fica tudo com
         <select value={alvo} onChange={(e) => setAlvo(e.target.value)}>
@@ -540,7 +541,7 @@ function EditarCategoria({ nome }) {
     <Dialogo titulo={'Editar ' + nome} botoes={[[existe ? 'Juntar' : 'Salvar', salvar]]}>
       <label className="fl">
         Nome
-        <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
+        <input autoFocus value={v} onChange={(e) => setV(e.target.value)} />
       </label>
       {!existe && <EscolherIcone valor={icone} onChange={setIcone} />}
       <p className="mu">{existe ? 'Já existe “' + para + '”: as duas viram uma só, com o ícone dela.' : n ? 'O nome novo vale em ' + plural(n, 'lançamento', 'lançamentos') + '.' : 'Nenhum lançamento usa esta categoria ainda.'}</p>
@@ -562,7 +563,7 @@ function RemoverCategoria({ nome }) {
     toast(plural(n, 'lançamento passou', 'lançamentos passaram') + ' para ' + v + '.');
   };
   return (
-    <Dialogo titulo={'Remover ' + nome} botoes={[['Remover', remover]]}>
+    <Dialogo titulo={'Remover ' + nome} apaga botoes={[['Remover', remover]]}>
       <label className="fl">
         {plural(n, 'lançamento usa', 'lançamentos usam')} esta categoria. Colocar no lugar:
         <select value={v} onChange={(e) => setV(e.target.value)}>
@@ -683,8 +684,62 @@ function Lembrete() {
   );
 }
 
+/** Segunda cópia, numa pasta que a pessoa escolhe: OneDrive, Google Drive, pendrive… */
+function SegundaCopia({ s }) {
+  const { toast } = useUI();
+  const escolher = async () => (await app.escolherPastaCopia()) && toast('Segunda cópia guardada.');
+  const tentar = async () => toast((await app.tentarSegundaCopia()) ? 'Segunda cópia guardada.' : s.motivo ? 'Ainda não deu certo.' : 'Ainda não encontrei a pasta.');
+  const parar = async () => (await app.pararSegundaCopia()) && toast('Segunda cópia desligada. Os arquivos que já estão na pasta continuam lá.');
+  if (!s) {
+    return (
+      <div className="aj-copia aj-seg nova" id="segunda-copia">
+        <b>Segunda cópia, em outra pasta</b>
+        <small className="mu">Se este computador estragar, seus dados continuam lá. Pode ser OneDrive, Google Drive ou pendrive.</small>
+        <div className="aj-botoes">
+          <button className="btn" onClick={escolher}><Icone n="pasta" tam={16} /> Escolher pasta…</button>
+        </div>
+      </div>
+    );
+  }
+  const trocar = <button className="btn" onClick={escolher}>Trocar pasta</button>;
+  const desligar = <button className="btn" onClick={parar}>Parar</button>;
+  if (s.falta || s.motivo) {
+    const h = s.ok ? horaCopia(s.ok).replace(/^de (?=\D)/, '').replace(/^de /, 'em ') : '';
+    const oQue = s.falta
+      ? 'A pasta ' + s.caminho + ' não foi encontrada. ' + (s.tipo === 'disco' ? 'Conecte o pendrive e a cópia sai sozinha.' : s.tipo === 'rede' ? 'Quando ela voltar, a cópia sai sozinha.' : 'Se ela mudou de lugar, escolha de novo.')
+      : s.motivo + ' O app continua tentando sozinho.';
+    return (
+      <div className="aj-copia aj-seg" id="segunda-copia">
+        <span className="aj-ok velha"><Icone n={s.falta ? 'pausa' : 'alerta'} tam={16} /> {s.falta ? 'Segunda cópia esperando ' + (s.tipo === 'disco' ? 'o pendrive' : 'a pasta') : 'A segunda cópia não saiu'}</span>
+        <small className="mu">{oQue}{h ? ' A última foi ' + h + '.' : ''}</small>
+        <div className="aj-botoes">
+          <button className="btn" onClick={tentar}>Tentar agora</button>
+          {trocar}
+          {desligar}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="aj-copia aj-seg" id="segunda-copia">
+      <span className="aj-ok"><Icone n="ok" tam={16} /> {s.ok ? 'Segunda cópia ' + horaCopia(s.ok) : 'Segunda cópia ligada'}</span>
+      <b className="aj-onde" title={s.caminho}><Icone n="pasta" tam={18} /> <span>{s.nome}</span></b>
+      <small className="mu">
+        {s.tipo === 'aqui' ? 'Esta pasta fica neste computador: se ele estragar, a cópia vai junto. Prefira OneDrive ou pendrive. ' : ''}
+        O arquivo não tem senha: quem abrir a pasta consegue ler.
+        {s.servico ? ' Quem envia para a internet é o ' + s.servico + ', para a sua conta.' : ''}
+      </small>
+      <div className="aj-botoes">
+        {trocar}
+        {desligar}
+      </div>
+    </div>
+  );
+}
+
 function SeusDados() {
   const { abrir, toast } = useUI();
+  const segunda = useSegundaCopia();
   const info = useInfoApp();
   const falha = useFalhaCopia();
   const anos = anosComDados();
@@ -707,7 +762,7 @@ function SeusDados() {
   return (
     <section className="sec">
       <h2>Seus dados</h2>
-      <p className="mu" style={{ margin: '0 0 12px' }}>Ficam só neste computador. Nada vai para a internet.</p>
+      <p className="mu" style={{ margin: '0 0 12px' }}>{segunda ? 'Ficam neste computador e na pasta que você escolheu.' : 'Ficam só neste computador. Nada vai para a internet.'}</p>
       <div className="aj-num">
         <div>
           <b>{S.tx.length.toLocaleString('pt-BR')}</b>
@@ -738,6 +793,7 @@ function SeusDados() {
               <Icone n="pasta" tam={16} /> Abrir pasta das cópias
             </button>
           </div>
+          {app.escolherPastaCopia && <SegundaCopia s={segunda} />}
           <div className="aj-botoes">
             <button className="btn" onClick={async () => (await app.salvarCopia()) && toast('Cópia salva.')}>Salvar cópia em arquivo…</button>
             <button className="btn" onClick={() => app.restaurarCopia()}>Restaurar de um arquivo…</button>

@@ -2,7 +2,7 @@
 // período e o que fica fora da conta. A previsão de cada mês vem de previsao.js.
 
 import { S } from './store.js';
-import { aPeople, asCalc, calc, dividaSaldo, ovs } from './calc.js';
+import { aPeople, asCalc, calc, dividaSaldo, ehAnual, ovs, proxCobranca } from './calc.js';
 import { gastoFixo } from './gastosFixos.js';
 import { previsao } from './dividas.js';
 import { contaAte } from './conta.js';
@@ -35,11 +35,13 @@ function linhas(c, p, media) {
   const deQuem = p.voltaLst.concat(c.recLst.map((g) => ({ w: g.w, v: g.v, itens: g.nomes || [] })));
   por(entra, 'Pessoas te devolvem', nomes(deQuem.map((x) => x.w)) + (deQuem.some((x) => x.itens.length) ? ' · ' + nomes(deQuem.flatMap((x) => x.itens), 3) : ''), p.volta + c.rec);
   por(entra, 'Volta das metas', 'dinheiro tirado de uma meta', c.ret);
+  const voltas = c.sp.filter((t) => t.est && doBolso(t));
+  por(entra, 'Estornos', nomes(voltas.map(nome)), -sum(voltas));
 
   // Só neste mês ("Gasto que vem"): uma linha para cada um
   const unico = (t) => t.ef && (gastoFixo(t.ef) || {}).so;
   const contaDia = media && !S.semDia;
-  const sp = c.sp.filter(doBolso);
+  const sp = c.sp.filter((t) => !t.est && doBolso(t));
   const gprev = c.gprevLst.filter(doBolso);
   const parcelas = sp.filter((t) => t.par);
   const repetem = sp.filter((t) => t.k === 'fixo' && !t.par && !t.as && t.ef && gastoFixo(t.ef) && !unico(t));
@@ -92,7 +94,7 @@ export function proximosMeses(n) {
   const ult = meses[n - 1];
   return {
     media, meses, total: r2(sum(meses.map((x) => ({ v: x.sobra })))), pior, banco: ult.banco && ult.banco.fim,
-    semEntrada: !meses.some((x) => x.entra.some((e) => e.nome !== 'Pessoas te devolvem')),
+    semEntrada: !meses.some((x) => x.entra.some((e) => !['Pessoas te devolvem', 'Estornos'].includes(e.nome))),
     vazio: !meses.some((x) => x.entra.length || x.sai.some((s) => s.nome !== 'Dia a dia')),
   };
 }
@@ -119,9 +121,9 @@ export function oQueAcaba(n) {
   (S.assin || []).forEach((a) => {
     if (a.ativo === false || !a.fim) return;
     const m = addM(a.fim, -1); // a.fim já é o primeiro mês sem ela
-    const { cfg, sua } = asCalc(a, m);
+    const { cfg, sua } = asCalc(a, proxCobranca(a, m));
     const roda = cfg.modo === 'rodizio' ? aPeople(cfg) : null;
-    l.push({ nome: a.n, tipo: 'assin', m, v: r2(roda ? (roda.includes('Eu') ? cfg.v / roda.length : 0) : sua) });
+    l.push({ nome: a.n, tipo: 'assin', m, v: r2((roda ? (roda.includes('Eu') ? cfg.v / roda.length : 0) : sua) / (ehAnual(cfg) ? 12 : 1)) });
   });
   return l.filter((x) => x.m >= de && x.m <= ate && x.v > 0.004).sort((a, b) => (a.m < b.m ? -1 : a.m > b.m ? 1 : b.v - a.v));
 }

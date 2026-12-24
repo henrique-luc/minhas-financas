@@ -85,23 +85,26 @@ export function ListaLancamentos({ arr, pb, vazio = '' }) {
 const ICONE_TIPO = { in: 'entrada', inv: 'guardado', divpag: 'dividas' };
 
 export function Linha({ t, s, etiqueta = '' }) {
-  const { setTab, abrir, apagou } = useUI();
+  const { setTab, abrir, apagou, mudou } = useUI();
   const cor = t.pay ? pc(t.pay) : '';
   const outros = ofs(t);
   const tirou = t.k === 'inv' && t.v < 0; // saiu de uma meta e voltou para o saldo
+  const rotulo = t.est ? 'estorno' : etiqueta;
   const excluir = () => {
     const desfazer = apagarLancamento(t.id);
     if (!desfazer) return;
     commit();
-    apagou(t.d || 'Lançamento', desfazer);
+    if (desfazer.estornos) mudou('“' + t.d + '” e o estorno dele foram apagados.', desfazer);
+    else apagou(t.d || 'Lançamento', desfazer);
   };
   return (
     <div className={'row ' + (s === 1 ? 't2' : s === 2 ? 't3 ci' : 't ci')} style={cor ? { '--c': cor } : undefined}>
       {s !== 1 && <IconeCategoria c={t.c} n={ICONE_TIPO[t.k]} />}
       <span className="n">
-        <b>{t.d}{etiqueta && <span className="tag">{etiqueta}</span>}{s === 0 && t.par && <span className="tag tag-par">parcela {t.par}</span>}</b>
+        <b>{t.d}{rotulo && <span className={'tag' + (t.est ? ' az' : '')}>{rotulo}</span>}{s === 0 && t.par && <span className="tag tag-par">parcela {t.par}</span>}</b>
         {tirou ? <small>voltou para o saldo do mês</small> : t.k === 'inv' && t.meta && <TagMeta id={t.meta} />}
-        {outros.length > 0 && (
+        {outros.length > 0 && t.est && <small>descontou {outros.map((q) => R(-q.v) + ' do que ' + q.w + ' te deve').join(' e ')}</small>}
+        {outros.length > 0 && !t.est && (
           <small>com {outros.map((q) => q.w + ' ' + R(q.v)).join(', ')} (sua parte {R(t.v - ovs(t))})</small>
         )}
         {t.x && t.x.length > 0 && <small>inclui extras: {t.x.map((v) => '+' + R(v)).join(' ')}</small>}
@@ -121,7 +124,7 @@ export function Linha({ t, s, etiqueta = '' }) {
         {s === 0 && <span className="pa" title="Parcela">{t.par || ''}</span>}
       </div>
       <span className="v">
-        {tirou ? <span className="mt-bom">+ {R(-t.v)}</span> : R(t.v)}
+        {tirou ? <span className="mt-bom">+ {R(-t.v)}</span> : t.est ? <span className="est-v">− {R(-t.v)}</span> : R(t.v)}
         {s === 0 && t.par && <small className="tt">total {R(t.v * (+t.par.split('/')[1] || 1))}</small>}
       </span>
       <span className="ac">

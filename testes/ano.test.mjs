@@ -3,6 +3,8 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resumoAno } from '../src/lib/calc.js';
 import { painelAno } from '../src/lib/ano.js';
+import { gravarEstorno } from '../src/lib/estornos.js';
+import { grupoDe, receber } from '../src/lib/recebidos.js';
 import { dados, hojeE, tx, voltarRelogio } from './ajuda.mjs';
 
 afterEach(voltarRelogio);
@@ -94,4 +96,43 @@ test('painel do ano: divididos e o que já está comprometido para o ano que vem
   // parcelas de jun/26 a mar/27; 5 pagas antes (jun a out); 2027 tem jan, fev e mar
   assert.deepEqual(c.dvs.map((x) => [x.pessoa, x.v, x.n, x.ate]), [['Banco', 300, 3, '2027-03']]);
   assert.equal(c.total, 1500);
+});
+
+test('só a minha parte: tira o que era dos outros, e o que sobrou não muda', () => {
+  hojeE('2026-04-15');
+  dados({
+    tx: [
+      tx('in', 3000, '2026-01-05'), tx('in', 3000, '2026-02-05'), tx('fixo', 500, '2026-01-08', { c: 'Casa' }),
+      tx('var', 1000, '2026-01-10', { c: 'Mercado', os: [{ w: 'Ana', v: 400 }] }),
+      tx('var', 200, '2026-02-10', { c: 'Lazer', os: [{ w: 'Ana', v: 200 }] }), // tudo da Ana
+    ],
+  });
+  receber(grupoDe('2026-01|Ana'), '2026-02');
+  const t = painelAno('2026');
+  const p = painelAno('2026', true);
+  assert.deepEqual([t.dividiu, t.meu, t.ent, t.gastos, t.sobra], [true, false, 6400, 1700, 4700]);
+  assert.deepEqual([p.meu, p.ent, p.gastos, p.sobra, p.div.falta], [true, 6000, 1100, 4700, 200]);
+  assert.equal(p.gastos + p.sobra + p.div.falta, p.ent); // a barra fecha em 100%
+  assert.deepEqual(p.deles, { v: 600, pessoas: ['Ana'] });
+  assert.deepEqual(p.cats.map((c) => [c.k, c.v, c.cheio]), [['Mercado', 600, 1000], ['Casa', 500, 500]]);
+  assert.deepEqual([p.tipos.dia, p.tipos.fixos, p.med.gastos, p.med.ent, p.gastosTudo], [600, 500, 550, 3000, 1700]);
+  assert.deepEqual(p.meses.slice(0, 2).map((x) => [x.ent, x.gastos, x.estado]), [[3000, 1100, 'azul'], [3000, 0, 'azul']]);
+});
+
+test('ano sem nada dividido: os dois jeitos dão no mesmo', () => {
+  hojeE('2026-04-15');
+  dados({ tx: [tx('in', 3000, '2026-01-05'), tx('var', 100, '2026-01-10')] });
+  const p = painelAno('2026', true);
+  assert.deepEqual([p.dividiu, p.meu, p.ent, p.gastos], [false, false, 3000, 100]);
+});
+
+test('ano com estorno: o cartão, a categoria e os divididos diminuem', () => {
+  hojeE('2026-04-15');
+  const t = tx('var', 300, '2026-01-10', { c: 'Roupas', pay: 'Nubank', os: [{ w: 'Ana', v: 150 }] });
+  dados({ cards: [{ n: 'Nubank', c: '#7A3FC4' }], tx: [tx('in', 1000, '2026-01-05'), t] });
+  gravarEstorno({ compra: t.id, v: 100, dt: '2026-02-10', m: '2026-02', pay: 'Nubank' });
+  const p = painelAno('2026');
+  assert.deepEqual([p.cartoes[0].v, p.fatMax.v, p.gastos, p.cats[0].v], [200, 300, 200, 200]);
+  assert.deepEqual([p.div.pagou, p.div.recebeu, p.div.falta], [100, 0, 100]);
+  assert.equal(painelAno('2026', true).gastos, 100);
 });

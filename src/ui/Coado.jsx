@@ -2,7 +2,7 @@
 // uma vez, quando o mês vira; no mês em aberto mostra o que ainda falta. As contas ficam em
 // src/lib/coado.js e os desenhos em Cafe.jsx.
 
-import { useEffect } from 'react';
+import { useRef } from 'react';
 import { save } from '../lib/store.js';
 import { comanda, comandaAberta, pctTexto, verComanda } from '../lib/coado.js';
 import { numeroDoCarimbo } from '../lib/fidelidade.js';
@@ -10,6 +10,7 @@ import { R, hoje, mesAtual, nomeMes } from '../lib/util.js';
 import { Coador, XicaraMes } from './Cafe.jsx';
 import { Carimbo } from './Carimbo.jsx';
 import { useUI } from './contexto.jsx';
+import { useTecladoDaJanela } from './teclado.js';
 
 const mesMin = (m) => nomeMes(m).toLowerCase();
 
@@ -90,17 +91,11 @@ const ZIGUE = 'M1.25 0' + Array.from({ length: DENTES }, (_, i) => {
 
 /** O papel da comanda: o desenho e o título em cima, a borda rasgada embaixo. Esc fecha. */
 function Papel({ nome, desenho, sub, sozinha, sair, children }) {
-  useEffect(() => {
-    const tecla = (e) => {
-      // Durante a abertura do programa, a tecla só pula a animação.
-      if (e.key === 'Escape' && !document.querySelector('.abertura:not(.sai)')) sair();
-    };
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  });
+  const caixa = useRef(null);
+  useTecladoDaJanela(caixa, sair);
   return (
     <div className={'ov coa-ov' + (sozinha ? ' sozinha' : '')}>
-      <div className="coa" role="dialog" aria-modal="true" aria-label={'Comanda: ' + nome}>
+      <div className="coa" role="dialog" aria-modal="true" aria-label={'Comanda: ' + nome} tabIndex={-1} ref={caixa}>
         <div className="coa-pap">
           <div className="coa-top">
             {desenho}

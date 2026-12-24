@@ -31,9 +31,9 @@ export function EscolherIcone({ valor, onChange }) {
     b.click();
   };
   const buscar = (e) => {
-    if (e.key !== 'Enter' || !buscando || !achou.length) return;
-    e.preventDefault();
-    onChange(achou[0]);
+    if (e.key !== 'Enter' || !buscando) return;
+    e.preventDefault(); // na busca, o Enter escolhe o ícone em vez de salvar a janela
+    if (achou.length) onChange(achou[0]);
   };
 
   return (

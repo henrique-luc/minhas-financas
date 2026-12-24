@@ -3,8 +3,8 @@
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
-import { CFGK, aPeople, asAtiva, cfgFor, meNorm, respAuto } from '../lib/calc.js';
-import { CASH, MN, R, addM, ev, lbl, mIdx, mesAtual, mkm, norm, uid, valorCampo } from '../lib/util.js';
+import { CFGK, aPeople, asAtiva, cfgFor, meNorm, nextCharge, proxCobranca, respAuto } from '../lib/calc.js';
+import { CASH, MN, R, addM, diaNoMes, ev, lbl, mIdx, mesAtual, mkm, norm, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, copiarTexto } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -67,6 +67,8 @@ export function FormAssinatura({ id }) {
   const [valor, setValor] = useState(a.v ? valorCampo(a.v) : '');
   const [cartao, setCartao] = useState(a.cartao || '');
   const [dia, setDia] = useState(a.dia ? String(a.dia) : '');
+  const [anual, setAnual] = useState(a.per === 'ano');
+  const [mc, setMc] = useState(a.mc || +ym.slice(5)); // mês em que a anual cobra
   const [modo, setModo] = useState(a.modo || 'rodizio');
   const [pessoas, setPessoas] = useState(() => {
     const l = original ? (a.parts || []).slice() : [];
@@ -116,7 +118,7 @@ export function FormAssinatura({ id }) {
   const escolherCartao = (n) => {
     setCartao(n);
     const c = S.cards.find((x) => x.n === n);
-    if (!c) return;
+    if (!c || anual) return; // a anual renova no dia dela, e não no vencimento do cartão
     if (c.vc) setDia(String(c.vc));
     else toast('Esse cartão ainda não tem dia de vencimento. Defina em Ajustes.');
   };
@@ -124,16 +126,25 @@ export function FormAssinatura({ id }) {
   // Prévia: como a divisão fica
   const v = ev(valor);
   const n = pessoas.length;
+  const cada = anual ? ' por ano' : ' por mês';
+  // Quando a anual cobra, contando com o "Lançar no Mês a partir de"
+  const cfg = { per: 'ano', mc, dia: parseInt(dia) || null };
+  const aqui = proxCobranca(cfg, desde > mesAtual() ? desde : mesAtual());
+  const passou = nextCharge(cfg);
+  const prox = passou && passou.dt.slice(0, 7) > aqui ? passou.dt.slice(0, 7) : aqui;
+  const quando = !anual ? '' : ' Próxima cobrança: ' + (cfg.dia ? Math.min(cfg.dia, +diaNoMes(prox, 31).slice(8)) + ' de ' : '') + MN[mc - 1].toLowerCase() + ' de ' + prox.slice(0, 4) + '.';
   let previa;
   if (!(v > 0)) previa = 'Informe o valor para ver a prévia.';
-  else if (modo === 'sozinho') previa = 'Só você paga ' + R(v) + ' por mês.';
+  else if (modo === 'sozinho') previa = 'Só você paga ' + R(v) + cada + '.' + quando;
   else if (!n) previa = 'Adicione os participantes para ver como fica.';
-  else if (modo === 'igual') previa = 'Dividida igual entre ' + n + (n === 1 ? ' pessoa' : ' pessoas') + ': ' + R(v / n) + ' para cada uma.';
+  else if (modo === 'igual') previa = 'Dividida igual entre ' + n + (n === 1 ? ' pessoa' : ' pessoas') + ': ' + R(v / n) + ' para cada uma' + (anual ? ', por ano' : '') + '.' + quando;
   else {
-    const vez = pessoas[(((mIdx(ym) - mIdx(ini || ym)) % n) + n) % n];
+    const ano = (m) => +proxCobranca(cfg, m).slice(0, 4);
+    const passos = anual ? ano(prox) - ano(ini || ym) : mIdx(ym) - mIdx(ini || ym);
+    const vez = pessoas[((passos % n) + n) % n];
     previa =
-      'Rodízio entre ' + n + (n === 1 ? ' pessoa' : ' pessoas') + ': cada uma paga ' + R(v) + (n > 1 ? ' a cada ' + n + ' meses' : ' todo mês') + '. ' +
-      MN[+ym.split('-')[1] - 1] + ': ' + (vez === 'Eu' ? 'você' : vez) + '.';
+      'Rodízio entre ' + n + (n === 1 ? ' pessoa' : ' pessoas') + ': cada uma paga ' + R(v) + (n > 1 ? ' a cada ' + n + (anual ? ' anos' : ' meses') : anual ? ' todo ano' : ' todo mês') + '.' +
+      (anual ? quando.replace(/\.$/, ', ') + (vez === 'Eu' ? 'a sua vez' : 'a vez de ' + vez) + '.' : ' ' + MN[+ym.split('-')[1] - 1] + ': ' + (vez === 'Eu' ? 'você' : vez) + '.');
   }
 
   // Lê o formulário. Devolve null (e avisa) se faltar algo.
@@ -149,7 +160,7 @@ export function FormAssinatura({ id }) {
     const eu = lista.indexOf('Eu') > -1;
     const tempo = prazo === 'x' ? Math.max(0, parseInt(outroPrazo) || 0) : parseInt(prazo) || 0;
     return {
-      n: nome.trim(), v, cartao, dia: d >= 1 && d <= 31 ? d : null, vagas: parseInt(vagas) || 0, modo, eu,
+      n: nome.trim(), v, cartao, dia: d >= 1 && d <= 31 ? d : null, per: anual ? 'ano' : undefined, mc: anual ? mc : undefined, vagas: parseInt(vagas) || 0, modo, eu,
       eupos: eu ? lista.indexOf('Eu') + 1 : 1, parts: lista.filter((x) => x !== 'Eu'), ini: ini || ym, desde: desde || ym,
       tempo, cini: tempo > 0 ? contratada : '',
     };
@@ -212,7 +223,7 @@ export function FormAssinatura({ id }) {
         <label className="fl note">
           <b className="ft">Valer a partir de</b>
           <span className="hint">
-            Mudanças de valor, pagamento, dia, divisão e participantes valem a partir deste mês, e os meses anteriores não mudam. Apague a data para valer em todos os meses, inclusive os passados.
+            Mudanças de valor, pagamento, dia, forma de cobrar, divisão e participantes valem a partir deste mês, e os meses anteriores não mudam. Apague a data para valer em todos os meses, inclusive os passados.
           </span>
           <input type="month" value={aPartir} onChange={(e) => setAPartir(e.target.value)} />
         </label>
@@ -221,9 +232,17 @@ export function FormAssinatura({ id }) {
       <CampoAssin titulo="Nome da assinatura">
         <input value={nome} onChange={(e) => setNome(e.target.value)} />
       </CampoAssin>
+      <div className="fl">
+        <b className="ft">Como cobra</b>
+        <div className="segc q2" role="group" aria-label="Como cobra">
+          <button type="button" className={anual ? '' : 'on'} aria-pressed={!anual} onClick={() => setAnual(false)}>Todo mês</button>
+          <button type="button" className={anual ? 'on' : ''} aria-pressed={anual} onClick={() => setAnual(true)}>Uma vez por ano</button>
+        </div>
+      </div>
       <div className="two">
-        <CampoAssin titulo="Valor mensal (R$)">
+        <CampoAssin titulo={anual ? 'Valor do ano (R$)' : 'Valor mensal (R$)'}>
           <input inputMode="text" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
+          {anual && v > 0 && <small className="mu">Dá {R(v / 12)} por mês.</small>}
         </CampoAssin>
         <label className="fl">
           <b className="ft">Pagamento</b>
@@ -234,13 +253,26 @@ export function FormAssinatura({ id }) {
           </select>
         </label>
       </div>
-      <CampoAssin titulo="Dia da cobrança" dica={CASH.includes(cartao) ? 'O dia em que você paga.' : 'Preenchido com o vencimento do cartão; você pode mudar.'}>
-        <input inputMode="numeric" placeholder="1 a 31" value={dia} onChange={(e) => setDia(e.target.value)} />
-      </CampoAssin>
+      {anual ? (
+        <div className="two">
+          <CampoAssin titulo="Dia da cobrança">
+            <input inputMode="numeric" placeholder="1 a 31" value={dia} onChange={(e) => setDia(e.target.value)} />
+          </CampoAssin>
+          <CampoAssin titulo="Mês">
+            <select value={mc} onChange={(e) => setMc(+e.target.value)}>
+              {MN.map((x, i) => <option key={x} value={i + 1}>{x}</option>)}
+            </select>
+          </CampoAssin>
+        </div>
+      ) : (
+        <CampoAssin titulo="Dia da cobrança" dica={CASH.includes(cartao) ? 'O dia em que você paga.' : 'Preenchido com o vencimento do cartão; você pode mudar.'}>
+          <input inputMode="numeric" placeholder="1 a 31" value={dia} onChange={(e) => setDia(e.target.value)} />
+        </CampoAssin>
+      )}
 
       <div className="sg">Como divide</div>
       <div className="segs">
-        {segmento('rodizio', 'Rodízio', 'Uma pessoa por mês paga tudo')}
+        {segmento('rodizio', 'Rodízio', anual ? 'Uma pessoa por ano paga tudo' : 'Uma pessoa por mês paga tudo')}
         {segmento('igual', 'Dividir igual', 'Todos pagam a mesma parte')}
         {segmento('sozinho', 'Só eu pago', 'Sem divisão')}
       </div>
@@ -383,7 +415,7 @@ export function PausarAssinatura({ id }) {
     ]);
   }
   return (
-    <Dialogo titulo={A.fim ? 'Assinatura encerrada' : 'Pausar ou cancelar'} botoes={botoes}>
+    <Dialogo titulo={A.fim ? 'Assinatura encerrada' : 'Pausar ou cancelar'} semEnter botoes={botoes}>
       <p className="mu">A partir do mês escolhido a assinatura deixa de ser lançada no Mês. Os meses anteriores continuam como estão.</p>
       <Campo rotulo="Deixa de ser lançada a partir de" type="month" value={fim} onChange={(e) => setFim(e.target.value)} />
     </Dialogo>
@@ -413,7 +445,7 @@ export function ExcluirAssinatura({ id }) {
   };
   if (!passados.length) {
     return (
-      <Dialogo titulo="Excluir assinatura" botoes={[['Excluir', excluir]]}>
+      <Dialogo titulo="Excluir assinatura" apaga botoes={[['Excluir', excluir]]}>
         <p>Excluir <b>{A.n}</b>? Ela ainda não entrou em nenhum mês que já passou.</p>
       </Dialogo>
     );
@@ -423,6 +455,7 @@ export function ExcluirAssinatura({ id }) {
   return (
     <Dialogo
       titulo="Excluir assinatura"
+      apaga
       botoes={[
         ['Encerrar', () => abrir(<PausarAssinatura id={A.id} />)],
         ['Excluir tudo', excluir],

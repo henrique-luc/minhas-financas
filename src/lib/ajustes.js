@@ -49,7 +49,7 @@ export function pessoas() {
   S.tx.forEach((t) =>
     ofs(t).forEach((o) => {
       const p = pega(o.w);
-      if (!p) return;
+      if (!p || t.est) return;
       p.div++;
       mes(p, t.m || (t.date || '').slice(0, 7));
     })
@@ -332,7 +332,7 @@ function linhasDaPlanilha(ano) {
     c.t.forEach((t) => {
       if (t.as && m > atual) return;
       const outros = sum(ofs(t).map((o) => ({ v: o.v })));
-      l.push({ date: t.date || '', m, d: t.d, tipo: t.as ? 'Assinatura' : TIPOS[t.k] || t.k, c: t.c, pay: t.pay, par: t.par, v: t.v, outros, sua: t.v - outros });
+      l.push({ date: t.date || '', m, d: t.d, tipo: t.as ? 'Assinatura' : t.est ? 'Estorno' : TIPOS[t.k] || t.k, c: t.c, pay: t.pay, par: t.par, v: t.v, outros, sua: t.v - outros });
     });
     c.dvPag.forEach((p) => l.push({ date: p.dt || '', m, d: p.parc ? p.pessoa : 'Pagamento para ' + p.pessoa, tipo: TIPOS.divpag, v: p.v, sua: p.v }));
     c.recLst.forEach((g) => l.push({ date: g.date, m, d: 'Recebido de ' + g.w + (g.as ? ' (' + g.nomes.join(', ') + ')' : ''), tipo: 'Recebido de outra pessoa', v: g.v }));

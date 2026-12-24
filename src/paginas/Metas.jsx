@@ -12,6 +12,7 @@ import { Pote } from '../ui/Cafe.jsx';
 import { BarrasMeses, TagMeta, mesMin, r0, rs } from '../ui/MetaPecas.jsx';
 import { ChipMeta, ComprouItem, DetalheMeta, EditarItem, ExcluirMeta, FormMeta, TirarDinheiro } from '../dialogos/Metas.jsx';
 import Icone from '../ui/Icone.jsx';
+import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
 
 export default function Metas() {
   const { abrir } = useUI();
@@ -60,10 +61,7 @@ export default function Metas() {
         </div>
       </div>
       <QueroComprar />
-      <button type="button" className="btn pri fab" onClick={nova}>
-        <Icone n="mais" tam={22} />
-        Nova meta
-      </button>
+      <BotaoPrincipal aoClicar={nova}>Nova meta</BotaoPrincipal>
     </>
   );
 }

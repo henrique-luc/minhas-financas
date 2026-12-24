@@ -6,7 +6,8 @@ import { useRef, useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import { CASH, R, addM, br, lbl, uid } from '../lib/util.js';
-import { classificar, lerArquivo } from '../lib/importar.js';
+import { acharCompra, gravarEstorno } from '../lib/estornos.js';
+import { classificar, compraDoEstorno, lerArquivo, ligarEstorno } from '../lib/importar.js';
 import { ehVale } from '../lib/vales.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { SelectCategoria } from '../ui/comuns.jsx';
@@ -15,6 +16,7 @@ const TIPOS_IMP = [
   ['var', 'Dia a dia'],
   ['fixo', 'Fixo'],
   ['in', 'Entrada'],
+  ['est', 'Estorno'],
 ];
 
 export function ImportarExtrato() {
@@ -54,6 +56,11 @@ export function ImportarExtrato() {
         if (campo === 'k') {
           q.pay = valor === 'in' ? '' : pay;
           if (valor === 'in') q.c = '';
+          delete q.compra;
+          const ja = p.aviso.startsWith('Já lançado') ? p.aviso : '';
+          if (valor === 'est') ligarEstorno(q);
+          else if (p.k === 'est') q.aviso = '';
+          if (ja) q.aviso = ja;
         }
         return q;
       })
@@ -65,8 +72,15 @@ export function ImportarExtrato() {
       toast('Marque pelo menos um lançamento.');
       return;
     }
-    for (const p of sel) {
+    // Os estornos por último: a compra que voltou pode estar neste mesmo arquivo
+    for (const p of sel.filter((x) => x.k !== 'est').concat(sel.filter((x) => x.k === 'est'))) {
       const d = p.d.trim() || 'Sem descrição';
+      if (p.k === 'est') {
+        const x = p.compra && acharCompra(p.compra);
+        const compra = x && x.resta >= p.v - 0.011 ? x : compraDoEstorno(p); // outro estorno do arquivo pode ter devolvido a mesma
+        gravarEstorno({ compra: compra ? compra.id : '', v: p.v, dt: p.date, m: p.m, d, c: p.c, pay: p.pay });
+        continue;
+      }
       S.tx.push({ id: uid(), k: p.k, date: p.date, m: p.m, d, c: p.k === 'in' ? '' : p.c, pay: p.k === 'in' ? '' : p.pay, par: p.k === 'in' ? '' : p.par, v: p.v, paid: false });
     }
     commit();
@@ -118,18 +132,20 @@ export function ImportarExtrato() {
     );
 
   const marcados = itens.filter((p) => p.marcado);
-  const gastos = marcados.filter((p) => p.k !== 'in');
+  const gastos = marcados.filter((p) => p.k !== 'in' && p.k !== 'est');
   const entradas = marcados.filter((p) => p.k === 'in');
+  const estornos = marcados.filter((p) => p.k === 'est');
   const todos = marcados.length === itens.length;
   return (
-    <Dialogo titulo="Revisar importação" botoes={[['Importar ' + marcados.length, importar]]} extra={['Trocar arquivo', () => setItens(null)]}>
+    <Dialogo titulo="Revisar importação" semEnter botoes={[['Importar ' + marcados.length, importar]]} extra={['Trocar arquivo', () => setItens(null)]}>
       <div className="importar">
         <p className="mu" style={{ marginTop: 0 }}>
           {arquivo} · {cartao ? 'fatura ' + pay + ' de ' + lbl(mesFatura) : 'extrato (' + pay + ')'}
         </p>
         <p style={{ margin: '0 0 10px' }}>
           Vão entrar <b>{gastos.length}</b> {gastos.length === 1 ? 'gasto' : 'gastos'} ({R(gastos.reduce((a, p) => a + p.v, 0))})
-          {entradas.length > 0 && <> e <b>{entradas.length}</b> {entradas.length === 1 ? 'entrada' : 'entradas'} ({R(entradas.reduce((a, p) => a + p.v, 0))})</>}. Confira a categoria; da próxima vez o Coffree lembra.
+          {entradas.length > 0 && <> e <b>{entradas.length}</b> {entradas.length === 1 ? 'entrada' : 'entradas'} ({R(entradas.reduce((a, p) => a + p.v, 0))})</>}
+          {estornos.length > 0 && <>, menos <b>{estornos.length}</b> {estornos.length === 1 ? 'estorno' : 'estornos'} ({R(estornos.reduce((a, p) => a + p.v, 0))})</>}. Confira a categoria; da próxima vez o Coffree lembra.
         </p>
         <div className="imp-lista" role="table" aria-label="Lançamentos do arquivo">
           <div className="imp-row imp-cab" role="row">
@@ -159,8 +175,8 @@ export function ImportarExtrato() {
               <select value={p.k} onChange={(e) => mudar(p.n, 'k', e.target.value)} aria-label="Tipo">
                 {TIPOS_IMP.map(([k, r]) => <option key={k} value={k}>{r}</option>)}
               </select>
-              {p.k === 'in' ? <span className="mu">—</span> : <SelectCategoria vazio="Escolha" value={p.c} onChange={(v) => mudar(p.n, 'c', v)} aria-label="Categoria" />}
-              <b className="v" style={{ color: p.k === 'in' ? 'var(--entrada)' : undefined }}>{R(p.v)}</b>
+              {p.k === 'in' ? <span className="mu">—</span> : p.compra ? <span className="mu">{p.c}</span> : <SelectCategoria vazio="Escolha" value={p.c} onChange={(v) => mudar(p.n, 'c', v)} aria-label="Categoria" />}
+              <b className="v" style={{ color: p.k === 'in' || p.k === 'est' ? 'var(--entrada)' : undefined }}>{p.k === 'est' && '− '}{R(p.v)}</b>
             </div>
           ))}
         </div>

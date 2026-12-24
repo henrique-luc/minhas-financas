@@ -5,13 +5,15 @@ import { S, commit } from '../lib/store.js';
 import { ofs, ovs, formasPagamento, proximasParcelas } from '../lib/calc.js';
 import { R, addM, arrumarData, ev, lbl, mIdx, sum, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Campo, SelectCategoria } from '../ui/comuns.jsx';
+import { Campo, CampoValor, SelectCategoria } from '../ui/comuns.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
 import { definirRepeticao, repeteTodoMes } from '../lib/entradasFixas.js';
 import { gastoRepete, repetirGasto } from '../lib/gastosFixos.js';
 import { mesAoEditar } from '../lib/faturas.js';
 import { MesDestino } from '../ui/MesDestino.jsx';
 import { ehVale, vdDaCompra } from '../lib/vales.js';
+import { acertarEstornos, compraDe, estornosDe } from '../lib/estornos.js';
+import { Estorno } from './Estorno.jsx';
 import { DicaVale } from './Vale.jsx';
 import { AvisoJaPagou } from './Recebidos.jsx';
 import { incluirNoPagamento } from '../lib/recebidos.js';
@@ -21,12 +23,13 @@ function acharLancamento(id) {
   return S.tx.find((x) => x.id === id);
 }
 
-export function EditarLancamento({ id }) {
+/** voltar: a janela que abriu esta (a da fatura), para onde ir ao salvar ou cancelar */
+export function EditarLancamento({ id, voltar }) {
   const { fechar, toast, abrir } = useUI();
   const t = acharLancamento(id);
   const [d, setD] = useState(t ? t.d : '');
   const [dt, setDt] = useState(t ? t.date : '');
-  const [v, setV] = useState(t ? valorCampo(Math.abs(t.v)) : '');
+  const [v, setV] = useState(t ? Math.abs(t.v).toFixed(2).replace('.', ',') : '');
   const [meta, setMeta] = useState(t && acharMeta(t.meta) ? t.meta : '');
   const [k, setK] = useState(t ? t.k : '');
   const [c, setC] = useState(t ? t.c || '' : '');
@@ -37,6 +40,7 @@ export function EditarLancamento({ id }) {
   const [mes, setMes] = useState(''); // mês escolhido à mão ('' = segue a data e o cartão)
   const [desconta, setDesconta] = useState(); // compra de antes do saldo informado do vale
   if (!t) return null;
+  if (t.est) return <Estorno id={id} voltar={voltar} />;
   const prox = t.par ? proximasParcelas(t) : [];
 
   const gasto = t.k === 'fixo' || t.k === 'var';
@@ -79,11 +83,13 @@ export function EditarLancamento({ id }) {
       else delete t.meta;
     }
     if (gasto) {
+      const eraPay = t.pay;
       t.k = k;
       t.c = c;
       t.pay = pay;
       t.vd = vdDaCompra(pay, data, { t, desconta });
       if (t.vd === undefined) delete t.vd;
+      acertarEstornos(t, eraPay);
     }
     if (t.k === 'in' && (repetir || t.ef)) definirRepeticao(t, repetir);
     if (gasto && !t.par) {
@@ -104,107 +110,102 @@ export function EditarLancamento({ id }) {
         if (passo) x.m = addM(mesDe(x), passo);
         if (t.date !== eraData && x.date === eraData) x.date = t.date; // a data da compra é a mesma em todas
       });
+      acertarEstornos(t);
     }
     commit();
-    fechar();
+    (voltar || fechar)();
     if (aplicar) avisoParcelas(toast, prox.length);
     else toast(destino === antes ? 'Anotado!' : 'Anotado! Foi para ' + lbl(destino) + '.');
   };
+
+  // Dividir e estornar abrem outra janela: o que foi mudado aqui é salvo antes
+  const abrirDepois = (janela) => {
+    if (!aplicarCampos()) return;
+    commit();
+    abrir(janela);
+  };
+  const compra = gasto ? compraDe(t) : null;
+  const tipos = gasto ? [['var', 'Dia a dia'], ['fixo', 'Fixo']] : invOuDivida ? [['inv', 'Guardar'], ['divpag', 'Dívida']] : null;
 
   return (
     <Dialogo
       titulo="Editar lançamento"
       botoes={[['Salvar', () => salvar(false)]]}
       extra={prox.length ? ['Aplicar às próximas', () => salvar(true)] : null}
+      aoCancelar={voltar}
     >
-      <Campo rotulo="Descrição" value={d} onChange={(e) => setD(e.target.value)} />
-      <Campo rotulo="Data" type="date" value={dt} onChange={(e) => { setDt(e.target.value); setMes(''); }} />
-      {t.k !== 'divpag' && dataNova && <MesDestino gasto={gasto} pay={pay} sugerido={sugerido} valor={destino} antes={antes} onChange={setMes} />}
-      <Campo rotulo="Valor (R$, aceita somas como 16+16)" inputMode="text" value={v} onChange={(e) => setV(e.target.value)} />
-      {t.k === 'in' && (
-        <>
-          <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={repetir} onChange={(e) => setRepetir(e.target.checked)} /> Entrada fixa (repete todo mês)
-          </label>
-          <p className="mu">
-            {repetir
-              ? 'Nos próximos meses ela aparece nas Entradas como "prevista" até você confirmar que recebeu. Valor e dia seguem o que estiver aqui.'
-              : 'Marque para entradas que se repetem, como o salário.'}
-          </p>
-        </>
-      )}
-      {invOuDivida && (
-        <label className="fl">
-          Tipo
-          <select value={k} onChange={(e) => setK(e.target.value)}>
-            <option value="inv">Guardar / investir</option>
-            <option value="divpag">Pagamento de dívida</option>
-          </select>
-        </label>
-      )}
-      {invOuDivida && k === 'inv' && metasAbertas(meta).length > 0 && (
-        <label className="fl">
-          Meta
-          <select value={meta} onChange={(e) => setMeta(e.target.value)}>
-            <option value="">Nenhuma, só guardar</option>
-            {metasAbertas(meta).map((g) => <option key={g.id} value={g.id}>{g.n}</option>)}
-          </select>
-        </label>
-      )}
-      {tirou && <p className="mu">Dinheiro que saiu {acharMeta(t.meta) ? 'da meta ' + acharMeta(t.meta).n : 'de uma meta'} e voltou para o saldo do mês.</p>}
-      {gasto && (
-        <>
-          <label className="fl">
-            Tipo de gasto
-            <select value={k} onChange={(e) => setK(e.target.value)}>
-              <option value="fixo">Gasto fixo</option>
-              <option value="var">Gasto do dia a dia</option>
-            </select>
-          </label>
-          {k === 'fixo' && !t.par && (
+      <div className="novo">
+        {tipos && (
+          <div className="segc q2" role="group" aria-label="Tipo">
+            {tipos.map(([x, rotulo]) => (
+              <button key={x} type="button" className={k === x ? 'on' : ''} aria-pressed={k === x} onClick={() => setK(x)}>{rotulo}</button>
+            ))}
+          </div>
+        )}
+        <Campo rotulo="Descrição" value={d} onChange={(e) => setD(e.target.value)} />
+        <div className="dupla">
+          <CampoValor rotulo="Valor" valor={v} onChange={setV} ajuda="Aceita conta: 16+16" />
+          <Campo rotulo="Data" type="date" value={dt} onChange={(e) => { setDt(e.target.value); setMes(''); }} />
+          {gasto && (
             <>
-              <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input type="checkbox" style={{ width: 'auto' }} checked={repetir} onChange={(e) => setRepetir(e.target.checked)} /> Repete todo mês
+              <label className="fl">
+                Categoria
+                <SelectCategoria value={c} onChange={setC} />
               </label>
-              <p className="mu">
-                {repetir
-                  ? 'Nos próximos meses ele aparece nos Gastos como "previsto", com este valor, até você anotar que pagou.'
-                  : 'Marque para contas que se repetem, como aluguel, luz e internet.'}
-              </p>
+              <label className="fl">
+                Pagamento
+                <select value={pay} onChange={(e) => setPay(e.target.value)}>
+                  {pays.map((x) => <option key={x}>{x}</option>)}
+                </select>
+              </label>
             </>
           )}
+        </div>
+        {gasto && <DicaVale pay={pay} data={dataNova} valor={ev(v)} t={t} desconta={desconta} onDesconta={setDesconta} />}
+        {t.k !== 'divpag' && dataNova && <MesDestino gasto={gasto} pay={pay} sugerido={sugerido} valor={destino} antes={antes} onChange={setMes} />}
+        {invOuDivida && k === 'inv' && metasAbertas(meta).length > 0 && (
           <label className="fl">
-            Categoria / local
-            <SelectCategoria value={c} onChange={setC} />
-          </label>
-          <label className="fl">
-            Pagamento
-            <select value={pay} onChange={(e) => setPay(e.target.value)}>
-              {pays.map((x) => <option key={x}>{x}</option>)}
+            Meta
+            <select value={meta} onChange={(e) => setMeta(e.target.value)}>
+              <option value="">Nenhuma, só guardar</option>
+              {metasAbertas(meta).map((g) => <option key={g.id} value={g.id}>{g.n}</option>)}
             </select>
           </label>
-          <DicaVale pay={pay} data={dataNova} valor={ev(v)} t={t} desconta={desconta} onDesconta={setDesconta} />
-          <div className="fl">
-            Divisão
-            <button
-              type="button"
-              className="btn"
-              style={{ display: 'flex', width: '100%', marginTop: 4 }}
-              onClick={() => {
-                if (!aplicarCampos()) return;
-                commit();
-                abrir(<DividirGasto id={t.id} />);
-              }}
-            >
-              {ofs(t).length ? 'Mudar divisão' : 'Dividir com alguém…'}
+        )}
+        {tirou && <p className="mu">Dinheiro que saiu {acharMeta(t.meta) ? 'da meta ' + acharMeta(t.meta).n : 'de uma meta'} e voltou para o saldo do mês.</p>}
+        {(t.k === 'in' || (gasto && k === 'fixo' && !t.par)) && (
+          <label className="vale-desc">
+            <input type="checkbox" className="chk" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} />
+            <span>
+              <b>{t.k === 'in' ? 'Entrada fixa, repete todo mês' : 'Repete todo mês'}</b>
+              <small>
+                {t.k === 'in'
+                  ? (repetir ? 'Nos próximos meses aparece como prevista até você confirmar, com este valor e este dia.' : 'Marque para as que se repetem, como o salário.')
+                  : (repetir ? 'Nos próximos meses aparece como previsto até você anotar, com este valor.' : 'Marque para contas como aluguel, luz e internet.')}
+              </small>
+            </span>
+          </label>
+        )}
+        {gasto && (
+          <div className="mais ed-mais">
+            <button type="button" className="btn sm" title="O que você mudou acima é salvo antes" onClick={() => abrirDepois(<DividirGasto id={t.id} voltar={voltar} />)}>
+              {ofs(t).length ? 'Mudar divisão…' : 'Dividir com alguém…'}
             </button>
-            <small className="mu" style={{ display: 'block', marginTop: 4 }}>
-              {ofs(t).length ? 'Com ' + ofs(t).map((q) => q.w + ' ' + R(q.v)).join(', ') + ' (sua parte ' + R(t.v - ovs(t)) + ').' : 'Não dividido.'} O que você mudou acima é salvo antes.
-            </small>
+            {compra && (
+              <span className="mu">
+                {compra.voltou > 0.004 ? 'Voltaram ' + R(compra.voltou) + '. ' : 'O dinheiro voltou? '}
+                {compra.resta > 0.004 ? (
+                  <button type="button" className="lnk" title="O que você mudou acima é salvo antes" onClick={() => abrirDepois(<Estorno compra={compra.id} voltar={voltar} />)}>{compra.voltou > 0.004 ? 'Lançar outro estorno' : 'Lançar estorno'}</button>
+                ) : (
+                  <button type="button" className="lnk" onClick={() => abrirDepois(<Estorno id={estornosDe(compra).pop().id} voltar={voltar} />)}>Ver estorno</button>
+                )}
+              </span>
+            )}
+            {ofs(t).length > 0 && <p className="mu">Com {ofs(t).map((q) => q.w + ' ' + R(q.v)).join(', ')} (sua parte {R(t.v - ovs(t))}).</p>}
           </div>
-          {prox.length > 0 && <NotaParcelas t={t} prox={prox} oQue="descrição, valor, tipo, categoria, pagamento e divisão" />}
-        </>
-      )}
+        )}
+        {prox.length > 0 && <NotaParcelas t={t} prox={prox} oQue="descrição, valor, tipo, categoria, pagamento e divisão" />}
+      </div>
     </Dialogo>
   );
 }
@@ -233,8 +234,8 @@ export function SomarValor({ id }) {
   );
 }
 
-/** Dividir um gasto já lançado (botão ÷ da lista) */
-export function DividirGasto({ id }) {
+/** Dividir um gasto já lançado. voltar: para onde ir depois, se não for só fechar */
+export function DividirGasto({ id, voltar }) {
   const { toast } = useUI();
   const t = acharLancamento(id);
   if (!t) return null;
@@ -257,12 +258,14 @@ export function DividirGasto({ id }) {
       lista={atuais}
       mes={mesDe(t)}
       id={t.id}
+      voltar={voltar}
       aoSalvar={(l, aplicar, pagos) => {
         delete t.o;
         if (l.length) t.os = l;
         else delete t.os;
         pagos.forEach((w) => incluirNoPagamento(t, w));
         levar(aplicar);
+        acertarEstornos(t);
         commit();
       }}
       aoRemover={
@@ -270,6 +273,7 @@ export function DividirGasto({ id }) {
           ? () => {
               delete t.o;
               delete t.os;
+              acertarEstornos(t);
               commit();
             }
           : null
@@ -285,9 +289,11 @@ export function DividirGasto({ id }) {
  * Janela "Dividir com pessoas": cada linha é uma pessoa e quanto ela paga.
  * mes e id (vazio = novo) são do gasto: quem já pagou esse mês ganha um aviso, e o que já foi marcado nele vem em jaPagou.
  * aoSalvar recebe [{w: nome, v: valor}], se é para as próximas parcelas e os nomes de quem já pagou esta parte também.
+ * voltar: a janela que abriu esta, para onde ir ao salvar ou cancelar (sem ela, só fecha).
  */
-export function DividirComPessoas({ titulo, total, lista, mes, id, jaPagou = [], aoSalvar, aoRemover, aoAplicarNasProximas, children }) {
+export function DividirComPessoas({ titulo, total, lista, mes, id, jaPagou = [], aoSalvar, aoRemover, aoAplicarNasProximas, voltar, children }) {
   const { fechar, toast } = useUI();
+  const sair = voltar || fechar;
   const [linhas, setLinhas] = useState(() => {
     const l = (lista || []).map((q) => ({ w: q.w, t: valorCampo(q.v) }));
     return l.length ? l : [{ w: '', t: '' }];
@@ -354,13 +360,13 @@ export function DividirComPessoas({ titulo, total, lista, mes, id, jaPagou = [],
       return;
     }
     aoSalvar(l, aplicar === true, ja.filter((w) => l.some((q) => q.w === w)));
-    fechar();
+    sair();
   };
 
   const botoes = [['Salvar', () => salvar(false)]];
 
   return (
-    <Dialogo titulo={titulo} botoes={botoes} extra={aoAplicarNasProximas ? ['Aplicar às próximas', () => salvar(true)] : null}>
+    <Dialogo titulo={titulo} botoes={botoes} extra={aoAplicarNasProximas ? ['Aplicar às próximas', () => salvar(true)] : null} aoCancelar={sair}>
       <p className="mu">
         Valor do gasto: {R(total)}. Informe cada pessoa e quanto ela paga. Para a pessoa pagar o valor todo, use o botão Total (ou deixe o valor vazio, se for só uma pessoa).
       </p>
@@ -375,7 +381,7 @@ export function DividirComPessoas({ titulo, total, lista, mes, id, jaPagou = [],
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
         <button className="btn sm" onClick={() => setLinhas((ls) => ls.concat({ w: '', t: '' }))}>+ Pessoa</button>
         <button className="btn sm" onClick={dividirIgual}>Dividir igual</button>
-        {aoRemover && <button className="btn sm" onClick={() => { aoRemover(); fechar(); }}>Tirar divisão</button>}
+        {aoRemover && <button className="btn sm" onClick={() => { aoRemover(); sair(); }}>Tirar divisão</button>}
       </div>
       <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="checkbox" style={{ width: 'auto' }} checked={incluirVoce} onChange={(e) => setIncluirVoce(e.target.checked)} /> Contar você na divisão igual

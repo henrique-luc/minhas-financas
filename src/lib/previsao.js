@@ -30,14 +30,28 @@ export function mesesFechados() {
   return [...l].sort().reverse();
 }
 
+/** Quanto voltou de cada compra (estorno), só a sua parte: { id da compra: valor } */
+function voltouDeCada() {
+  const r = {};
+  S.tx.forEach((t) => t.est && t.est !== 1 && (r[t.est] = (r[t.est] || 0) - t.v + ovs(t)));
+  return r;
+}
+
+/**
+ * A sua parte do gasto t, já sem o que voltou. O estorno de uma compra não conta sozinho: diminui a compra,
+ * no mês dela. Assim a média não cai (nem o mês parece mais barato) só porque o dinheiro voltou depois.
+ */
+const minhaParte = (t, voltou) => (t.est && t.est !== 1 ? 0 : t.v - ovs(t) - (voltou[t.id] || 0));
+
 /** Média do dia a dia por mês, só a sua parte: { v, n: meses usados, cats: as 3 maiores categorias, mais: há outras } (null = ainda não dá para saber) */
 export function mediaDia() {
   const meses = mesesFechados();
+  const voltou = voltouDeCada();
   const cat = {};
   let v = 0;
   S.tx.forEach((t) => {
     if (!ehMeuDia(t) || !meses.includes(mesDe(t))) return;
-    const minha = t.v - ovs(t);
+    const minha = minhaParte(t, voltou);
     v += minha;
     if (t.c) cat[t.c] = (cat[t.c] || 0) + minha;
   });
@@ -63,7 +77,8 @@ export function dividasAPagar(m) {
 /** Quanto do dia a dia ainda deve sair no mês m. No mês atual, só pelos dias que faltam. */
 function faltaDia(m, c, media) {
   if (!media || S.semDia) return 0;
-  const falta = Math.max(0, media.v - sum(c.sp.filter(ehMeuDia).map((t) => ({ v: t.v - ovs(t) }))));
+  const voltou = voltouDeCada();
+  const falta = Math.max(0, media.v - sum(c.sp.filter(ehMeuDia).map((t) => ({ v: minhaParte(t, voltou) }))));
   if (m > mesAtual()) return r2(falta);
   const [y, mo] = m.split('-').map(Number);
   const dias = new Date(y, mo, 0).getDate();

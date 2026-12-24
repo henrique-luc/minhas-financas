@@ -201,7 +201,7 @@ function guardarRecebidos(S) {
   if (!marcas.length) return;
   const partes = {};
   S.tx.forEach((t) => {
-    if (t.k !== 'fixo' && t.k !== 'var') return;
+    if ((t.k !== 'fixo' && t.k !== 'var') || t.est) return;
     (t.os || (t.o ? [t.o] : [])).forEach((o) => {
       const k = (t.m || (t.date || '').slice(0, 7)) + '|' + o.w;
       const it = (partes[k] = partes[k] || {});

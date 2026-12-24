@@ -5,6 +5,7 @@ import { S, commit, useDados } from '../lib/store.js';
 import { mesesTxt } from '../lib/calc.js';
 import { MN, R, br, lbl, mesAtual } from '../lib/util.js';
 import { avisos, dispensar, faturasAntigas } from '../lib/avisos.js';
+import { useSegundaCopia } from '../lib/segundaCopia.js';
 import { Dialogo, useUI } from './contexto.jsx';
 import Icone from './Icone.jsx';
 import { Extrato } from './Vales.jsx';
@@ -16,6 +17,7 @@ const marcarPaga = (f) => {
 };
 
 export function Avisos() {
+  useSegundaCopia();
   const l = avisos();
   if (!l.length) return null;
   return (
@@ -94,8 +96,19 @@ function Aviso({ a }) {
       </Linha>
     );
   }
+  if (a.tipo === 'copia') {
+    const ver = () => {
+      setTab('cfg');
+      setTimeout(() => document.getElementById('segunda-copia')?.scrollIntoView({ block: 'center' }), 60);
+    };
+    return (
+      <Linha icone="alerta" titulo={'Segunda cópia parada há ' + a.dias + ' dias'} sub={(a.onde === 'disco' ? 'conecte o pendrive' : 'veja o que aconteceu') + ' ou troque a pasta'}>
+        {bt('Ver', ver)}
+      </Linha>
+    );
+  }
   return (
-    <Linha icone="assinaturas" titulo={a.a.n + ' cobra amanhã'} sub={R(a.v) + (a.cartao ? ' no ' + a.cartao : '')}>
+    <Linha icone="assinaturas" titulo={a.a.n + (a.anual ? ' renova ' + (a.dias === 0 ? 'hoje' : a.dias === 1 ? 'amanhã' : 'em ' + a.dias + ' dias') : ' cobra amanhã')} sub={(a.anual ? 'plano anual · ' : '') + R(a.v) + (a.cartao ? ' no ' + a.cartao : '')}>
       {bt('Ok', () => { dispensar(a.chave); commit(); })}
     </Linha>
   );

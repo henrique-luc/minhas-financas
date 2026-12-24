@@ -48,7 +48,7 @@ export function definirLimite(c, v) {
 export function situacaoLimite(usado, lim) {
   const resta = r2(lim - usado);
   const est = resta < -0.004 ? 'passou' : resta < 0.005 ? 'cheio' : usado >= lim * PERTO - 0.004 ? 'perto' : '';
-  return { est, resta, pct: Math.min(100, Math.round((usado / lim) * 100)) };
+  return { est, resta, pct: Math.max(0, Math.min(100, Math.round((usado / lim) * 100))) };
 }
 
 /** Todas as categorias com limite no mês m: [{ c, lim, usado, est, resta, pct }] */

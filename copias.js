@@ -7,6 +7,10 @@
 //  - financas-antes-da-X.Y.Z-AAAA-MM-DD.json : de antes de atualizar (10);
 //  - financas-antes-de-zerar-AAAA-MM-DD.json : quando os dados ficaram vazios;
 //  - financas-estragado-….json : dados que o app não conseguiu abrir (10).
+//
+// A segunda cópia (OneDrive, pendrive…) usa os mesmos nomes na pasta escolhida em
+// Ajustes. Lá também pode haver financas-antes-de-ligar-AAAA-MM-DD.json: o que já
+// estava na pasta (de outro computador, por exemplo) quando ela foi escolhida.
 
 const path = require("path");
 const fs = require("fs");
@@ -107,4 +111,68 @@ function melhorCopia(pasta) {
   return vazia;
 }
 
-module.exports = { dataDe, gravarCopias, guardarEstragado, lerCopia, melhorCopia };
+// ---------------------------------------------------------------------------
+// Segunda cópia, numa pasta que a pessoa escolheu
+// ---------------------------------------------------------------------------
+const partes = (p) => p.split(/[\\/]+/).filter(Boolean);
+
+// As cópias ficam sempre numa pasta "Coffree" dentro da escolhida.
+function destinoDe(escolhida) {
+  return /^coffree$/i.test(partes(escolhida).pop() || "") ? escolhida : path.join(escolhida, "Coffree");
+}
+
+// p é a pasta "dono" ou está dentro dela?
+function dentroDe(p, dono) {
+  const r = path.relative(dono, p);
+  return !r || (!/^\.\.([\\/]|$)/.test(r) && !path.isAbsolute(r));
+}
+
+const NUVENS = [
+  ["OneDrive", /^OneDrive([ -].*)?$/i],
+  ["Google Drive", /^(Google ?Drive([ -].*)?|Meu Drive|My Drive)$/i],
+  ["Dropbox", /^Dropbox([ -].*)?$/i],
+  ["iCloud", /^(iCloud ?Drive|com~apple~CloudDocs)$/i],
+];
+
+// Onde a pasta fica, para a tela explicar: { tipo, servico, nome }.
+// tipo: "nuvem", "disco" (pendrive ou outro disco), "rede" ou "aqui" (no mesmo disco dos dados).
+function ondeFica(pasta, dados) {
+  const l = partes(pasta);
+  for (const [servico, padrao] of NUVENS) {
+    const i = l.findIndex((x) => padrao.test(x));
+    if (i >= 0) return { tipo: "nuvem", servico, nome: [servico, ...l.slice(i + 1)].join(" › ") };
+  }
+  if (/^[\\/]{2}/.test(pasta)) return { tipo: "rede", servico: null, nome: l.join(" › ") };
+  if (/^[\\/]Volumes[\\/]/.test(pasta)) return { tipo: "disco", servico: null, nome: l.slice(1).join(" › ") };
+  const letra = (p) => (/^[a-z]:/i.test(p) ? p[0].toLowerCase() : "");
+  if (letra(pasta) !== letra(dados)) return { tipo: "disco", servico: null, nome: l.join(" › ") };
+  return { tipo: "aqui", servico: null, nome: l.slice(-2).join(" › ") };
+}
+
+// Começa a usar a pasta: cria a "Coffree" dentro dela e já grava a primeira cópia.
+// O que estava lá e é diferente fica guardado, para não se perder.
+function ligarSegunda(destino, texto, agora = new Date()) {
+  if (!fs.existsSync(destino)) fs.mkdirSync(destino);
+  const ultimo = path.join(destino, "financas-ultimo.json");
+  if (fs.existsSync(ultimo)) {
+    const guarda = path.join(destino, `financas-antes-de-ligar-${dataDe(agora)}.json`);
+    if (fs.readFileSync(ultimo, "utf8") !== texto && !fs.existsSync(guarda)) fs.copyFileSync(ultimo, guarda);
+  }
+  if (texto) return gravarCopias(destino, texto, agora);
+  // Ainda sem dados: só confere se dá para gravar ali.
+  const prova = path.join(destino, "financas-prova.parcial");
+  fs.writeFileSync(prova, "", "utf8");
+  fs.unlinkSync(prova);
+  return false;
+}
+
+// Depois da primeira vez, a pasta nunca é criada de novo: se ela não está lá, o
+// pendrive foi tirado (ou é outro). Devolve null, "disco" ou "pasta" (o que falta).
+async function oQueFalta(destino) {
+  const existe = (p) => fs.promises.stat(p).then((s) => s.isDirectory(), () => false);
+  if (await existe(destino)) return null;
+  const volume = /^[\\/]Volumes[\\/][^\\/]+/.exec(destino);
+  return (await existe(volume ? volume[0] : path.parse(destino).root)) ? "pasta" : "disco";
+}
+
+module.exports = { dataDe, dentroDe, destinoDe, gravarCopias, guardarEstragado, lerCopia, ligarSegunda, melhorCopia, oQueFalta, ondeFica };

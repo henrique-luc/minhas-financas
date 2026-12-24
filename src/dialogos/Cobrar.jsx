@@ -81,7 +81,7 @@ export function CobrarPessoa({ w }) {
 
   const botoes = imagem ? [['Copiar imagem', copiar], ['Salvar imagem', salvar], ...(pix ? [['Copiar chave Pix', copiarPix]] : [])] : [['Copiar mensagem', copiarMensagem]];
   return (
-    <Dialogo titulo={'Cobrar ' + w} botoes={botoes} cancelar="Fechar">
+    <Dialogo titulo={'Cobrar ' + w} semEnter botoes={botoes} cancelar="Fechar">
       <div className="cobrar">
         <div>
           <div className="qr-lista">
