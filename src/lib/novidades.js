@@ -11,6 +11,12 @@
  */
 export const NOVIDADES = [
   {
+    v: '2.20.1',
+    itens: [
+      { t: 'Botão do canto', d: 'encolhe para só o + quando você rola a página, e não tampa mais os outros botões.' },
+    ],
+  },
+  {
     v: '2.20.0',
     itens: [
       { t: 'Ajuda em cada página', d: 'clique no ? ao lado do título para ver o que ela faz.', p: 1, ir: 'explicacao' },

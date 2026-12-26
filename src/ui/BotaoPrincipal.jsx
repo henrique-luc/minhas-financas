@@ -1,12 +1,54 @@
 // O botão que fica no canto de cada página (Novo lançamento, Nova meta…). A tecla N faz o mesmo.
+// Ele encolhe para só o "+", na margem, quando a página rola ou quando o nome tamparia um botão ou um
+// campo. Com o mouse em cima, o nome aparece.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icone from './Icone.jsx';
 import { ehCampo } from './teclado.js';
+
+const ROLOU = 40; // a partir de quantos pixels a página conta como rolada
+const CLICAVEIS = 'main button,main a,main input,main select,main summary';
+
+/** Rolou a página, ou a coluna da direita (que tem rolagem própria)? */
+const rolou = () => window.scrollY > ROLOU || (document.querySelector('.col-rola')?.scrollTop || 0) > ROLOU;
+
+/** O botão inteiro (l x a pixels, a 28 do canto) ficaria em cima de algo em que se clica? */
+function tampa(botao, { l, a }) {
+  const x = document.documentElement.clientWidth - 28;
+  const y = window.innerHeight - 28;
+  return [...document.querySelectorAll(CLICAVEIS)].some((el) => {
+    if (el === botao) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.right > x - l && r.left < x && r.bottom > y - a && r.top < y;
+  });
+}
 
 export default function BotaoPrincipal({ aoClicar, children }) {
   const acao = useRef(aoClicar);
   acao.current = aoClicar;
+  const botao = useRef(null);
+  const inteiro = useRef(null); // tamanho com o nome, medido antes de encolher
+  const [mini, setMini] = useState(false);
+
+  const conferir = useRef(null);
+  conferir.current = () => {
+    const b = botao.current;
+    if (!b) return;
+    if (!inteiro.current) inteiro.current = { l: b.offsetWidth, a: b.offsetHeight };
+    setMini(rolou() || tampa(b, inteiro.current));
+  };
+  // A cada mudança na tela (um aviso que some, uma lista que abre) e ao rolar ou mudar a janela
+  useLayoutEffect(() => conferir.current());
+  useEffect(() => {
+    const f = () => conferir.current();
+    document.addEventListener('scroll', f, { capture: true, passive: true });
+    window.addEventListener('resize', f);
+    return () => {
+      document.removeEventListener('scroll', f, { capture: true });
+      window.removeEventListener('resize', f);
+    };
+  }, []);
+
   useEffect(() => {
     const tecla = (e) => {
       if ((e.key !== 'n' && e.key !== 'N') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
@@ -18,10 +60,12 @@ export default function BotaoPrincipal({ aoClicar, children }) {
     return () => window.removeEventListener('keydown', tecla);
   }, []);
   return (
-    <button type="button" className="btn pri fab" title="Tecla N" aria-keyshortcuts="N" onClick={() => aoClicar()}>
+    <button ref={botao} type="button" className={'btn pri fab' + (mini ? ' mini' : '')} title="Tecla N" aria-keyshortcuts="N" onClick={() => aoClicar()}>
       <Icone n="mais" tam={22} />
-      {children}
-      <kbd className="tecla" aria-hidden="true">N</kbd>
+      <span className="fab-t">
+        {children}
+        <kbd className="tecla" aria-hidden="true">N</kbd>
+      </span>
     </button>
   );
 }

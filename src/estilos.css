@@ -347,7 +347,13 @@ input:disabled,select:disabled{opacity:.4;cursor:not-allowed}
 .atualiza .x{color:var(--tinta-suave);margin:-4px 0 0}
 @keyframes at-entra{from{transform:translateY(24px) rotate(2deg);opacity:0}}
 /* ---------- Novo lançamento: botão flutuante e diálogo ---------- */
-.fab{position:fixed;right:28px;bottom:28px;z-index:40;min-height:58px;padding:0 24px 0 18px;border-radius:99px;font-size:var(--t-titulo);box-shadow:5px 5px 0 var(--sombra);gap:10px}
+.fab{position:fixed;right:28px;bottom:28px;z-index:40;min-height:58px;min-width:44px;padding:0 24px 0 18px;border-radius:99px;font-size:var(--t-titulo);box-shadow:5px 5px 0 var(--sombra);gap:0;transition:transform .12s,box-shadow .12s,right .18s,bottom .18s,min-height .18s,padding .18s}
+.fab-t{display:inline-flex;align-items:center;gap:10px;max-width:300px;padding-left:10px;overflow:hidden;white-space:nowrap;transition:max-width .18s,padding .18s,opacity .12s}
+/* Encolhido: cabe na margem da página, sem tampar o que fica nos cartões */
+.fab.mini{right:8px;bottom:20px;min-height:44px;padding:0 8.5px;box-shadow:3px 3px 0 var(--sombra)}
+.fab.mini:not(:hover) .fab-t{max-width:0;padding-left:0;opacity:0}
+.fab.mini:hover{padding:0 14px 0 10px}
+@media (max-width:980px){.fab.mini{right:4px}}
 main.pg-mes{padding-bottom:120px} /* o botão não tampa o fim da lista */
 .fab .tecla{display:grid;place-items:center;min-width:28px;height:28px;margin-left:4px;background:#fff;border:2px solid #2A1A12;border-bottom-width:4px;border-radius:8px;font:700 var(--t-apoio)/1 var(--f-titulo)}
 .app:has(.fab) .cantinho{bottom:104px}
