@@ -1,7 +1,7 @@
 {
 	"name": "minhas-financas",
 	"productName": "Coffree",
-	"version": "2.18.1",
+	"version": "2.19.0",
 	"description": "Coffree: finanças pessoais com leveza (programa para Windows e macOS)",
 	"main": "main.js",
 	"private": true,
@@ -15,7 +15,9 @@
 		"test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --import ./testes/ambiente.mjs --test \"testes/*.test.mjs\""
 	},
 	"dependencies": {
-		"electron-updater": "^6.3.9"
+		"@tesseract.js-data/por": "^1.0.0",
+		"electron-updater": "^6.3.9",
+		"tesseract.js": "^7.0.0"
 	},
 	"devDependencies": {
 		"@vitejs/plugin-react": "^6.3.1",
@@ -23,6 +25,7 @@
 		"electron-builder": "^26.18.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
+		"unpdf": "^3.1.0",
 		"vite": "^8.4.1"
 	},
 	"build": {
@@ -32,9 +35,14 @@
 			"main.js",
 			"preload.js",
 			"copias.js",
+			"leitor.js",
 			"app/**/*",
 			"build/icon.png",
-			"package.json"
+			"package.json",
+			"!node_modules/@tesseract.js-data/por/4.0.0/**",
+			"!node_modules/tesseract.js/dist/**",
+			"!node_modules/tesseract.js-core/*.wasm.js",
+			"!node_modules/tesseract.js-core/*-lstm.{js,wasm}"
 		],
 		"electronLanguages": [
 			"pt-BR",

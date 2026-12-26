@@ -273,13 +273,14 @@ const PARECE_FATURA = /pagamento (de |da )?fatura|pgto fatura|pag fatura|fatura 
  * pay: forma de pagamento escolhida (cartão ou Pix/Débito/...).
  * cartao: true se for fatura de cartão (tudo vai para o mês da fatura).
  */
-export function classificar(linhas, { pay, cartao, mesFatura }) {
+export function classificar(linhas, { pay, cartao, mesFatura, sinal }) {
   // O sinal que aparece mais é o dos gastos (faturas e extratos têm mais saídas).
+  // sinal: de PDF e print (src/lib/lerFatura.js) o gasto já vem positivo.
   const neg = linhas.filter((l) => l.v < 0).length;
-  const sinalGasto = neg >= linhas.length - neg ? -1 : 1;
+  const sinalGasto = sinal || (neg >= linhas.length - neg ? -1 : 1);
   const mem = memoriaCategorias();
   return linhas.map((l, i) => {
-    const gasto = Math.sign(l.v) === sinalGasto;
+    const gasto = l.v === null || Math.sign(l.v) === sinalGasto; // null = não deu para ler o valor
     const fatura = PARECE_FATURA.test(norm(l.d));
     const voltou = !gasto && (cartao ? !fatura : PARECE_ESTORNO.test(norm(l.d)));
     const m = cartao ? mesFatura : l.date.slice(0, 7);
@@ -288,11 +289,11 @@ export function classificar(linhas, { pay, cartao, mesFatura }) {
       date: l.date,
       m,
       d: l.d,
-      v: Math.abs(l.v),
+      v: l.v === null ? null : Math.abs(l.v),
       k: gasto ? 'var' : voltou ? 'est' : 'in',
       c: '',
       pay: gasto || voltou ? pay : '',
-      par: gasto ? parcelaDe(l.d) : '',
+      par: !gasto ? '' : l.par === undefined ? parcelaDe(l.d) : l.par,
       marcado: true,
       aviso: '',
     };
@@ -311,19 +312,35 @@ export function classificar(linhas, { pay, cartao, mesFatura }) {
       p.marcado = false;
       p.aviso = 'Parece pagamento de fatura (os gastos já entram pelo cartão)';
     }
-    const dup = jaLancado(p);
-    if (dup) {
-      p.marcado = false;
-      p.aviso = 'Já lançado: ' + dup.d;
-    } else if (gasto) {
-      const as = assinaturaDoMes(p);
-      if (as) {
-        p.marcado = false;
-        p.aviso = 'É a assinatura ' + as.d + ' (já entra sozinha no mês)' + (Math.abs(as.v - p.v) > 0.004 ? '. No app ela está com ' + R(as.v) + '; se o preço mudou, ajuste em Assinaturas' : '');
-      }
-    }
-    return p;
+    return marcarRepetido(p);
   });
+}
+
+/** O que já está no app não entra de novo: desmarca e diz por quê. p.ja = 1 enquanto isso valer. */
+function marcarRepetido(p) {
+  if (p.v === null) return p;
+  const dup = jaLancado(p);
+  const as = !dup && (p.k === 'var' || p.k === 'fixo') && assinaturaDoMes(p);
+  if (!dup && !as) return p;
+  p.ja = 1;
+  p.marcado = false;
+  if (dup) p.aviso = 'Já lançado' + (dup.date ? ' em ' + br(dup.date) : '') + (norm(dup.d) === norm(p.d) ? '' : ': ' + dup.d);
+  else p.aviso = 'É a assinatura ' + as.d + ' (já entra sozinha no mês)' + (Math.abs(as.v - p.v) > 0.004 ? '. No app ela está com ' + R(as.v) + '; se o preço mudou, ajuste em Assinaturas' : '');
+  return p;
+}
+
+/** Depois que a pessoa corrige a data, o valor ou o tipo: pode ser que já esteja no app, ou que deixe de estar. */
+export function reconferir(p) {
+  const era = p.ja;
+  delete p.ja;
+  if (era) p.aviso = '';
+  if (p.k === 'est') {
+    delete p.compra;
+    ligarEstorno(p);
+  }
+  marcarRepetido(p);
+  if (era && !p.ja) p.marcado = true;
+  return p;
 }
 
 /** Liga o estorno p à compra que ele devolve, se achar, e diz isso no aviso da linha */

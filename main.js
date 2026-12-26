@@ -9,7 +9,7 @@
 //  - verifica e instala atualizações sozinho (electron-updater);
 //  - no Windows, lembra quem está há dias sem abrir o programa.
 
-const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, Notification, clipboard, ClipboardItem, nativeImage } = require("electron");
+const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, Notification, clipboard, ClipboardItem, nativeImage, utilityProcess } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
@@ -547,8 +547,8 @@ ipcMain.handle("salvar-planilha", async (_e, nome, texto) => {
 });
 
 // Comanda de cobrança: a tela só manda os bytes da imagem; aqui confere se é mesmo um PNG.
-function pngDaTela(bytes) {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 8 || bytes.length > 20e6) return null;
+function pngDaTela(bytes, maximo = 20e6) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 8 || bytes.length > maximo) return null;
   const b = Buffer.from(bytes);
   return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? b : null;
 }
@@ -570,6 +570,61 @@ ipcMain.handle("salvar-imagem", async (_e, nome, bytes) => {
   if (r.canceled || !r.filePath) return false;
   fs.writeFileSync(r.filePath, png);
   return true;
+});
+
+// ---------------------------------------------------------------------------
+// Ler o print de uma fatura (Importar)
+//
+// A tela manda só a imagem (PNG, em bytes) e recebe as palavras, com a posição de cada uma.
+// Quem lê é o leitor.js, num processo à parte: a janela não trava e dá para cancelar.
+// ---------------------------------------------------------------------------
+let leitor = null;
+let descanso = null;
+let pedidos = 0;
+const esperando = new Map(); // id do pedido -> quem espera a resposta
+
+function fecharLeitor() {
+  clearTimeout(descanso);
+  const p = leitor;
+  leitor = null;
+  for (const responder of esperando.values()) responder(null);
+  esperando.clear();
+  if (p) p.kill();
+}
+function abrirLeitor() {
+  if (leitor) return leitor;
+  const p = utilityProcess.fork(path.join(__dirname, "leitor.js"), [], { serviceName: "Coffree: leitor de imagem" });
+  p.on("message", ({ id, palavras, erro }) => {
+    if (erro) console.error("Leitor de imagem:", erro);
+    if (esperando.has(id)) esperando.get(id)(palavras || null);
+    esperando.delete(id);
+  });
+  p.on("exit", () => {
+    if (leitor === p) fecharLeitor();
+  });
+  leitor = p;
+  return p;
+}
+ipcMain.handle("ler-imagem", (_e, bytes) => {
+  const png = pngDaTela(bytes, 150e6); // uma foto ampliada, sem compactar, passa fácil de 20 MB
+  if (!png) return null;
+  clearTimeout(descanso);
+  // Parado por 2 minutos, devolve a memória
+  descanso = setTimeout(fecharLeitor, 2 * 60 * 1000);
+  return new Promise((responder) => {
+    const id = ++pedidos;
+    esperando.set(id, responder);
+    abrirLeitor().postMessage({ id, png });
+  });
+});
+ipcMain.handle("parar-leitura", () => fecharLeitor());
+
+// "Colar print": só a imagem que a pessoa copiou, e só quando ela clica no botão.
+ipcMain.handle("imagem-copiada", async () => {
+  for (const item of await clipboard.read()) {
+    if (item.types.includes("image/png")) return new Uint8Array(await (await item.getType("image/png")).arrayBuffer());
+  }
+  return null;
 });
 
 // ---------------------------------------------------------------------------

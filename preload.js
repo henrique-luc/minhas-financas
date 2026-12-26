@@ -42,4 +42,8 @@ contextBridge.exposeInMainWorld("coffree", {
   // Comanda de cobrança: a imagem (PNG, em bytes) que a tela desenhou
   copiarImagem: (png) => ipcRenderer.invoke("copiar-imagem", png),
   salvarImagem: (nome, png) => ipcRenderer.invoke("salvar-imagem", nome, png),
+  // Importar: a imagem (PNG, em bytes) vira [{ t, x, y, w, h, c }], ou null se não deu para ler
+  lerImagem: (png) => ipcRenderer.invoke("ler-imagem", png),
+  pararLeitura: () => ipcRenderer.invoke("parar-leitura"),
+  imagemCopiada: () => ipcRenderer.invoke("imagem-copiada"),
 });
