@@ -65,11 +65,10 @@ function Pessoa({ p, ym, cobrar }) {
   const abatido = sum(p.grupos.flatMap((g) => g.abats).concat(pagos.flatMap((x) => x.abats)));
   const nPend = pendentes.reduce((n, g) => n + g.abertos.length, 0);
   const nItens = p.grupos.reduce((n, g) => n + new Set(g.abertos.concat(...pagosAqui(g, ym).map((x) => x.itens)).map((q) => q.x.id)).size, 0);
-  const resumo = [];
-  if (aReceber > MIN) resumo.push(R(aReceber) + ' a receber');
-  if (emAtraso > MIN) resumo.push(R(emAtraso) + ' em atraso');
+  const resumo = []; // o total a receber já aparece à direita
   if (recebido > MIN) resumo.push(R(recebido) + ' recebido');
   if (abatido > MIN) resumo.push(R(abatido) + ' abatido');
+  if (nItens) resumo.push(nItens === 1 ? '1 item' : nItens + ' itens');
   const receberTudo = () =>
     ask(
       'Marcar como recebido tudo o que ' + p.w + ' deve (' + R(aReceber) + ', ' + (nPend === 1 ? '1 item' : nPend + ' itens') + ')? Entra nas Entradas deste mês.',
@@ -83,10 +82,9 @@ function Pessoa({ p, ym, cobrar }) {
     <>
       <div className="row dvp" role="button" tabIndex={0} aria-expanded={aberto} onClick={alternar} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), alternar())} style={{ cursor: 'pointer' }}>
         <div className="d">
-          <b><Seta fechado={!aberto} /> {p.w}</b>
+          <b><Seta fechado={!aberto} />{p.w}</b>
           <div className="m">
-            <span style={emAtraso > MIN ? { color: 'var(--rd)' } : undefined}>{resumo.join(' · ') || 'nada a receber'}</span>
-            {nItens > 0 && <span>{nItens === 1 ? '1 item' : nItens + ' itens'}</span>}
+            <span>{emAtraso > MIN && <span className="atraso">{R(emAtraso)} em atraso</span>}{emAtraso > MIN && resumo.length > 0 && ' · '}{resumo.join(' · ')}</span>
           </div>
         </div>
         <span className="v">{aReceber > MIN ? R(aReceber) : <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>em dia</span>}</span>
@@ -280,8 +278,8 @@ function Abater({ w, grupos }) {
       <Campo rotulo={'Valor a abater (R$, até ' + R(g.aberto) + ')'} inputMode="text" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
       <Campo rotulo="O que você devia (opcional)" placeholder="Ex.: almoço de sábado" value={desc} onChange={(e) => setDesc(e.target.value)} />
       <button type="button" className="btn sm" onClick={() => setValor(String(g.aberto).replace('.', ','))}>Abater tudo ({R(g.aberto)})</button>
-      <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={comoGasto} onChange={(e) => setComoGasto(e.target.checked)} /> Contar como gasto meu
+      <label className="ck">
+        <input type="checkbox" checked={comoGasto} onChange={(e) => setComoGasto(e.target.checked)} /> Contar como gasto meu
       </label>
       {comoGasto && (
         <>

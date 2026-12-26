@@ -104,10 +104,12 @@ export function DetalheMeta({ id, antes }) {
           </div>
         )}
         <p className="mt-frase"><ChipMeta s={s} /> <span>{frase(s)}</span></p>
-        <div>
-          <b className="mt-sub">Guardado por mês</b>
-          <BarrasMeses dados={meses} rotulo="Guardado por mês" className="cor" />
-        </div>
+        {meses.some((x) => x.v > 0) && (
+          <div>
+            <b className="mt-sub">Guardado por mês</b>
+            <BarrasMeses dados={meses} rotulo="Guardado por mês" className="cor" />
+          </div>
+        )}
         <div>
           <div className="mt-h th"><span>Data</span><span>De onde veio</span><span className="v">Valor</span><span /></div>
           {vis.map((x) => {
@@ -236,13 +238,12 @@ export function ExcluirMeta({ id }) {
     <Dialogo
       titulo={'Excluir ' + g.n + '?'}
       apaga
-      botoes={[]}
-      extra={['Excluir meta', () => {
+      botoes={[['Excluir meta', () => {
         excluirMeta(g);
         commit();
         fechar();
         toast('Meta excluída.');
-      }]}
+      }]]}
     >
       <p>
         {noMes > 0.004 ? (

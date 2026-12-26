@@ -148,7 +148,8 @@ function Pular({ p, m, fixo, gasto }) {
     <Dialogo titulo={p.d} botoes={[['Pular só este mês', pular], ['Parar de repetir', parar]]}>
       <p className="mu">
         <b>Pular só este mês</b>: {p.d} some de {lbl(m)} e volta a aparecer previst{o} no mês seguinte.
-        <br />
+      </p>
+      <p className="mu">
         <b>Parar de repetir</b>: {p.d} deixa de aparecer previst{o} a partir de {lbl(m)}. Os meses já {gasto ? 'anotados' : 'confirmados'} não mudam.
       </p>
     </Dialogo>

@@ -109,14 +109,14 @@ Para gerar um instalador só para testar no seu computador: `npm.cmd run dist` (
 
 1. Na versão antiga (no navegador), clique em **Copiar backup**.
 2. Cole o texto num arquivo novo do Bloco de Notas e salve com o nome `backup.json`.
-3. No programa instalado, vá em **Ajustes → Seus dados → Restaurar de um arquivo…** e escolha esse arquivo.
+3. No programa instalado, vá em **Ajustes → Seus dados → Restaurar cópia…** e escolha esse arquivo.
 
 ## Onde ficam os dados e os backups
 
 - **Windows:** `%APPDATA%\Minhas Finanças` · **Mac:** `~/Library/Application Support/Minhas Finanças`. Atualizar o programa **não** apaga isso. Desde a 2.0 o programa se chama Coffree, mas a pasta continua com o nome antigo de propósito (veja `PASTA_DADOS` no `main.js`).
 - O formato dos dados é o mesmo desde a versão 1.0 (chave `fin_v1`). Se um dia mudar, ajuste também `src/lib/store.js` e `main.js`.
 - Cópias automáticas: **Arquivo → Abrir pasta dos backups automáticos**. O programa guarda o primeiro backup de cada dia (os últimos 30 dias), um `financas-ultimo.json` (sempre o mais recente) e um `financas-antes-da-X.Y.Z-….json` a cada atualização (os últimos 10). Se uma cópia falhar (disco cheio, sem permissão…), o app avisa no canto da tela e em **Ajustes → Seus dados**.
-- Backup manual: **Ajustes → Seus dados → Salvar cópia em arquivo…** (ou **Arquivo → Exportar backup…**).
+- Backup manual: **Ajustes → Seus dados → Salvar cópia…** (ou **Arquivo → Exportar backup…**).
 - **Desinstalar** não apaga os dados (configurado assim de propósito).
 
 ## Voltar para uma cópia
@@ -124,7 +124,7 @@ Para gerar um instalador só para testar no seu computador: `npm.cmd run dist` (
 Restaurar **troca todos os dados** pelos da cópia escolhida. Antes de trocar, o programa guarda uma cópia do que está nele agora.
 
 1. Vá em **Ajustes → Seus dados** e clique em **Abrir pasta das cópias**. Veja qual arquivo é do dia que você quer e copie o endereço da pasta.
-2. De volta ao programa, clique em **Restaurar de um arquivo…** (ou **Arquivo → Importar backup…**).
+2. De volta ao programa, clique em **Restaurar cópia…** (ou **Arquivo → Importar backup…**).
 3. Escolha o arquivo e confirme em **Importar**.
 
 Se você se arrepender, repita os passos **logo em seguida**, com o `financas-ultimo.json`: ele é a cópia guardada antes da troca. (Esse arquivo é refeito a cada 6 horas e ao fechar o programa.)

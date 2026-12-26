@@ -266,7 +266,7 @@ function QueroComprar() {
   return (
     <section className="sec mt-compras" aria-label="Quero comprar">
       <div className="sec-top">
-        <h2>Quero comprar {total > 0.004 && <span className="tot">{R(total)}</span>}</h2>
+        <h2>Quero comprar {total > 0.004 && <span className="tot-mu">{R(total)}</span>}</h2>
         {temMeta && <span className="mu mt-leg">sem contar o que virou meta</span>}
       </div>
       <form className="mt-qc novo-item" aria-label="Adicionar item à lista" onSubmit={adicionar}>

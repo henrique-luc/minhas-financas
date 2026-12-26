@@ -6,18 +6,18 @@ import { S, commit } from '../lib/store.js';
 import { CFGK, aPeople, asAtiva, cfgFor, meNorm, nextCharge, proxCobranca, respAuto } from '../lib/calc.js';
 import { CASH, MN, R, addM, diaNoMes, ev, lbl, mIdx, mesAtual, mkm, norm, uid, valorCampo } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Campo, copiarTexto } from '../ui/comuns.jsx';
+import { Campo, Seta, copiarTexto } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
 
 const PRAZOS = [['0', 'Indeterminado'], ['1', '1 mês'], ['3', '3 meses'], ['6', '6 meses'], ['12', '12 meses'], ['24', '24 meses'], ['x', 'Outro prazo…']];
 
-/** Campo com título em negrito e dica embaixo */
+/** Campo com título e, embaixo, a dica */
 function CampoAssin({ titulo, dica, children }) {
   return (
     <label className="fl">
-      <b className="ft">{titulo}</b>
-      {dica && <span className="hint">{dica}</span>}
+      {titulo}
       {children}
+      {dica && <small className="mu">{dica}</small>}
     </label>
   );
 }
@@ -221,11 +221,11 @@ export function FormAssinatura({ id }) {
     <Dialogo titulo={editando ? 'Editar assinatura' : 'Nova assinatura'} botoes={[[editando ? 'Salvar' : 'Criar', editando ? salvar : criar]]}>
       {editando && (
         <label className="fl note">
-          <b className="ft">Valer a partir de</b>
-          <span className="hint">
-            Mudanças de valor, pagamento, dia, forma de cobrar, divisão e participantes valem a partir deste mês, e os meses anteriores não mudam. Apague a data para valer em todos os meses, inclusive os passados.
-          </span>
+          <b>Valer a partir de</b>
           <input type="month" value={aPartir} onChange={(e) => setAPartir(e.target.value)} />
+          <small className="mu">
+            Mudanças de valor, pagamento, dia, forma de cobrar, divisão e participantes valem a partir deste mês, e os meses anteriores não mudam. Apague a data para valer em todos os meses, inclusive os passados.
+          </small>
         </label>
       )}
       <div className="sg">O básico</div>
@@ -233,7 +233,7 @@ export function FormAssinatura({ id }) {
         <input value={nome} onChange={(e) => setNome(e.target.value)} />
       </CampoAssin>
       <div className="fl">
-        <b className="ft">Como cobra</b>
+        Como cobra
         <div className="segc q2" role="group" aria-label="Como cobra">
           <button type="button" className={anual ? '' : 'on'} aria-pressed={!anual} onClick={() => setAnual(false)}>Todo mês</button>
           <button type="button" className={anual ? 'on' : ''} aria-pressed={anual} onClick={() => setAnual(true)}>Uma vez por ano</button>
@@ -245,7 +245,7 @@ export function FormAssinatura({ id }) {
           {anual && v > 0 && <small className="mu">Dá {R(v / 12)} por mês.</small>}
         </CampoAssin>
         <label className="fl">
-          <b className="ft">Pagamento</b>
+          Pagamento
           <select value={cartao} onChange={(e) => escolherCartao(e.target.value)}>
             <option value="">(definir depois)</option>
             {CASH.map((x) => <option key={x}>{x}</option>)}
@@ -279,14 +279,10 @@ export function FormAssinatura({ id }) {
       {modo !== 'sozinho' && (
         <div>
           <label className="fl">
-            <b className="ft">Participantes</b>
-            <span className="hint">
-              {rodizio ? 'Digite um nome e aperte Enter. A ordem das etiquetas é a ordem de quem paga.' : 'Digite um nome e aperte Enter. Todos pagam a mesma parte.'}
-            </span>
-            <span style={{ display: 'flex', gap: 8 }}>
+            Participantes
+            <span className="com-btn">
               <input
                 placeholder="Digite um nome e aperte Enter"
-                style={{ flex: 1 }}
                 value={novaPessoa}
                 onChange={(e) => setNovaPessoa(e.target.value)}
                 onKeyDown={(e) => {
@@ -298,6 +294,7 @@ export function FormAssinatura({ id }) {
               />
               <button type="button" className="btn sm" onClick={adicionarPessoa}>Adicionar</button>
             </span>
+            <small className="mu">{rodizio ? 'A ordem das etiquetas é a ordem de quem paga.' : 'Todos pagam a mesma parte.'}</small>
           </label>
           <div className="chips">
             {pessoas.length ? (
@@ -305,8 +302,8 @@ export function FormAssinatura({ id }) {
                 <span key={p} className="chip pc">
                   {rodizio && <span className="od">{i + 1}</span>}
                   <span>{p}</span>
-                  {rodizio && i > 0 && <button type="button" className="x" aria-label="Mover para trás" onClick={() => mover(i, -1)}>◀</button>}
-                  {rodizio && i < pessoas.length - 1 && <button type="button" className="x" aria-label="Mover para frente" onClick={() => mover(i, 1)}>▶</button>}
+                  {rodizio && i > 0 && <button type="button" className="x" aria-label="Mover para trás" onClick={() => mover(i, -1)}><Icone n="anterior" tam={14} /></button>}
+                  {rodizio && i < pessoas.length - 1 && <button type="button" className="x" aria-label="Mover para frente" onClick={() => mover(i, 1)}><Icone n="proximo" tam={14} /></button>}
                   <button type="button" className="x" aria-label="Remover" onClick={() => setPessoas((l) => l.filter((_, j) => j !== i))}><Icone n="fechar" tam={16} /></button>
                 </span>
               ))
@@ -320,10 +317,10 @@ export function FormAssinatura({ id }) {
         </div>
       )}
 
-      <button type="button" className="btn sm" onClick={() => setMais((m) => !m)} style={{ margin: '6px 0' }}>Mais detalhes ▾</button>
+      <button type="button" className="lnk-forte" aria-expanded={mais} onClick={() => setMais((m) => !m)}><Seta fechado={!mais} />Mais detalhes</button>
       {mais && (
-        <div>
-          <CampoAssin titulo="Vagas no plano" dica="opcional">
+        <div style={{ marginTop: 6 }}>
+          <CampoAssin titulo="Vagas no plano (opcional)">
             <input inputMode="numeric" value={vagas} onChange={(e) => setVagas(e.target.value)} />
           </CampoAssin>
           {rodizio && (
@@ -346,8 +343,7 @@ export function FormAssinatura({ id }) {
           )}
           {prazo !== '0' && (
             <label className="fl">
-              <b className="ft">Contratada em</b>
-              <span className="hint">opcional</span>
+              Contratada em (opcional)
               <EscolherMesAno value={contratada} onChange={setContratada} />
             </label>
           )}

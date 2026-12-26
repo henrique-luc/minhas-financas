@@ -11,6 +11,14 @@
  */
 export const NOVIDADES = [
   {
+    v: '2.20.2',
+    itens: [
+      { t: 'Visual mais certinho', d: 'campos, caixinhas de marcar, dicas e espaços ficaram iguais em todas as janelas.' },
+      { t: 'Gastos por categoria', d: 'o texto não quebra mais em várias linhas na coluna estreita.' },
+      { t: 'Quem te deve', d: 'um nome comprido não fica mais por cima do valor.' },
+    ],
+  },
+  {
     v: '2.20.1',
     itens: [
       { t: 'Botão do canto', d: 'encolhe para só o + quando você rola a página, e não tampa mais os outros botões.' },

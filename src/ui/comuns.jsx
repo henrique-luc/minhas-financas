@@ -14,11 +14,12 @@ export function Chip({ n }) {
 }
 
 /** Campo com rótulo, usado nas janelas */
-export function Campo({ rotulo, ...props }) {
+export function Campo({ rotulo, ajuda, ...props }) {
   return (
     <label className="fl">
       {rotulo}
       <input {...props} />
+      {ajuda && <small className="mu">{ajuda}</small>}
     </label>
   );
 }

@@ -12,7 +12,7 @@ import {
 import { desfazerPagamento, receber } from '../lib/recebidos.js';
 import { CASH, MN, R, addM, az, hoje, lbl, mesAtual, sum } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Chip, TelaVazia } from '../ui/comuns.jsx';
+import { Chip, Seta, TelaVazia } from '../ui/comuns.jsx';
 import { FormAssinatura, EscolherResponsavel, ExcluirAssinatura, PausarAssinatura, MensagemCobranca } from '../dialogos/Assinaturas.jsx';
 import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
 import Icone from '../ui/Icone.jsx';
@@ -126,7 +126,7 @@ export default function Assinaturas() {
         <div className="col-principal">
           <section className="sec">
             <div className="sec-top">
-              <h2>Minhas assinaturas {ativas > 0 && <span className="tot">{R(tot)}</span>}</h2>
+              <h2>Minhas assinaturas {ativas > 0 && <span className="tot-mu">{R(tot)}</span>}</h2>
             </div>
             <div className="row as th">
               <button type="button" className={'hs' + (ord !== 'dia' ? ' on' : '')} onClick={() => ordenar('nome')} title="Ordenar pelo nome">
@@ -310,7 +310,7 @@ function QuemDeve() {
           <div key={w} className="deve">
             <div className="deve-l1">
               <button type="button" className="lnk-forte" aria-expanded={ab} onClick={() => setAberto((x) => ({ ...x, [w]: !x[w] }))}>
-                <Icone n="abaixo" tam={16} className={'ico' + (ab ? ' gira-180' : '')} />
+                <Seta fechado={!ab} />
                 <span className="n"><b>{w}</b><small>{resumo.join(' · ')}</small></span>
               </button>
               <span className="v">{R(dv[w].tot)}</span>
@@ -320,8 +320,7 @@ function QuemDeve() {
               <div className="deve-det">
                 {l.map((g) => (
                   <div key={g.n + (g.as ? '|as' : '')}>
-                    <b>{g.n}</b>
-                    <span>{mesesTxt(g.meses)}</span>
+                    <span><b>{g.n}</b> {mesesTxt(g.meses)}</span>
                     <span className="v">{R(g.v)}</span>
                   </div>
                 ))}
@@ -371,7 +370,7 @@ function DetalheAssinatura({ id }) {
             </div>
           </div>
         </div>
-        <p className="mu" style={{ margin: '0 0 10px', fontSize: 'var(--t-apoio)' }}>{extras.join(' · ')}</p>
+        <p className="mu dg-pe">{extras.join(' · ')}</p>
         <VagasLivres a={a} r={r} us={us} />
         <HistoricoPreco A={A} />
         {a.modo !== 'sozinho' && (

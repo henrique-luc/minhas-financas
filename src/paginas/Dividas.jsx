@@ -12,7 +12,7 @@ import {
 import { corPessoa, nomesPessoas } from '../lib/ajustes.js';
 import { MN, R, addM, arrumarData, br, ev, hoje, lbl, letraSobre, mesAtual, sum, uid } from '../lib/util.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
-import { Campo, TelaVazia, Vazio } from '../ui/comuns.jsx';
+import { Campo, Seta, TelaVazia, Vazio } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
 import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
 
@@ -94,7 +94,7 @@ export default function Dividas() {
         <div className="col-principal">
           <section className="sec">
             <div className="sec-top">
-              <h2>Minhas dívidas {abertas.length > 0 && <span className="tot">{R(deve)}</span>}</h2>
+              <h2>Minhas dívidas {abertas.length > 0 && <span className="tot-mu">{R(deve)}</span>}</h2>
             </div>
             {abertas.length ? (
               <>
@@ -445,7 +445,7 @@ function DetalheEmprestimo({ dv }) {
         {(pagos.length > 0 || sit.avulsos.length > 0) && (
           <div className="dv-caixa pagos">
             <button type="button" className="dv-caixa-top lnk-forte" aria-expanded={verPagos} onClick={() => setVerPagos((x) => !x)}>
-              <Icone n="abaixo" tam={16} className={'ico' + (verPagos ? ' gira-180' : '')} />
+              <Seta fechado={!verPagos} />
               <h3>
                 Pagos <span className="tot-mu">{pagos.length === 1 ? '1 item' : pagos.length + ' itens'} · {R(totalPagos)}</span>
               </h3>
@@ -837,7 +837,7 @@ export function FormDivida({ id, volta }) {
             <Campo rotulo="Primeira parcela" type="month" value={iniCampo} onChange={(e) => setIni(e.target.value)} />
             <Campo rotulo="Dia do pagamento" type="number" min="1" max="31" value={dia} onChange={(e) => setDia(e.target.value)} />
             <Campo rotulo="Quantas já pagou" type="number" min="0" value={antes} onChange={(e) => setAntes(e.target.value)} placeholder={String(sugAntes)} />
-            <Campo rotulo="Quanto pegou (opcional, para ver os juros)" inputMode="decimal" value={pegou} onChange={(e) => setPegou(e.target.value)} />
+            <Campo rotulo="Quanto pegou (opcional)" ajuda="Para ver os juros." inputMode="decimal" value={pegou} onChange={(e) => setPegou(e.target.value)} />
           </div>
         ) : (
           <div className="dv-2">

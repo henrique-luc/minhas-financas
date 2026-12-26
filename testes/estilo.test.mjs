@@ -63,3 +63,19 @@ test('todas as páginas têm a mesma largura e as mesmas duas colunas', () => {
     assert.ok(regras.some(([sel, r]) => sel === g && r.includes('grid-template-columns:var(--colunas)')), g);
   }
 });
+
+test('caixinhas de marcar: uma regra só, com as cores do tema', () => {
+  const regras = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, r]) => [sel.trim(), r]);
+  assert.ok(regras.some(([sel, r]) => sel === 'input:is([type=checkbox],[type=radio])' && r.includes('appearance:none') && r.includes('width:22px')));
+  // Nenhuma tela inventa o próprio tamanho, e nada volta a usar a caixinha cinza do navegador
+  assert.doesNotMatch(css, /accent-color/);
+  assert.deepEqual(regras.filter(([sel, r]) => /\.chk|type=checkbox\]$/.test(sel) && /(^|;)(width|height):/.test(r)).map(([sel]) => sel), []);
+  const telas = readdirSync(raiz, { recursive: true }).filter((f) => f.endsWith('.jsx'));
+  assert.deepEqual(telas.filter((f) => /type="(checkbox|radio)"[^>]*style=/.test(readFileSync(new URL(f.replaceAll('\\', '/'), raiz), 'utf8'))), []);
+});
+
+test('campos de data e botões ao lado de campos têm a mesma altura dos outros (42px)', () => {
+  assert.match(css, /input,select,textarea\{font:400 var\(--t-texto\)\/22px[^}]*min-height:42px/);
+  assert.match(css, /input\[type=date\],input\[type=month\]\{padding-block:7px\}/);
+  assert.match(css, /\.com-btn \.btn\{min-height:42px\}/);
+});

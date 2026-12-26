@@ -13,7 +13,7 @@ import { R, addM, arrumarData, ev, hoje, lbl, mesAtual, resolverConta, sum, uid 
 import { Dialogo, useUI } from './contexto.jsx';
 import Icone from './Icone.jsx';
 import BotaoPrincipal from './BotaoPrincipal.jsx';
-import { SelectCategoria } from './comuns.jsx';
+import { SelectCategoria, Seta } from './comuns.jsx';
 import { DividirComPessoas } from '../dialogos/Lancamentos.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
 import { EscolherMeta } from './MetaPecas.jsx';
@@ -359,13 +359,13 @@ export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, inicio, volta } 
           <EscolherMeta valor={f.meta || ''} onChange={(id) => mudar('meta', id)} soma={destino <= mesAtual() ? ev(f.v) || 0 : 0} />
         )}
         {f.k === 'in' && (
-          <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Entrada fixa (repete todo mês, aparece como prevista até você confirmar)
+          <label className="ck">
+            <input type="checkbox" checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Entrada fixa (repete todo mês, aparece como prevista até você confirmar)
           </label>
         )}
         {f.k === 'fixo' && (vale || !(parseInt(f.parcelas) > 1)) && (
-          <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Repete todo mês (aparece como previsto até você anotar)
+          <label className="ck">
+            <input type="checkbox" checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Repete todo mês (aparece como previsto até você anotar)
           </label>
         )}
         {f.k === 'fixo' && !f.d && !f.v && (
@@ -374,7 +374,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, inicio, volta } 
         {!semDetalhes && (
           <div className="mais">
             <button type="button" className="lnk-forte" aria-expanded={maisOpcoes} onClick={() => setMaisOpcoes((m) => !m)}>
-              <Icone n="abaixo" tam={16} className={'ico' + (maisOpcoes ? ' gira-180' : '')} />
+              <Seta fechado={!maisOpcoes} />
               {vale ? 'Dividir com alguém' : 'Parcelar ou dividir com alguém'}
             </button>
             {maisOpcoes && (

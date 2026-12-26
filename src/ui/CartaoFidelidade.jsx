@@ -36,7 +36,7 @@ function Casa({ x, i, bate }) {
         {estado === 'azul' ? <span className={'fid-tinta' + (bate ? ' bate' : '')}><Carimbo i={i} texto={textoCarimbo(m)} /></span> : estado === 'conferir' ? <b>!</b> : estado === 'vazio' ? <i /> : <Icone n="cafe" tam={42} strokeWidth="1.6" />}
       </span>
       <span className="fid-l">
-        <b>{abrev(m)}</b> <span className={v < 0 && valor ? 'neg' : undefined}>{valor ? semCentavos(v) : EMBAIXO[estado] || '\u00a0'}</span>
+        <b>{abrev(m)}</b> <span className={valor ? (v < 0 ? 'neg' : undefined) : EMBAIXO[estado] ? undefined : 'nada'}>{valor ? semCentavos(v) : EMBAIXO[estado] || '\u200b'}</span>
       </span>
     </>
   );

@@ -171,7 +171,17 @@ function Cartoes() {
                 ) : (
                   <b>{c.n}</b>
                 )}
-                {padrao && <span className="bd aj-padrao">padrão</span>}
+                {padrao ? <span className="bd aj-padrao">padrão</span> : (
+                  <button
+                    className="btn sm"
+                    onClick={() => {
+                      S.defCard = c.n;
+                      commit();
+                    }}
+                  >
+                    Tornar padrão
+                  </button>
+                )}
               </div>
               <div className="aj-dias">
                 <label>
@@ -195,17 +205,6 @@ function Cartoes() {
               )}
             </div>
             <div className="ac">
-              {!padrao && (
-                <button
-                  className="btn sm"
-                  onClick={() => {
-                    S.defCard = c.n;
-                    commit();
-                  }}
-                >
-                  Tornar padrão
-                </button>
-              )}
               <button className={'x' + (aberto ? ' on' : '')} title={aberto ? 'Pronto' : 'Editar nome e cor'} aria-label={aberto ? 'Pronto' : 'Editar ' + c.n} onClick={() => setEditando(aberto ? '' : c.n)}>
                 <Icone n={aberto ? 'ok' : 'editar'} />
               </button>
@@ -798,8 +797,8 @@ function SeusDados() {
           </div>
           {app.escolherPastaCopia && <SegundaCopia s={segunda} />}
           <div className="aj-botoes">
-            <button className="btn" onClick={async () => (await app.salvarCopia()) && toast('Cópia salva.')}>Salvar cópia em arquivo…</button>
-            <button className="btn" onClick={() => app.restaurarCopia()}>Restaurar de um arquivo…</button>
+            <button className="btn" onClick={async () => (await app.salvarCopia()) && toast('Cópia salva.')}>Salvar cópia…</button>
+            <button className="btn" onClick={() => app.restaurarCopia()}>Restaurar cópia…</button>
           </div>
           <p className="mu aj-nota">Restaurar troca todos os dados pelos do arquivo. Antes, o app guarda uma cópia do que está agora.</p>
         </>

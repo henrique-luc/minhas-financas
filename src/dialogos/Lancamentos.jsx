@@ -383,8 +383,8 @@ export function DividirComPessoas({ titulo, total, lista, mes, id, jaPagou = [],
         <button className="btn sm" onClick={dividirIgual}>Dividir igual</button>
         {aoRemover && <button className="btn sm" onClick={() => { aoRemover(); sair(); }}>Tirar divisão</button>}
       </div>
-      <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={incluirVoce} onChange={(e) => setIncluirVoce(e.target.checked)} /> Contar você na divisão igual
+      <label className="ck">
+        <input type="checkbox" checked={incluirVoce} onChange={(e) => setIncluirVoce(e.target.checked)} /> Contar você na divisão igual
       </label>
       <AvisoJaPagou m={mes} id={id} partes={comNome.map((r) => ({ w: r.w.trim(), v: Math.round(valorDe(r) * 100) / 100 })).filter((q) => q.v > 0)} ja={ja} onJa={setJa} />
       <b style={{ color: sua < -0.004 ? 'var(--rd)' : 'var(--tx)' }}>{sua < -0.004 ? 'Passou do valor em ' + R(-sua) : 'Sua parte: ' + R(sua)}</b>
