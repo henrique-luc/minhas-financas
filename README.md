@@ -20,7 +20,7 @@ No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execu�
 | `src/paginas/` | Uma página por arquivo: `Mes.jsx`, `Ano.jsx`, `Dividas.jsx`, `Assinaturas.jsx`, `Ajustes.jsx` e `Metas.jsx` (com a lista "Quero comprar"). |
 | `src/dialogos/` | As janelas que abrem por cima (editar lançamento, dividir gasto, assinatura…). |
 | `src/ui/` | Peças da tela usadas em vários lugares (lista de lançamentos, formulário de novo lançamento…). |
-| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês, das assinaturas e do que te devem), `ano.js`, `faturas.js` (em que mês a compra no cartão entra), `dividas.js`, `metas.js`, `entradasFixas.js` e `gastosFixos.js` (o que aparece como previsto), `avisos.js`, `busca.js`, `conta.js` (saldo da conta), `vales.js` (vale alimentação: saldo que diminui a cada compra), `recebidos.js` (o que cada pessoa já pagou do que te deve, e o que falta), `categorias.js` (ícones das categorias: escolha pelo nome e busca), `importar.js` (extratos em OFX e CSV, e o que cada linha é), `lerArquivos.js` e `lerFatura.js` (PDF e print: do arquivo ao texto, e do texto às compras), `ajustes.js` (renomear/juntar pessoas e categorias), `util.js` (datas, dinheiro). |
+| `src/lib/` | A parte sem tela: `store.js` (onde os dados ficam salvos), `calc.js` (contas do mês, das assinaturas e do que te devem), `ano.js`, `faturas.js` (em que mês a compra no cartão entra), `dividas.js`, `metas.js`, `entradasFixas.js` e `gastosFixos.js` (o que aparece como previsto), `avisos.js`, `busca.js`, `conta.js` (saldo da conta), `vales.js` (vale alimentação: saldo que diminui a cada compra), `recebidos.js` (o que cada pessoa já pagou do que te deve, e o que falta), `categorias.js` (ícones das categorias: escolha pelo nome e busca), `novidades.js` (o que mudou em cada versão), `importar.js` (extratos em OFX e CSV, e o que cada linha é), `lerArquivos.js` e `lerFatura.js` (PDF e print: do arquivo ao texto, e do texto às compras), `ajustes.js` (renomear/juntar pessoas e categorias), `util.js` (datas, dinheiro). |
 | `src/config.js` | **Páginas trancadas** ("em breve") e a lista de abas. |
 | `src/estilos.css` | O visual (cores, botões, quadros). |
 | `src/assets/fonts/` | As fontes Fredoka e Inter, embutidas para funcionar sem internet. |
@@ -28,6 +28,7 @@ No PowerShell do Windows, use `npm.cmd` em vez de `npm` (evita o erro de "execu�
 | `main.js` | O "programa" em volta do app: janela, menus, backups, lembrete e atualizações. |
 | `copias.js` | Como as cópias de segurança são gravadas e lidas. |
 | `leitor.js` | Reconhece as letras de um print, num processo separado e sem internet. |
+| `.github/` | O que o GitHub faz sozinho: testar, gerar os instaladores (`workflows/release.yml`) e montar a página de baixar (`pagina/`). |
 | `vite.config.mjs` | Configuração do Vite, que transforma o código de `src/` na pasta `app/`. |
 | `app/` | **Gerada automaticamente** pelo `npm.cmd run build`. Não edite (e ela não vai para o GitHub). |
 | `.github/workflows/release.yml` | Gera os instaladores de Windows e Mac no GitHub e publica a Release. |
@@ -76,7 +77,8 @@ $env:VITE_LIBERAR_TUDO="1"; npm.cmd run dev
 Quem gera e publica os instaladores é o **GitHub**, para Windows e Mac ao mesmo tempo. Você só precisa enviar uma "tag" de versão:
 
 1. Aumente o número da `"version"` no `package.json` (por exemplo, `1.3.0` → `1.3.1`). **Sem aumentar a versão, ninguém é atualizado.**
-2. No PowerShell, na pasta do projeto (troque `1.3.1` pela versão nova, igual à do `package.json`):
+2. Escreva o que mudou em `src/lib/novidades.js`. É o texto da página de baixar; sem ele, os testes falham e a versão não sai.
+3. No PowerShell, na pasta do projeto (troque `1.3.1` pela versão nova, igual à do `package.json`):
    ```
    git add -u
    git add src testes
@@ -86,9 +88,11 @@ Quem gera e publica os instaladores é o **GitHub**, para Windows e Mac ao mesmo
    git push origin main --tags
    ```
    O `git status` mostra o que vai ser enviado. Se você criou um arquivo novo fora de `src/` e `testes/`, acrescente o nome dele com `git add`. Não use `git add .`: ele enviaria também pastas de trabalho, como a `.claude`, e o repositório é público.
-3. Acompanhe em **GitHub → Actions**. Primeiro rodam os testes; depois saem os instaladores. Em poucos minutos a Release aparece em **GitHub → Releases**.
+4. Acompanhe em **GitHub → Actions**. Primeiro rodam os testes; depois saem os instaladores. Em poucos minutos a Release aparece em **GitHub → Releases**, com os botões, os tamanhos e as novidades. A página é montada sozinha: não precisa escrever nada lá.
 
 Se só o instalador do Mac falhar (o GitHub às vezes fica sem máquina Mac), não precisa lançar outra versão: em **GitHub → Actions → Build e Release → Run workflow**, digite a versão (por exemplo, `v1.3.1`), e ele gera só o do Mac.
+
+Para corrigir o texto da página de uma versão que já saiu, mude `src/lib/novidades.js`, envie com `git push origin main` e rode o mesmo **Run workflow** com **Só refazer a página de baixar** marcado.
 
 > Não use o `npm.cmd run publicar` para lançar versões: ele só gera a versão de Windows e pode publicar em duplicidade com o GitHub. Ele continua no `package.json` só como alternativa de emergência.
 

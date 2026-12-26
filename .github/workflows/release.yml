@@ -4,14 +4,21 @@ on:
   push:
     tags:
       - 'v*'
-  # Gera só o instalador do Mac de uma versão que já saiu (quando o GitHub ficou sem máquina Mac):
-  #   gh workflow run release.yml -f versao=v2.17.1
+  # Para uma versão que já saiu:
+  #   só o instalador do Mac (quando o GitHub ficou sem máquina Mac):
+  #     gh workflow run release.yml -f versao=v2.17.1
+  #   só a página de baixar (quando o texto mudou):
+  #     gh workflow run release.yml -f versao=v2.19.0 -f so_pagina=true
   workflow_dispatch:
     inputs:
       versao:
-        description: 'Versão que ficou sem o instalador do Mac (ex.: v2.17.1)'
+        description: 'Versão que já saiu (ex.: v2.17.1)'
         required: true
         type: string
+      so_pagina:
+        description: 'Só refazer a página de baixar, sem gerar o instalador do Mac'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -20,6 +27,7 @@ jobs:
   # Roda os testes e cria a página da versão uma vez só. Antes, Windows e Mac
   # tentavam criá-la ao mesmo tempo e um deles falhava ("already_exists").
   preparar:
+    if: ${{ !inputs.so_pagina }}
     runs-on: ubuntu-latest
     steps:
       - name: Baixar código do repositório
@@ -44,8 +52,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.versao || github.ref_name }}
         run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "${TAG#v}" --notes ""
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Coffree ${TAG#v}" --notes ""
+            # Ainda sem botões: avisa que os instaladores estão saindo. Se falhar, a versão sai do mesmo jeito.
+            node .github/pagina/pagina.mjs "$TAG" --publicar || echo "::warning::A página de espera não saiu."
+          fi
 
   build:
     needs: preparar
@@ -83,3 +94,26 @@ jobs:
           # Sem isto, uma versão que saiu há mais de 2 horas não recebe os arquivos, e sem dar erro
           EP_GH_IGNORE_TIME: true
         run: npx electron-builder --publish always
+
+  # Põe na página os botões dos instaladores que saíram, mesmo que o do Mac tenha falhado
+  pagina:
+    needs: [preparar, build]
+    if: ${{ !cancelled() && (inputs.so_pagina || needs.preparar.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      # O texto e as imagens mais novos, também para uma versão antiga
+      - name: Baixar código do repositório
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Montar a página de baixar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.versao || github.ref_name }}
+        run: node .github/pagina/pagina.mjs "$TAG" --publicar
