@@ -48,6 +48,11 @@ const DESTINOS = {
     irMes(mesAtual());
     destacar('sec-fat');
   },
+  premio: ({ irPara, setTab }) => {
+    irPara(mesAtual());
+    setTab('ano');
+    destacar('sec-fid');
+  },
   ajuda: ({ setTab }) => {
     setTab('cfg');
     destacar('sec-ajuda');

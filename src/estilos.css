@@ -910,7 +910,8 @@ main.pg-str{padding-bottom:120px}
 .ano-kpi dt{color:var(--tinta-suave)}
 .ano-kpi dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ano-kpi dd em{font-style:normal;font-weight:500;color:var(--tinta-suave)}
-@media (max-width:1100px){.ano-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1240px){.ano-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ano-media .btn{margin-top:10px}
 @media (max-width:620px){.ano-kpis{grid-template-columns:1fr}.hero.ano-heroi{grid-template-columns:1fr}.ano-media{text-align:left}}
 /* Duas colunas que terminam na mesma altura (o gráfico do Mês a mês cresce) */
 .ano-duas{display:flex;flex-direction:column}
@@ -1391,7 +1392,7 @@ label.px-dia{cursor:pointer}
 /* ---------- Gastos por dia (cartão de categorias do Mês) ----------
    As cores da torra são as mesmas nos dois temas, sempre sobre a bandeja clara:
    no fundo escuro, o dia mais caro sumiria. */
-.segc.q4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.segc.q4{grid-template-columns:repeat(4,minmax(0,1fr))}.segc.q1{grid-template-columns:minmax(0,1fr)}
 .dia-band{background:#FBF5EC;color:#2A1A12;border:2px solid var(--contorno);border-radius:16px;padding:10px}
 .dia-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;font-size:var(--t-mini);font-weight:600;color:#6B574B;text-align:center;margin-bottom:4px}
 .dia-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px;height:258px}
@@ -1422,6 +1423,31 @@ button.dia.sel:hover{box-shadow:0 0 0 2.5px #FBF5EC,0 0 0 5px #2457D6}
 .segc.q2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cobrar-im{display:block;width:100%;height:auto;border:2px solid var(--contorno);border-radius:16px;background:#F6E7D3}
 @media (max-width:760px){.cobrar{grid-template-columns:minmax(0,1fr)}}
+
+.coa-falta.com-ic{justify-content:flex-start}.coa-falta.com-ic>span{flex:1;min-width:0}.coa-falta>svg{flex:none}.coa-falta b{color:var(--tinta)}
+
+/* ---------- Comanda do ano ---------- */
+.coa-zig.zl{display:none}
+.carp{display:block;width:100%;max-width:32px;overflow:visible;color:var(--tinta-suave)}.carp.azul{color:var(--entrada)}
+.cano p,.prm small,.coa-falta>span{text-wrap:pretty}
+.cano-t{font:600 var(--t-texto)/1.4 var(--f-titulo);color:var(--tinta)}
+.cano-fita{border-top:2px dashed var(--tracejado);padding:12px 0 14px}
+.cano-fita>div{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.cano-fita .coa-selo{width:92px;height:92px;margin:-4px 4px -4px 0}
+.cano-fita ol{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.cano-fita li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font:600 var(--t-mini)/1 var(--f-texto);color:var(--tinta-suave)}
+.cano-marcos{list-style:none;margin:0;padding:0 0 14px}
+.cano-marcos li{display:flex;align-items:center;gap:12px;border-top:2px dashed var(--tracejado);padding:7px 0;line-height:1.35}
+.cano-marcos .bic{width:36px;height:36px;border-radius:10px}
+.cano-marcos small,.cano-marcos b{display:block}.cano-marcos small{font-size:var(--t-apoio);color:var(--tinta-suave)}
+.cano-marcos li>span:last-child{min-width:0;overflow-wrap:anywhere}
+@media (min-width:920px){
+  .coa.larga{max-width:860px}
+  .larga .coa-zig{display:none}.larga .coa-zig.zl{display:block}
+  .cano{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:0 52px}
+  .cano::before{content:"";position:absolute;top:0;bottom:14px;left:calc((100% - 52px)*.4808 + 25px);border-left:2px dashed var(--tracejado)}
+  .cano>div>:first-child{border-top:0;padding-top:2px}
+}
 
 /* ---------- Carimbo e cartão fidelidade (página Ano) ----------
    O cartão é de papel: marrom de um lado e creme do outro, igual nos dois temas. */
@@ -1474,6 +1500,28 @@ button.fid-c:hover .fid-furo{background:#F6E7D3}
   .fid-cheio{right:14px}
   .fid-casas{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* O prêmio: a parte do cartão que se destaca. Papel claro nos dois temas, como o cartão. */
+.fid:has(+.prm){border-bottom:0;border-radius:20px 20px 0 0}
+.prm{position:relative;background:#F6E7D3;border:2.5px solid var(--contorno);border-top:3px dashed #A58F7D;border-radius:0 0 20px 20px;box-shadow:5px 5px 0 var(--sombra)}
+.prm::before,.prm::after{content:"";position:absolute;top:-13px;width:21px;height:21px;border-radius:50%;background:var(--fundo);border:2.5px solid var(--contorno)}
+.prm::before{left:-12px;clip-path:inset(-2px -2px -2px 9.5px)}
+.prm::after{right:-12px;clip-path:inset(-2px 9.5px -2px -2px)}
+.prm-in{--tinta:#2A1A12;--tinta-suave:#6B574B;--contorno:#2A1A12;--sombra:#2A1A12;--superficie:#FFFFFF;--leite:#F6E7D3;--entrada:#2457D6;--fenda:#F6E7D3;display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;min-height:93px;padding:14px 30px 14px 28px;color:var(--tinta)}
+.prm-t{flex:1 1 300px;min-width:0;display:flex;align-items:center;gap:16px}
+.prm-t>div{min-width:0;overflow-wrap:anywhere}
+.prm-ic{flex:none;display:grid;place-items:center;width:52px;height:52px;border:2px solid var(--contorno);border-radius:16px;background:var(--superficie)}
+.prm small{display:block;font-size:var(--t-apoio);color:var(--tinta-suave)}
+.prm h3{margin:0;font:700 var(--t-titulo)/1.3 var(--f-titulo)}
+.prm-furos{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.prm-furos li{display:grid;place-items:center;width:36px;height:36px;border:2px dashed #A58F7D;border-radius:50%;color:#6B574B;font:600 var(--t-apoio)/1 var(--f-titulo)}
+.prm-furos li.ok{border-color:transparent}.prm-furos .carp{width:34px;max-width:none}
+.prm-furos li.fim{border:2px solid var(--contorno);background:var(--superficie);color:var(--tinta)}
+.prm-selo{flex:none;width:88px;height:88px;margin:-10px 0;color:var(--entrada);mix-blend-mode:multiply}
+.prm.usado .prm-selo{color:#8A7565}
+.prm-bt{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.prm-bt .lnk{font-size:var(--t-apoio);min-height:36px}
+.vale-desc.prm-anota{margin:0 0 12px}
 
 /* ---------- Vale: um saldo que diminui a cada compra ---------- */
 .saco{display:block;flex:none}

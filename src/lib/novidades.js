@@ -11,6 +11,15 @@
  */
 export const NOVIDADES = [
   {
+    v: '2.21.0',
+    itens: [
+      { t: 'Prêmio do cartão', d: 'escolha o que você ganha quando juntar os carimbos do ano.', p: 1, ir: 'premio' },
+      { t: 'Comanda do ano', d: 'em janeiro, veja em um papel só como o ano fechou.', p: 1 },
+      { t: 'Só a minha parte', d: 'a comparação com o ano anterior também conta só a sua parte.' },
+      { t: 'Resumo do ano', d: 'os valores não encostam mais na borda dos cartões na janela média.' },
+    ],
+  },
+  {
     v: '2.20.2',
     itens: [
       { t: 'Visual mais certinho', d: 'campos, caixinhas de marcar, dicas e espaços ficaram iguais em todas as janelas.' },

@@ -1,4 +1,5 @@
 // Cartão fidelidade, na página Ano: um carimbo por mês fechado no azul. Contas em src/lib/fidelidade.js.
+// Embaixo dele fica o prêmio que a pessoa escolheu (Premio.jsx).
 // Fica sempre em papel claro, também no tema escuro: a tinta azul sumiria no fundo escuro.
 
 import { useEffect, useState } from 'react';
@@ -10,6 +11,7 @@ import { Comanda, textoCarimbo } from './Coado.jsx';
 import { useUI } from './contexto.jsx';
 import { Carimbo } from './Carimbo.jsx';
 import Icone, { GraoCofre } from './Icone.jsx';
+import { ValeDoPremio } from './Premio.jsx';
 
 const abrev = (m) => nomeMes(m).slice(0, 3).toLowerCase();
 const semCentavos = (v) => (v < 0 ? '−' : '+') + ' ' + Math.abs(Math.round(v)).toLocaleString('pt-BR');
@@ -73,6 +75,7 @@ export function CartaoFidelidade({ y }) {
           {c.meses.map((x, i) => <Casa key={x.m} x={x} i={i} bate={x.m > vistoAte} />)}
         </div>
       </section>
+      <ValeDoPremio y={y} cartao={c} />
     </div>
   );
 }

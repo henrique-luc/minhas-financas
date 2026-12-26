@@ -102,7 +102,8 @@ export function painelAno(y, meu) {
 
   // Médias e comparação com o ano anterior
   const base = mesesDaMedia(r.meses);
-  const ant = resumoAno(String(+y - 1));
+  const antTudo = resumoAno(String(+y - 1));
+  const ant = meu ? soMinha(antTudo) : antTudo; // a mesma parte dos dois lados
   const baseAnt = mesesDaMedia(ant.meses);
   const med = { ent: media(base, 'ent'), gastos: media(base, 'gastos'), res: media(base, 'res'), inv: media(base, 'inv') };
   const medAnt = baseAnt.length

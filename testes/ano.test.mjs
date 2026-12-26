@@ -119,6 +119,16 @@ test('só a minha parte: tira o que era dos outros, e o que sobrou não muda', (
   assert.deepEqual(p.meses.slice(0, 2).map((x) => [x.ent, x.gastos, x.estado]), [[3000, 1100, 'azul'], [3000, 0, 'azul']]);
 });
 
+test('só a minha parte: o ano anterior também entra só com a sua parte', () => {
+  hojeE('2026-04-15');
+  const meses = (y) => [tx('in', 3000, y + '-01-05'), tx('var', 1000, y + '-01-10', { c: 'Mercado', os: [{ w: 'Ana', v: 400 }] })];
+  dados({ tx: [...meses('2025'), ...meses('2026')] });
+  const p = painelAno('2026', true);
+  assert.deepEqual([p.med.gastos, p.medAnt.gastos, p.cats[0].med, p.cats[0].medAnt], [600, 600, 600, 600]);
+  const t = painelAno('2026');
+  assert.deepEqual([t.med.gastos, t.medAnt.gastos, t.cats[0].medAnt], [1000, 1000, 1000]);
+});
+
 test('ano sem nada dividido: os dois jeitos dão no mesmo', () => {
   hojeE('2026-04-15');
   dados({ tx: [tx('in', 3000, '2026-01-05'), tx('var', 100, '2026-01-10')] });

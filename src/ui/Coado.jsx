@@ -1,22 +1,24 @@
 // A xícara do mês em palavras e a comanda. No mês fechado ("mês coado") ela abre sozinha
 // uma vez, quando o mês vira; no mês em aberto mostra o que ainda falta. As contas ficam em
-// src/lib/coado.js e os desenhos em Cafe.jsx.
+// src/lib/coado.js, os desenhos em Cafe.jsx e o papel em Papel.jsx. Em dezembro ela leva à
+// comanda do ano (ComandaAno.jsx).
 
-import { useRef } from 'react';
 import { save } from '../lib/store.js';
 import { comanda, comandaAberta, pctTexto, verComanda } from '../lib/coado.js';
+import { temComandaDoAno } from '../lib/comandaAno.js';
 import { numeroDoCarimbo } from '../lib/fidelidade.js';
 import { R, hoje, mesAtual, nomeMes } from '../lib/util.js';
 import { Coador, XicaraMes } from './Cafe.jsx';
 import { Carimbo } from './Carimbo.jsx';
 import { useUI } from './contexto.jsx';
-import { useTecladoDaJanela } from './teclado.js';
+import { ComandaAno } from './ComandaAno.jsx';
+import { Movimento, Papel } from './Papel.jsx';
+import { PremioLiberado, faltaParaOPremio, irAoCartao } from './Premio.jsx';
 
 const mesMin = (m) => nomeMes(m).toLowerCase();
 
 /** O que vai escrito em volta do carimbo do mês */
 export const textoCarimbo = (m) => 'NO AZUL • ' + nomeMes(m).slice(0, 3).toUpperCase() + ' ' + m.slice(0, 4) + ' • NO AZUL •';
-const menos = (v) => (v > 0.004 ? '− ' : '') + R(v);
 
 /** "Restam 38% do que entrou." x = xicaraDoMes(ym). Frases curtas: no Mês cabem em uma linha. */
 export function FraseXicara({ x, ym }) {
@@ -74,63 +76,6 @@ function Fecho({ x }) {
   );
 }
 
-function Linha({ nome, sub, valor, classe }) {
-  return (
-    <div className="coa-l">
-      <span><b>{nome}</b>{sub && <small>{sub}</small>}</span>
-      <span className={classe}>{valor}</span>
-    </div>
-  );
-}
-
-const DENTES = 23;
-const ZIGUE = 'M1.25 0' + Array.from({ length: DENTES }, (_, i) => {
-  const p = 457.5 / DENTES;
-  return `L${(1.25 + p * (i + 0.5)).toFixed(1)} 12L${(1.25 + p * (i + 1)).toFixed(1)} 0`;
-}).join('');
-
-/** O papel da comanda: o desenho e o título em cima, a borda rasgada embaixo. Esc fecha. */
-function Papel({ nome, desenho, sub, sozinha, sair, children }) {
-  const caixa = useRef(null);
-  useTecladoDaJanela(caixa, sair);
-  return (
-    <div className={'ov coa-ov' + (sozinha ? ' sozinha' : '')}>
-      <div className="coa" role="dialog" aria-modal="true" aria-label={'Comanda: ' + nome} tabIndex={-1} ref={caixa}>
-        <div className="coa-pap">
-          <div className="coa-top">
-            {desenho}
-            <div>
-              <p>Comanda do mês</p>
-              <h2>{nome}</h2>
-              <p>{sub}</p>
-            </div>
-          </div>
-          {children}
-        </div>
-        <svg className="coa-zig" viewBox="0 0 460 16" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path d={ZIGUE + 'V-2H1.25z'} fill="var(--superficie)" />
-          <path d={ZIGUE} fill="none" stroke="var(--contorno)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-      </div>
-    </div>
-  );
-}
-
-/** Entrou, voltou, saiu e guardou: iguais na comanda fechada e na aberta */
-function Movimento({ x }) {
-  const partes = x.dividas > 0.004 ? (x.gastos > 0.004 ? 'gastos ' + R(x.gastos) + ' e dívidas ' + R(x.dividas) : 'só dívidas') : '';
-  const comNome = (x.metas || []).filter(Boolean);
-  const paraOnde = !comNome.length ? '' : x.metas.length === 1 ? 'na meta ' + comNome[0] : comNome.length === 1 ? 'na meta ' + comNome[0] + ' e fora das metas' : 'em ' + comNome.length + ' metas';
-  return (
-    <>
-      <Linha nome="Entrou" valor={R(x.entrou)} classe="ent" />
-      {x.voltou > 0.004 && <Linha nome="Voltou das metas" valor={R(x.voltou)} classe="ent" />}
-      <Linha nome="Saiu" sub={[x.faturas > 0.004 ? 'com ' + R(x.faturas) + ' de faturas em aberto' : partes, x.vale > 0.004 && 'sem os ' + R(x.vale) + ' do vale'].filter(Boolean).join(', ')} valor={menos(x.saiu)} />
-      {x.guardou > 0.004 && <Linha nome="Guardou" sub={paraOnde} valor={menos(x.guardou)} />}
-    </>
-  );
-}
-
 /** sozinha: abriu sem ninguém pedir, na virada do mês (os botões levam para o mês novo ou para o que fechou) */
 export function Comanda({ m, sozinha }) {
   return m < mesAtual() ? <Fechada m={m} sozinha={sozinha} /> : <Aberta m={m} />;
@@ -173,7 +118,8 @@ function Aberta({ m }) {
 
 /** O mês coado: como ele fechou */
 function Fechada({ m, sozinha }) {
-  const { fechar, irMes, irPara, tab, setTab } = useUI();
+  const ui = useUI();
+  const { abrir, fechar, irMes, tab } = ui;
   const x = comanda(m);
   if (!x) return null;
   const sair = () => {
@@ -190,11 +136,16 @@ function Fechada({ m, sozinha }) {
   };
   const verCartao = () => {
     sair();
-    irPara(m);
-    setTab('ano');
-    setTimeout(() => document.getElementById('sec-fid')?.scrollIntoView({ block: 'center' }), 60);
+    irAoCartao(ui, m);
   };
   const n = x.selo ? numeroDoCarimbo(m) : 0;
+  const y = m.slice(0, 4);
+  const fechouAno = m.slice(5) === '12' && temComandaDoAno(y);
+  const verAno = () => {
+    verComanda(m);
+    save();
+    abrir(<ComandaAno y={y} virada={sozinha} />);
+  };
   return (
     <Papel nome={nomeMes(m) + ' coado'} desenho={<Coador pct={x.xicara.pct} modo={x.xicara.modo} />} sub={azul ? 'Veja como o mês fechou.' : 'Mês novo, xícara nova.'} sozinha={sozinha} sair={sair}>
       <Movimento x={x} />
@@ -206,11 +157,12 @@ function Fechada({ m, sozinha }) {
         <p><Fecho x={x} /></p>
         {n > 0 && (
           <p className="coa-car">
-            {n === 12 ? <b>Cartão de {m.slice(0, 4)} completo!</b> : <><b>{n}º carimbo</b> do cartão de {m.slice(0, 4)}.</>}
+            {n === 12 ? <b>Cartão de {y} completo!</b> : <><b>{n}º carimbo</b> do cartão de {y}.</>}{faltaParaOPremio(y, n)}
             {tab !== 'ano' && <>{' '}<button type="button" className="lnk" onClick={verCartao}>Ver o cartão</button></>}
           </p>
         )}
       </div>
+      <PremioLiberado y={y} n={n} ver={verCartao} />
       {x.falta.length > 0 && (
         <div className="coa-falta">
           <span><b>Falta confirmar:</b> {nomes(x.falta)}, {R(x.falta.reduce((s, p) => s + p.v, 0))}. O número ainda pode mudar.</span>
@@ -220,11 +172,15 @@ function Fechada({ m, sozinha }) {
       <div className="coa-bt">
         {sozinha ? (
           <>
-            <button type="button" className="btn pri" onClick={() => ir(mesAtual())}>Começar {mesMin(mesAtual())}</button>
-            <button type="button" className="btn" onClick={() => ir(m)}>Ver {mesMin(m)}</button>
+            {fechouAno && <button type="button" className="btn pri" onClick={verAno}>Ver como {y} fechou</button>}
+            <button type="button" className={'btn' + (fechouAno ? '' : ' pri')} onClick={() => ir(mesAtual())}>Começar {mesMin(mesAtual())}</button>
+            {!fechouAno && <button type="button" className="btn" onClick={() => ir(m)}>Ver {mesMin(m)}</button>}
           </>
         ) : (
-          <button type="button" className="btn" onClick={sair}>Fechar</button>
+          <>
+            <button type="button" className="btn" onClick={sair}>Fechar</button>
+            {fechouAno && <button type="button" className="btn" onClick={verAno}>Ver como {y} fechou</button>}
+          </>
         )}
       </div>
     </Papel>

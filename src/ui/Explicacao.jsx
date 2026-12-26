@@ -18,7 +18,7 @@ export const PONTOS = {
   ano: [
     ['ano', 'Médias', 'Quanto entra, sai e sobra por mês.'],
     ['proximo', 'Comparação', 'O que subiu ou caiu em relação ao ano anterior.'],
-    ['carimbo', 'Cartão fidelidade', 'Cada mês fechado no azul ganha um carimbo.'],
+    ['carimbo', 'Cartão fidelidade', 'Cada mês no azul ganha um carimbo. Junte e ganhe o prêmio que você escolher.'],
   ],
   metas: [
     ['metas', 'Um pote para cada meta', 'Os grãos enchem conforme você guarda.'],

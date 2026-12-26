@@ -1,5 +1,6 @@
 // O carimbo de "mês no azul": anel com a data em volta e o grão no meio, com falhas de tinta.
-// O mesmo na comanda do mês e no cartão fidelidade. A cor é a do texto (currentColor).
+// O mesmo na comanda do mês e no cartão fidelidade; o pequeno, na comanda do ano e no prêmio.
+// A cor é a do texto (currentColor).
 
 import { useId } from 'react';
 
@@ -45,6 +46,23 @@ export function Carimbo({ texto, i = 0, junto, rotulo }) {
         </text>
         <ellipse cx="60" cy="60" rx="15.5" ry="21.9" transform="rotate(28 60 60)" fill="currentColor" stroke="none" />
       </g>
+    </svg>
+  );
+}
+
+/** O carimbo pequeno, sem letras. estado: 'azul' (carimbado), 'vazio' (mês sem uso: um traço) ou outro (furo tracejado) */
+export function CarimboPequeno({ estado, i = 0 }) {
+  return (
+    <svg className={'carp' + (estado === 'azul' ? ' azul' : '')} viewBox="0 0 32 32" aria-hidden="true" focusable="false" style={estado === 'azul' ? { transform: `rotate(${GIRO[i % 12]}deg)` } : undefined}>
+      {estado === 'vazio' && <path d="M12 16h8" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />}
+      {estado !== 'vazio' && estado !== 'azul' && <circle cx="16" cy="16" r="13.8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="4 3.5" />}
+      {estado === 'azul' && (
+        <>
+          <circle cx="16" cy="16" r="13.8" fill="none" stroke="currentColor" strokeWidth="2.4" />
+          <ellipse cx="16" cy="16" rx="6" ry="8.6" transform="rotate(28 16 16)" fill="currentColor" />
+          <path d="M18.2 9.7C13.6 13.8 17.6 18 12.9 22.3" fill="none" stroke="var(--fenda, var(--superficie))" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
     </svg>
   );
 }

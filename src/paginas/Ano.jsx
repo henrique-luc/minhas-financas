@@ -7,10 +7,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { painelAno, variacao } from '../lib/ano.js';
+import { temComandaDoAno } from '../lib/comandaAno.js';
 import { MN, R, ev, lbl, letraSobre, mesAtual, valorCampo } from '../lib/util.js';
 import { useUI } from '../ui/contexto.jsx';
 import { TelaVazia, Vazio } from '../ui/comuns.jsx';
 import { CartaoFidelidade } from '../ui/CartaoFidelidade.jsx';
+import { ComandaAno } from '../ui/ComandaAno.jsx';
 import Icone from '../ui/Icone.jsx';
 import { IconeCategoria } from '../ui/IconeCategoria.jsx';
 
@@ -80,8 +82,9 @@ function Var({ agora, antes, bomSubir }) {
   );
 }
 
-/** Topo laranja: quanto sobrou e a média por mês */
+/** Topo laranja: quanto sobrou, a média por mês e, no ano que já fechou, a comanda */
 function Heroi({ p, y }) {
+  const { abrir } = useUI();
   const anoAtual = y === mesAtual().slice(0, 4);
   const ficou = p.sobra + p.inv - p.ret; // o que foi tirado das metas já está na sobra
   return (
@@ -107,6 +110,7 @@ function Heroi({ p, y }) {
               em {+y - 1}: {Rc(p.medAnt.res)} por mês <Var agora={p.med.res} antes={p.medAnt.res} bomSubir />
             </div>
           )}
+          {temComandaDoAno(y) && <button type="button" className="btn sm" onClick={() => abrir(<ComandaAno y={y} />)}>Ver comanda</button>}
         </div>
       )}
     </section>
