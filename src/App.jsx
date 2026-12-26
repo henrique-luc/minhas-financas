@@ -9,6 +9,7 @@ import { mesParaCoar } from './lib/coado.js';
 import { verCarimbos } from './lib/fidelidade.js';
 import { candidatosARepetir } from './lib/gastosFixos.js';
 import { levarDescontos } from './lib/recebidos.js';
+import { comecar, jaExplicou, reverPassos, saudacao, seExplica } from './lib/tutorial.js';
 import { ABAS, PAGINAS_BLOQUEADAS } from './config.js';
 import { Dialogo, ProvedorUI, useUI } from './ui/contexto.jsx';
 import Icone, { GraoCofre } from './ui/Icone.jsx';
@@ -16,8 +17,11 @@ import Abertura from './ui/Abertura.jsx';
 import Atualizacao from './ui/Atualizacao.jsx';
 import AvisoCopia from './ui/AvisoCopia.jsx';
 import AvisoSalvar from './ui/AvisoSalvar.jsx';
+import { Explicacao } from './ui/Explicacao.jsx';
+import { QuadroDeNovidades, TodasNovidades } from './ui/Novidades.jsx';
 import { QuaisRepetem } from './ui/Previstos.jsx';
 import Recuperar from './ui/Recuperar.jsx';
+import { BoasVindas } from './ui/Tutorial.jsx';
 import { useSegundaCopia } from './lib/segundaCopia.js';
 import { Comanda } from './ui/Coado.jsx';
 import Mes from './paginas/Mes.jsx';
@@ -42,7 +46,7 @@ export default function App() {
 
 function Tela() {
   useDados(); // redesenha quando os dados mudam
-  const { tab, dialogo, aviso, desfazer, abrir } = useUI();
+  const { tab, dialogo, aviso, desfazer, abrir, explica, setExplica, irMes, toast } = useUI();
   const Pagina = PAGINAS[tab];
 
   useEffect(() => {
@@ -68,7 +72,8 @@ function Tela() {
     if (levarDescontos()) commit();
   }, [voltou]);
 
-  // Uma janela de cada vez, depois da pergunta acima: quais dos gastos fixos já anotados se
+  // Uma janela de cada vez, depois da pergunta acima: as boas-vindas de quem abre o app pela
+  // primeira vez, quais dos gastos fixos já anotados se
   // repetem todo mês (uma vez só) e, na virada do mês, a comanda do mês que fechou.
   const perguntou = useRef(false);
   const abrindo = useRef(false);
@@ -82,6 +87,11 @@ function Tela() {
       abrindo.current = true;
       abrir(janela);
     };
+    if (comecar()) {
+      commit();
+      mostrar(<BoasVindas />);
+      return;
+    }
     if (!S.gasPerg && !perguntou.current) {
       perguntou.current = true;
       if (candidatosARepetir().length) {
@@ -97,6 +107,44 @@ function Tela() {
     if (m) mostrar(<Comanda m={m} sozinha />);
     else if (S.coado !== antes) save();
   }, [abrir, dialogo, voltou]);
+
+  // Cada página se explica na primeira visita: saiu dela, já foi.
+  const explicando = explica === tab || seExplica(tab);
+  const anterior = useRef(tab);
+  useEffect(() => {
+    const p = anterior.current;
+    anterior.current = tab;
+    if (p === tab || !seExplica(p)) return;
+    jaExplicou(p);
+    save();
+  }, [tab]);
+  const fecharExplicacao = () => {
+    setExplica('');
+    if (!seExplica(tab)) return;
+    jaExplicou(tab);
+    commit();
+  };
+
+  // Menu Ajuda do programa: "Primeiros passos" e "Novidades"
+  const pedirAjuda = useRef(null);
+  pedirAjuda.current = (qual) => {
+    if (dialogo) {
+      toast('Feche esta janela antes de abrir a ajuda.');
+      return;
+    }
+    if (qual === 'novidades') {
+      abrir(<TodasNovidades />);
+      return;
+    }
+    reverPassos();
+    commit();
+    irMes(mesAtual());
+    window.scrollTo(0, 0);
+  };
+  useEffect(() => {
+    const ponte = window.coffree;
+    return ponte && ponte.aoPedirAjuda ? ponte.aoPedirAjuda((qual) => pedirAjuda.current(qual)) : undefined;
+  }, []);
 
   // Tema "sistema": redesenha quando o Windows/Mac troca entre claro e escuro.
   const [, redesenhar] = useReducer((x) => x + 1, 0);
@@ -114,7 +162,8 @@ function Tela() {
     <div className={'app' + (S.menuMin ? ' mini' : '')}>
       <Lateral />
       <main className={'pg-' + tab}>
-        <Cabecalho />
+        <Cabecalho explicando={explicando} aoExplicar={() => (explicando ? fecharExplicacao() : setExplica(tab))} />
+        {explicando && <Explicacao pagina={tab} fechar={fecharExplicacao} />}
         <div id="app"><Pagina /></div>
       </main>
       <div id="dlg">{dialogo}</div>
@@ -126,6 +175,7 @@ function Tela() {
       <div className="cantinho">
         <AvisoSalvar />
         <AvisoCopia />
+        <QuadroDeNovidades />
         <Atualizacao />
       </div>
       <Abertura />
@@ -190,17 +240,20 @@ function Lateral() {
 }
 
 const TITULOS = { mes: 'Seu mês', prox: 'Próximos meses', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas' };
-const SAUDACAO = { mes: 'Oi! Café na mão? Então vamos ao mês.', prox: 'O que já dá para saber daqui para a frente.' };
 
-/** Título da página e, quando faz sentido, a troca de mês/ano. */
-function Cabecalho() {
+/** Título da página, com o "?" que explica o que ela faz, e, quando faz sentido, a troca de mês/ano. */
+function Cabecalho({ explicando, aoExplicar }) {
   const { tab, mv, proxN, setProxN } = useUI();
   const ano = tab === 'ano';
+  const frase = tab === 'mes' ? saudacao() : tab === 'prox' ? 'O que já dá para saber daqui para a frente.' : '';
   return (
     <div className="cab">
       <div>
-        <h1>{TITULOS[tab]}</h1>
-        {SAUDACAO[tab] && <p>{SAUDACAO[tab]}</p>}
+        <div className="cab-t">
+          <h1>{TITULOS[tab]}</h1>
+          <button type="button" className="cab-aj" aria-label="O que esta página faz" title="O que esta página faz" aria-expanded={explicando} onClick={aoExplicar}>?</button>
+        </div>
+        {frase && <p>{frase}</p>}
       </div>
       {tab === 'prox' && (
         <div className="segc px-seg" role="group" aria-label="Período">

@@ -46,6 +46,9 @@ const CAMINHOS = {
   entrada: <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14" />,
   saida: <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 20h14" />,
   guardado: <><ellipse cx="12" cy="12" rx="5.5" ry="8.5" transform="rotate(30 12 12)" /><path d="M14 8.6l-4 6.8" /></>,
+  // Tutorial
+  pessoas: <><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19.5c.4-3.4 2.8-5.4 6-5.4s5.6 2 6 5.4M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.6c2 .7 3.2 2.4 3.5 4.9" /></>,
+  carimbo: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12.3l2.5 2.5 4.6-5" /></>,
   cafe: <><path d="M5 10h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" /><path d="M16 11.5h1.5a2.5 2.5 0 0 1 0 5H16M9 3.5c-1 1.4 1 2.4 0 4M12.5 3.5c-1 1.4 1 2.4 0 4" /></>,
 };
 

@@ -11,6 +11,7 @@ import {
 } from '../lib/ajustes.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { definirIcone, iconeDe } from '../lib/categorias.js';
+import { explicarDeNovo, reverPassos } from '../lib/tutorial.js';
 import { copiarTexto } from '../ui/comuns.jsx';
 import { EscolherIcone } from '../ui/EscolherIcone.jsx';
 import { IconeCategoria } from '../ui/IconeCategoria.jsx';
@@ -18,6 +19,7 @@ import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
 import { EditarVale, NovoCartao, Paleta } from '../dialogos/Cartoes.jsx';
 import { CorrigirVale } from '../dialogos/Vale.jsx';
 import Icone from '../ui/Icone.jsx';
+import { TodasNovidades } from '../ui/Novidades.jsx';
 import { useFalhaCopia } from '../ui/AvisoCopia.jsx';
 import { useSegundaCopia } from '../lib/segundaCopia.js';
 
@@ -43,6 +45,7 @@ export default function Ajustes() {
             <SaldoBanco />
             <Lembrete />
             <SeusDados />
+            <Ajuda />
             <Sobre />
           </div>
         </div>
@@ -827,6 +830,37 @@ function SeusDados() {
   );
 }
 
+/** O tutorial e as novidades, para ver de novo (também no menu Ajuda do programa) */
+function Ajuda() {
+  const { abrir, irMes, toast } = useUI();
+  const passos = () => {
+    reverPassos();
+    commit();
+    irMes(mesAtual());
+    window.scrollTo(0, 0);
+  };
+  const paginas = () => {
+    explicarDeNovo('cfg');
+    commit();
+    toast('Cada página vai se explicar quando você abrir.');
+  };
+  return (
+    <section className="sec" id="sec-ajuda" aria-label="Ajuda">
+      <h2>Ajuda</h2>
+      {[
+        ['Primeiros passos', 'as cinco etapas do começo', 'Abrir', passos],
+        ['Explicação das páginas', 'volta a aparecer uma vez em cada uma', 'Mostrar', paginas],
+        ['Novidades', 'o que mudou em cada versão', 'Ver', () => abrir(<TodasNovidades />)],
+      ].map(([nome, texto, bt, acao]) => (
+        <div key={nome} className="aj-aj">
+          <span><b>{nome}</b><small className="mu">{texto}</small></span>
+          <button type="button" className="btn sm" aria-label={bt + ': ' + nome} onClick={acao}>{bt}</button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function Sobre() {
   const info = useInfoApp();
   const versao = (info && info.versao) || VERSAO;
@@ -860,7 +894,7 @@ function CopiarBackup() {
   );
 }
 
-function RestaurarBackup() {
+export function RestaurarBackup() {
   const { fechar, toast } = useUI();
   const [texto, setTexto] = useState('');
   const naoLeu = 'Não foi possível ler esse backup. Confira se o texto foi colado inteiro, do começo ao fim. Ih, derramou. Tenta de novo?';

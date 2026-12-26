@@ -11,8 +11,8 @@ import { useUI } from '../ui/contexto.jsx';
 import { TelaVazia } from '../ui/comuns.jsx';
 import Icone from '../ui/Icone.jsx';
 import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
-import { NovoLancamento } from '../ui/NovoLancamento.jsx';
 import { QuaisRepetem } from '../ui/Previstos.jsx';
+import { ContasQueSeRepetem } from '../dialogos/ContasQueSeRepetem.jsx';
 import { GastoQueVem } from '../dialogos/GastoQueVem.jsx';
 import { FormDivida } from './Dividas.jsx';
 
@@ -53,8 +53,8 @@ function Vazia() {
     <TelaVazia
       sozinha
       titulo="Ainda não dá para ver longe"
-      botao={temContas ? 'Escolher o que se repete' : 'Novo lançamento'}
-      aoClicar={() => abrir(temContas ? <QuaisRepetem /> : <NovoLancamento tipo="in" />)}
+      botao={temContas ? 'Escolher o que se repete' : 'Marcar contas que se repetem'}
+      aoClicar={() => abrir(temContas ? <QuaisRepetem /> : <ContasQueSeRepetem />)}
     >
       Diga o que se repete todo mês, como salário e aluguel, e a previsão aparece aqui.
     </TelaVazia>

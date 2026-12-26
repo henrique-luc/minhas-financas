@@ -23,6 +23,7 @@ import { mesSugerido } from '../lib/faturas.js';
 import { incluirNoPagamento } from '../lib/recebidos.js';
 import { MesDestino } from './MesDestino.jsx';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
+import { ContasQueSeRepetem } from '../dialogos/ContasQueSeRepetem.jsx';
 import { DicaVale, ValeNaoCobre, avisoPartes, faltaNoVale } from '../dialogos/Vale.jsx';
 import { anotarEmPartes, ehVale, vdDaCompra } from '../lib/vales.js';
 import { anotarEstorno, lerEstorno } from '../lib/estornos.js';
@@ -123,13 +124,13 @@ function formInicial(ym) {
  * tipo: já abre nesse tipo. meta: id da meta escolhida em "Guardar" (da página Metas, sempre no mês atual).
  * pay: já abre com essa forma de pagamento (do extrato do vale ou da fatura). mes: em vez do mês que está na
  * tela; dt: em vez do dia de hoje, um dia de compra desse mês (a fatura de dezembro tem compras de novembro).
- * volta: o que abrir depois de anotar. Com meta, só se foi mesmo para ela; sem meta, também ao cancelar.
+ * inicio: campos já preenchidos ({ d, fixa… }). volta: o que abrir depois de anotar. Com meta, só se foi mesmo para ela; sem meta, também ao cancelar.
  */
-export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, volta } = {}) {
+export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, inicio, volta } = {}) {
   const { ym: ymTela, setTab, toast, abrir, fechar } = useUI();
   const ym = meta ? mesAtual() : mes || ymTela;
   const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo && !pay ? rascunho.f : {
-    ...formInicial(ym), ...(tipo ? { k: tipo } : {}), ...(meta ? { meta } : {}), ...(pay ? { pay } : {}),
+    ...formInicial(ym), ...(tipo ? { k: tipo } : {}), ...(meta ? { meta } : {}), ...(pay ? { pay } : {}), ...inicio,
     ...(dia ? { dt: dia, mes: mesSugerido('var', pay, dia) === ym ? '' : ym } : {}),
   }));
   const [maisOpcoes, setMaisOpcoes] = useState(() => !!(f.parcelas || f.divisao.length));
@@ -315,7 +316,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, volta } = {}) {
         {f.k !== 'divpag' && f.k !== 'est' && (
           <label className="fl">
             Descrição
-            <input autoFocus placeholder={f.k === 'in' ? 'Ex.: salário' : f.k === 'inv' ? (acharMeta(f.meta) ? 'Onde guardou? Ex.: poupança' : 'Ex.: poupança, Tesouro Selic') : 'O que foi? Ex.: mercado'} value={f.d} onChange={(e) => mudar('d', e.target.value)} />
+            <input autoFocus={!(inicio && inicio.d)} placeholder={f.k === 'in' ? 'Ex.: salário' : f.k === 'inv' ? (acharMeta(f.meta) ? 'Onde guardou? Ex.: poupança' : 'Ex.: poupança, Tesouro Selic') : 'O que foi? Ex.: mercado'} value={f.d} onChange={(e) => mudar('d', e.target.value)} />
           </label>
         )}
         {f.k !== 'est' && <div className="dupla">
@@ -323,7 +324,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, volta } = {}) {
             Valor
             <input
               inputMode="text"
-              autoFocus={f.k === 'divpag'}
+              autoFocus={f.k === 'divpag' || !!(inicio && inicio.d)}
               placeholder="R$ 0,00"
               value={f.v}
               onChange={(e) => mudar('v', e.target.value)}
@@ -366,6 +367,9 @@ export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, volta } = {}) {
           <label className="fl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={f.fixa} onChange={(e) => mudar('fixa', e.target.checked)} /> Repete todo mês (aparece como previsto até você anotar)
           </label>
+        )}
+        {f.k === 'fixo' && !f.d && !f.v && (
+          <p className="mu" style={{ margin: '0 0 10px' }}>Tem várias? <button type="button" className="lnk" onClick={() => abrir(<ContasQueSeRepetem />)}>Marcar aluguel, luz e outras de uma vez</button></p>
         )}
         {!semDetalhes && (
           <div className="mais">

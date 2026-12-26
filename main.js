@@ -312,6 +312,7 @@ function motivoDoErro(erro) {
 // antiga grava financas-ultimo.json; só que a nova o troca 15 s depois de abrir.
 // Por isso, na primeira vez que uma versão abre, ele é guardado com outro nome:
 //  - financas-antes-da-X.Y.Z-AAAA-MM-DD.json (guardamos as 10 mais recentes).
+let versaoAnterior = ""; // de qual versão veio, quando esta abre pela primeira vez (para o quadro de novidades)
 function guardarCopiaDaVersaoAnterior() {
   const versao = app.getVersion();
   const marca = path.join(app.getPath("userData"), "ultima-versao.txt");
@@ -322,6 +323,7 @@ function guardarCopiaDaVersaoAnterior() {
     // primeira vez que o app anota a versão
   }
   if (anterior === versao) return;
+  versaoAnterior = anterior;
 
   const pasta = pastaBackups();
   const ultimo = path.join(pasta, "financas-ultimo.json");
@@ -502,7 +504,7 @@ ipcMain.handle("info-app", () => {
   } catch {
     // sem pasta ainda
   }
-  return { versao: app.getVersion(), instalado: app.isPackaged, ultimaCopia, copias, falhaCopia, segunda: infoSegunda(), lembrete: process.platform === "win32" ? lerLembrete().dias : null };
+  return { versao: app.getVersion(), anterior: versaoAnterior, instalado: app.isPackaged, ultimaCopia, copias, falhaCopia, segunda: infoSegunda(), lembrete: process.platform === "win32" ? lerLembrete().dias : null };
 });
 ipcMain.handle("salvar-copia", async () => {
   try {
@@ -630,6 +632,8 @@ ipcMain.handle("imagem-copiada", async () => {
 // ---------------------------------------------------------------------------
 // Menu
 // ---------------------------------------------------------------------------
+const pedirAjuda = (qual) => janela && janela.webContents.send("abrir-ajuda", qual);
+
 function montarMenu() {
   const modelo = [
     {
@@ -668,6 +672,9 @@ function montarMenu() {
     {
       label: "Ajuda",
       submenu: [
+        { label: "Primeiros passos", click: () => pedirAjuda("passos") },
+        { label: "Novidades", click: () => pedirAjuda("novidades") },
+        { type: "separator" },
         { label: "Verificar atualizações", click: verificarManual },
         {
           label: "Sobre",

@@ -43,6 +43,14 @@ export function apagarGastoQueVem(id) {
   S.gasFixos = (S.gasFixos || []).filter((e) => e.id !== id);
 }
 
+/** Já existe uma conta com esse nome que se repete todo mês? */
+export const contaRepete = (nome) => (S.gasFixos || []).some((e) => !e.so && (!e.fim || e.fim >= mesAtual()) && norm(e.d) === norm(nome));
+
+/** Contas que se repetem, criadas de uma vez (sem lançar nada): l = [{ d, v, dia, c, pay }], previstas do mês ini em diante */
+export function criarContas(l, ini) {
+  S.gasFixos = (S.gasFixos || []).concat(l.map(({ d, v, dia, c, pay }) => ({ id: uid(), ini, d, v, dia, c, pay })));
+}
+
 /** O último lançamento desse gasto fixo antes do mês m (sem m: o último de todos) */
 function ultimo(id, m) {
   return S.tx.filter((t) => t.ef === id && (!m || mesDe(t) < m)).reduce((a, t) => (!a || mesDe(t) >= mesDe(a) ? t : a), null);

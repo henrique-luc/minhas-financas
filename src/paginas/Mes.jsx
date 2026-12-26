@@ -11,6 +11,7 @@ import { pagar } from '../lib/dividas.js';
 import { desfazerPagamento } from '../lib/recebidos.js';
 import { dividasAPagar } from '../lib/previsao.js';
 import { comanda, comandaAberta, sobraDoMes, xicaraDoMes } from '../lib/coado.js';
+import { emPassos } from '../lib/tutorial.js';
 import { limiteDe, limitesDoMes, situacaoLimite, totaisPorCategoria } from '../lib/limites.js';
 import { acharVale, doBolso } from '../lib/vales.js';
 import { useUI } from '../ui/contexto.jsx';
@@ -31,6 +32,7 @@ import { Fatura, venceTexto } from '../dialogos/Fatura.jsx';
 import Icone from '../ui/Icone.jsx';
 import { IconeCategoria } from '../ui/IconeCategoria.jsx';
 import { Jornada } from '../ui/Jornada.jsx';
+import { PrimeirosPassos } from '../ui/Tutorial.jsx';
 import { gastosPorDia } from '../lib/dias.js';
 import { GastosPorDia } from '../ui/Dias.jsx';
 import { Vales } from '../ui/Vales.jsx';
@@ -71,7 +73,7 @@ export default function Mes() {
 
   return (
     <>
-      <Jornada ym={ym} />
+      {emPassos() ? <PrimeirosPassos /> : <Jornada ym={ym} />}
       <Resumo c={c} />
       {ym === mesAtual() && <Avisos />}
       {/* Duas colunas na janela larga: à esquerda as listas; à direita o que se

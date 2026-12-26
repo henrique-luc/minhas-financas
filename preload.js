@@ -28,6 +28,12 @@ contextBridge.exposeInMainWorld("coffree", {
   escolherPastaCopia: () => ipcRenderer.invoke("escolher-pasta-copia"),
   tentarSegundaCopia: () => ipcRenderer.invoke("tentar-segunda-copia"),
   pararSegundaCopia: () => ipcRenderer.invoke("parar-segunda-copia"),
+  // Menu Ajuda: recebe 'passos' ou 'novidades'.
+  aoPedirAjuda: (cb) => {
+    const ouvinte = (_e, qual) => cb(qual);
+    ipcRenderer.on("abrir-ajuda", ouvinte);
+    return () => ipcRenderer.removeListener("abrir-ajuda", ouvinte);
+  },
   // Página Ajustes
   infoApp: () => ipcRenderer.invoke("info-app"),
   salvarCopia: () => ipcRenderer.invoke("salvar-copia"),

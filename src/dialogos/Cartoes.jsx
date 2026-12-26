@@ -39,7 +39,7 @@ export function Paleta({ cor, mudar, rotulo = 'Cor do cartão' }) {
   );
 }
 
-const lerDia = (x) => {
+export const lerDia = (x) => {
   const n = parseInt(x);
   return n >= 1 && n <= 31 ? n : null;
 };

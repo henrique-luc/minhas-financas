@@ -19,6 +19,7 @@ export function ProvedorUI({ children }) {
   const [ym, setYm] = useState(mesAtual);
   const [sort, setSortBruto] = useState({ k: 'date', d: 1 });
   const [busca, setBusca] = useState('');
+  const [explica, setExplica] = useState(''); // página com a explicação aberta pelo "?" ('' = nenhuma)
   const [proxN, setProxN] = useState(6); // quantos meses a página Próximos meses mostra: 6 ou 12
   const [dialogo, setDialogo] = useState(null);
   const voltarPara = useRef(null); // onde estava o foco quando a janela abriu
@@ -66,6 +67,7 @@ export function ProvedorUI({ children }) {
         return;
       }
       setTabBruto(t);
+      setExplica('');
     },
     [toast]
   );
@@ -95,9 +97,12 @@ export function ProvedorUI({ children }) {
       irMes: (m) => {
         setYm(m);
         setTabBruto('mes');
+        setExplica('');
       },
       busca,
       setBusca,
+      explica,
+      setExplica,
       proxN,
       setProxN,
       sort,
@@ -114,7 +119,7 @@ export function ProvedorUI({ children }) {
       /** Pergunta "Sim/Cancelar" e roda f() se a pessoa confirmar */
       ask: (mensagem, f) => abrir(<Confirmar mensagem={mensagem} aoConfirmar={f} />),
     };
-  }, [tab, setTab, ym, busca, proxN, sort, dialogo, toast, aviso, apagou, mudou, podeDesfazer, desfazerApagados]);
+  }, [tab, setTab, ym, busca, explica, proxN, sort, dialogo, toast, aviso, apagou, mudou, podeDesfazer, desfazerApagados]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
