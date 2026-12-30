@@ -2,6 +2,7 @@
 // janela própria, que abre pelo lápis da compra ou do estorno. As contas ficam em src/lib/estornos.js.
 
 import { useState } from 'react';
+import { DICA_CONTA, TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import { OUTRA, anotarEstorno, comprasParaEstorno, formDoEstorno, lerEstorno, previaEstorno } from '../lib/estornos.js';
@@ -126,8 +127,8 @@ export function CamposEstorno({ f, mudar, id, focar }) {
       <div className="dupla">
         <label className="fl">
           Quanto voltou
-          <input inputMode="text" placeholder="R$ 0,00" value={f.v} onChange={(e) => mudar({ v: e.target.value })} onBlur={(e) => mudar({ v: resolverConta(e.target.value) })} />
-          <small className="mu">{r.outra ? 'Aceita conta: 16+16' : 'Só uma parte? Mude o valor.'}</small>
+          <input inputMode={TECLADO_VALOR} placeholder="R$ 0,00" value={f.v} onChange={(e) => mudar({ v: e.target.value })} onBlur={(e) => mudar({ v: resolverConta(e.target.value) })} />
+          <small className="mu">{r.outra ? DICA_CONTA : 'Só uma parte? Mude o valor.'}</small>
         </label>
         <label className="fl">
           Quando voltou

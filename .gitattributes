@@ -1,0 +1,5 @@
+# O Gradle roda no Linux do GitHub: com fim de linha do Windows, não abre
+celular/android/gradlew text eol=lf
+celular/ios/** text=auto eol=lf
+*.jar binary
+*.png binary

@@ -2,6 +2,7 @@
 // elas viram gastos previstos (src/lib/gastosFixos.js), que a pessoa confirma quando paga.
 
 import { useState } from 'react';
+import { TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import { contaRepete, criarContas } from '../lib/gastosFixos.js';
@@ -62,7 +63,7 @@ export function ContasQueSeRepetem() {
               )}
               {q.sim && (
                 <>
-                  <input inputMode="text" aria-label={'Valor de ' + nome} placeholder="R$ 0,00" value={q.v} onChange={(e) => mudar(i, { v: e.target.value })} onBlur={(e) => mudar(i, { v: resolverConta(e.target.value) })} />
+                  <input inputMode={TECLADO_VALOR} aria-label={'Valor de ' + nome} placeholder="R$ 0,00" value={q.v} onChange={(e) => mudar(i, { v: e.target.value })} onBlur={(e) => mudar(i, { v: resolverConta(e.target.value) })} />
                   <input inputMode="numeric" aria-label={'Dia em que ' + nome + ' vence'} placeholder="Dia" maxLength={2} value={q.dia} onChange={(e) => mudar(i, { dia: e.target.value })} />
                   <select aria-label={'Pagamento de ' + nome} value={q.pay} onChange={(e) => mudar(i, { pay: e.target.value })}>
                     {pays.map((x) => <option key={x}>{x}</option>)}

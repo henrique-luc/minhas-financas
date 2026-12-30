@@ -1,0 +1,22 @@
+{
+	"name": "coffree-celular",
+	"private": true,
+	"description": "Coffree no celular: o mesmo app em React, montado para Android e iPhone com o Capacitor",
+	"scripts": {
+		"dev": "vite --config vite.config.mjs",
+		"build": "vite build --config vite.config.mjs",
+		"sincronizar": "npm run build && cap sync"
+	},
+	"dependencies": {
+		"@capacitor/android": "^9.2.1",
+		"@capacitor/app": "^9.0.3",
+		"@capacitor/core": "^9.2.1",
+		"@capacitor/filesystem": "^9.0.0",
+		"@capacitor/ios": "^9.2.1",
+		"@capacitor/keyboard": "^9.0.0",
+		"@capacitor/share": "^9.0.3"
+	},
+	"devDependencies": {
+		"@capacitor/cli": "^9.2.1"
+	}
+}

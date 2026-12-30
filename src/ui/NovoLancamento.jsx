@@ -4,6 +4,9 @@
 // O diálogo do app é um só: ao abrir "Dividir com pessoas", o formulário some.
 // Por isso o que foi digitado fica guardado em `rascunho` e volta quando o
 // formulário reabre. O rascunho só vale para o mês em que foi começado.
+//
+// O que ele faz (useNovoLancamento) é separado do desenho: o celular tem outro formulário,
+// com botões grandes (celular/src/Novo.jsx), que anota exatamente do mesmo jeito.
 
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
@@ -45,7 +48,7 @@ function sugestaoDivida(id, it) {
 }
 
 /** Escolha de qual dívida (e qual item) foi paga, no tipo "Dívida" */
-function EscolherDivida({ f, setF, irParaDividas }) {
+export function EscolherDivida({ f, setF, irParaDividas }) {
   const l = dividasAbertas();
   if (!l.length) {
     return (
@@ -85,7 +88,7 @@ function EscolherDivida({ f, setF, irParaDividas }) {
   );
 }
 
-const TIPOS = [
+export const TIPOS = [
   ['var', 'Dia a dia'],
   ['fixo', 'Fixo'],
   ['in', 'Entrada'],
@@ -126,7 +129,17 @@ function formInicial(ym) {
  * tela; dt: em vez do dia de hoje, um dia de compra desse mês (a fatura de dezembro tem compras de novembro).
  * inicio: campos já preenchidos ({ d, fixa… }). volta: o que abrir depois de anotar. Com meta, só se foi mesmo para ela; sem meta, também ao cancelar.
  */
-export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, inicio, volta } = {}) {
+export function NovoLancamento(props) {
+  return <Formulario {...props} />;
+}
+
+/** O celular troca o formulário uma vez, ao abrir: tudo o que abre um Novo lançamento passa a abrir o dele. */
+export function trocarFormulario(F) {
+  Formulario = F;
+}
+
+/** O que foi digitado e o que cada botão faz. Recebe o mesmo que <NovoLancamento>. */
+export function useNovoLancamento({ tipo, meta, pay, mes, dt: dia, inicio, volta } = {}) {
   const { ym: ymTela, setTab, toast, abrir, fechar } = useUI();
   const ym = meta ? mesAtual() : mes || ymTela;
   const [f, setFBruto] = useState(() => (rascunho && rascunho.ym === ym && !tipo && !pay ? rascunho.f : {
@@ -297,7 +310,23 @@ export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, inicio, volta } 
     concluir(n === 1 ? anotado : 'Anotado! ' + n + ' parcelas de ' + R(v) + ' lançadas, de ' + lbl(destino) + ' até ' + lbl(addM(destino, n - 1)) + '.');
   };
 
-  const pays = formasPagamento();
+  return {
+    f, setF, mudar, mudarTipo, adicionar, dividir, aoSair, maisOpcoes, setMaisOpcoes, semDetalhes, vale, data, sugerido, destino, jaPagou,
+    pays: formasPagamento(),
+    /** Vai para outra página sem guardar o que foi digitado */
+    irParaDividas: () => { rascunho = null; fechar(); setTab('mae'); },
+    irParaAjustes: () => { fechar(); setTab('cfg'); },
+  };
+}
+
+let Formulario = FormularioDaJanela;
+
+function FormularioDaJanela(props) {
+  const { abrir } = useUI();
+  const { inicio } = props;
+  const {
+    f, setF, mudar, mudarTipo, adicionar, dividir, aoSair, maisOpcoes, setMaisOpcoes, semDetalhes, vale, data, sugerido, destino, jaPagou, pays, irParaDividas, irParaAjustes,
+  } = useNovoLancamento(props);
   const enviar = (e) => {
     e.preventDefault();
     adicionar();
@@ -311,7 +340,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, inicio, volta } 
             <button key={k} type="button" className={'seg' + (f.k === k ? ' on' : '')} aria-pressed={f.k === k} onClick={() => mudarTipo(k)}>{rotulo}</button>
           ))}
         </div>
-        {f.k === 'divpag' && <EscolherDivida f={f} setF={setF} irParaDividas={() => { rascunho = null; fechar(); setTab('mae'); }} />}
+        {f.k === 'divpag' && <EscolherDivida f={f} setF={setF} irParaDividas={irParaDividas} />}
         {f.k === 'est' && <CamposEstorno f={f} mudar={(x) => setF((y) => ({ ...y, ...x }))} focar />}
         {f.k !== 'divpag' && f.k !== 'est' && (
           <label className="fl">
@@ -397,7 +426,7 @@ export function NovoLancamento({ tipo, meta, pay, mes, dt: dia, inicio, volta } 
         )}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
         <p className="mu" style={{ margin: '4px 0 0' }} hidden={semDetalhes}>
-          Faltando um cartão ou categoria? <button type="button" className="lnk" onClick={() => { fechar(); setTab('cfg'); }}>Gerenciar em Ajustes</button>
+          Faltando um cartão ou categoria? <button type="button" className="lnk" onClick={irParaAjustes}>Gerenciar em Ajustes</button>
         </p>
       </form>
     </Dialogo>

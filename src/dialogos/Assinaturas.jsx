@@ -2,6 +2,7 @@
 // pausar/cancelar e mensagem de cobrança.
 
 import { useState } from 'react';
+import { CELULAR, TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { CFGK, aPeople, asAtiva, cfgFor, meNorm, nextCharge, proxCobranca, respAuto } from '../lib/calc.js';
 import { CASH, MN, R, addM, diaNoMes, ev, lbl, mIdx, mesAtual, mkm, norm, uid, valorCampo } from '../lib/util.js';
@@ -241,7 +242,7 @@ export function FormAssinatura({ id }) {
       </div>
       <div className="two">
         <CampoAssin titulo={anual ? 'Valor do ano (R$)' : 'Valor mensal (R$)'}>
-          <input inputMode="text" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
+          <input inputMode={TECLADO_VALOR} placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
           {anual && v > 0 && <small className="mu">Dá {R(v / 12)} por mês.</small>}
         </CampoAssin>
         <label className="fl">
@@ -282,7 +283,7 @@ export function FormAssinatura({ id }) {
             Participantes
             <span className="com-btn">
               <input
-                placeholder="Digite um nome e aperte Enter"
+                placeholder={CELULAR ? 'Nome da pessoa' : 'Digite um nome e aperte Enter'}
                 value={novaPessoa}
                 onChange={(e) => setNovaPessoa(e.target.value)}
                 onKeyDown={(e) => {

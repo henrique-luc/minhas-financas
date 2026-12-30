@@ -38,6 +38,12 @@ export let recuperacao = null;
 /** Última gravação que falhou ({ cheio }) ou null. O aviso fica em ui/AvisoSalvar.jsx. */
 export let falhaSalvar = null;
 
+/** No celular, cada gravação vai também para um arquivo do app (celular/src/guardar.js): f(texto, gravou no localStorage). */
+let depoisDeSalvar = null;
+export function quandoSalvar(f) {
+  depoisDeSalvar = f;
+}
+
 function avisar() {
   versao++;
   ouvintes.forEach((f) => f());
@@ -47,11 +53,13 @@ function avisar() {
 export function save() {
   if (recuperacao) return false;
   let falha = null;
+  const texto = JSON.stringify(S);
   try {
-    localStorage.setItem(CHAVE, JSON.stringify(S));
+    localStorage.setItem(CHAVE, texto);
   } catch (erro) {
     falha = { cheio: !!erro && erro.name === 'QuotaExceededError' };
   }
+  if (depoisDeSalvar) depoisDeSalvar(texto, !falha);
   const mudou = !falha !== !falhaSalvar;
   if (mudou) {
     falhaSalvar = falha;

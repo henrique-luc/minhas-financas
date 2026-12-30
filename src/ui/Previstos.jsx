@@ -2,6 +2,7 @@
 // nas Entradas) e gastos fixos ("previsto", nos Gastos). Nada disso entra no saldo.
 
 import { useState } from 'react';
+import { CELULAR, DICA_CONTA, TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento, ovs, pc } from '../lib/calc.js';
 import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, uid, valorCampo } from '../lib/util.js';
@@ -21,7 +22,7 @@ export function LinhaPrevista({ p, icone }) {
   const confirmar = () => {
     S.tx.push({ id: uid(), k: 'in', date: p.date, m: p.date.slice(0, 7), d: p.d, c: '', pay: '', par: '', v: p.v, paid: false, ef: p.id });
     commit();
-    toast(p.d + ' confirmado nas Entradas. Se o valor veio diferente, ajuste no lápis.');
+    toast(p.d + ' confirmado nas Entradas. Se o valor veio diferente, ' + (CELULAR ? 'toque nele e em Editar.' : 'ajuste no lápis.'));
   };
   return (
     <div className={'row t2 prev' + (icone ? ' ci' : '')}>
@@ -75,7 +76,7 @@ export function LinhaGastoPrevisto({ p }) {
 }
 
 /** "Paguei": confere o valor (vem o do mês passado), a data e o pagamento. ja = o que estava preenchido */
-function PagarPrevisto({ p, ja }) {
+export function PagarPrevisto({ p, ja }) {
   const { abrir, fechar, toast } = useUI();
   const hj = hoje();
   const cartao = S.cards.some((c) => c.n === p.pay);
@@ -108,8 +109,8 @@ function PagarPrevisto({ p, ja }) {
       <form onSubmit={anotar}>
         <label className="fl">
           Quanto foi
-          <input autoFocus inputMode="text" value={v} onChange={(e) => setV(e.target.value)} onBlur={(e) => setV(resolverConta(e.target.value))} />
-          <small className="mu">{!p.so && 'Este valor vira o previsto do mês seguinte. '}Aceita conta: 16+16.</small>
+          <input autoFocus inputMode={TECLADO_VALOR} value={v} onChange={(e) => setV(e.target.value)} onBlur={(e) => setV(resolverConta(e.target.value))} />
+          <small className="mu">{!p.so && 'Este valor vira o previsto do mês seguinte. '}{DICA_CONTA && DICA_CONTA + '.'}</small>
         </label>
         <label className="fl">
           Pagou em
@@ -130,7 +131,7 @@ function PagarPrevisto({ p, ja }) {
   );
 }
 
-function Pular({ p, m, fixo, gasto }) {
+export function Pular({ p, m, fixo, gasto }) {
   const { fechar } = useUI();
   const o = gasto ? 'o' : 'a';
   const pular = () => {
@@ -192,7 +193,7 @@ export function QuaisRepetem() {
           </label>
         ))}
       </div>
-      <p className="mu">Depois dá para mudar no lápis (Editar) de cada gasto.</p>
+      <p className="mu">Depois dá para mudar {CELULAR ? 'em Editar, tocando em cada gasto' : 'no lápis (Editar) de cada gasto'}.</p>
     </Dialogo>
   );
 }

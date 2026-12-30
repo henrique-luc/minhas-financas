@@ -1,6 +1,8 @@
 // Caixa de avisos do mês atual, logo abaixo do resumo: o que vence, o que ficou para trás e o que
 // vai ser cobrado amanhã. As contas ficam em src/lib/avisos.js.
 
+import { useState } from 'react';
+import { CELULAR } from '../config.js';
 import { S, commit, useDados } from '../lib/store.js';
 import { mesesTxt } from '../lib/calc.js';
 import { MN, R, br, lbl, mesAtual } from '../lib/util.js';
@@ -18,12 +20,16 @@ const marcarPaga = (f) => {
 
 export function Avisos() {
   useSegundaCopia();
+  const [todos, setTodos] = useState(false);
   const l = avisos();
   if (!l.length) return null;
+  // No celular, uma lista comprida empurraria o mês inteiro para baixo: vêm os três primeiros
+  const mostra = CELULAR && !todos && l.length > 4 ? l.slice(0, 3) : l;
   return (
     <section className="sec avisos" aria-label="Avisos">
       <div className="sec-top"><h2>Avisos <span className="av-n">{l.length}</span></h2></div>
-      {l.map((a) => <Aviso key={a.id} a={a} />)}
+      {mostra.map((a) => <Aviso key={a.id} a={a} />)}
+      {CELULAR && l.length > 4 && <button type="button" className="btn c-cheio" aria-expanded={todos} onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : 'Ver os ' + l.length + ' avisos'}</button>}
     </section>
   );
 }

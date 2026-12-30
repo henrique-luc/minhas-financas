@@ -49,16 +49,7 @@ export default function Mes() {
   // Busca: as listas mostram só o que combina (descrição, categoria, pagamento, pessoa ou valor).
   // Resumo, faturas, categorias e divididos continuam com o mês inteiro.
   const buscando = !!norm(busca);
-  const acha = filtroBusca(busca);
-  const cf = {
-    ...c,
-    t: c.t.filter((x) => acha(textosTx(x), x.v)),
-    recLst: c.recLst.filter((g) => acha([tituloRecebido(g), g.w, ...(g.nomes || [])], g.v)),
-    dpx: c.dpx.filter((x) => acha([x.d], x.v)),
-    dvPag: c.dvPag.filter((x) => acha([nomePagamento(x)], x.v)),
-    prevLst: c.prevLst.filter((p) => acha([p.d], p.v)),
-    gprevLst: c.gprevLst.filter((p) => acha([p.d, p.c, p.pay, ...p.os.map((o) => o.w)], p.v)),
-  };
+  const cf = filtrarMes(c, busca);
   const doTipo = (k) => cf.t.filter((x) => x.k === k && !x.par);
   const temParcelas = cf.t.some((x) => x.par && (x.k === 'fixo' || x.k === 'var'));
   const achados = cf.t.length + cf.recLst.length + cf.dvPag.length + cf.prevLst.length + cf.gprevLst.length;
@@ -111,8 +102,22 @@ export default function Mes() {
   );
 }
 
+/** O mês só com o que combina com a busca */
+export function filtrarMes(c, busca) {
+  const acha = filtroBusca(busca);
+  return {
+    ...c,
+    t: c.t.filter((x) => acha(textosTx(x), x.v)),
+    recLst: c.recLst.filter((g) => acha([tituloRecebido(g), g.w, ...(g.nomes || [])], g.v)),
+    dpx: c.dpx.filter((x) => acha([x.d], x.v)),
+    dvPag: c.dvPag.filter((x) => acha([nomePagamento(x)], x.v)),
+    prevLst: c.prevLst.filter((p) => acha([p.d], p.v)),
+    gprevLst: c.gprevLst.filter((p) => acha([p.d, p.c, p.pay, ...p.os.map((o) => o.w)], p.v)),
+  };
+}
+
 /** Junta aos outros meses o que a busca achou no mês aberto (com os previstos dele). As assinaturas ficam numa linha só. */
-function juntarBusca(r, cf, ym) {
+export function juntarBusca(r, cf, ym) {
   const itens = [
     ...cf.t.filter((t) => !t.as).map((t) => ({ id: t.id, data: t.date, v: t.v, t })),
     ...cf.recLst.map((g) => ({ id: 'rc' + g.key + g.pg, data: g.date, v: g.v, d: tituloRecebido(g), tag: 'recebido' })),
@@ -294,7 +299,7 @@ function Resumo({ c }) {
           <button type="button" onClick={() => irPara('sec-gas')}><b>{R(gAtual)}</b><span>{c.vale > 0.004 ? 'Gastou, sem o vale' : ym === atual ? 'Gastou até agora' : 'Gastou'}</span></button>
           <button type="button" title={c.inv + c.ret > 0.004 ? 'Ver o que você guardou' : 'Anotar algo guardado'} onClick={() => (c.inv + c.ret > 0.004 ? irPara('sec-inv') : abrir(<NovoLancamento tipo="inv" />))}><b>{R(c.inv)}</b><span>Guardou</span></button>
           {temDividas && (
-            <button type="button" title="Pagamentos de dívidas também saem do saldo" onClick={() => (document.getElementById('sec-dv') ? irPara('sec-dv') : setTab('dividas'))}><b>{R(c.dvOut)}</b><span>Pagou de dívidas</span></button>
+            <button type="button" title="Pagamentos de dívidas também saem do saldo" onClick={() => (document.getElementById('sec-dv') ? irPara('sec-dv') : setTab('mae'))}><b>{R(c.dvOut)}</b><span>Pagou de dívidas</span></button>
           )}
         </div>
         {/* Uma linha só em todos os meses: o que voltou das metas (raro) ou a comparação */}
@@ -436,11 +441,11 @@ function LinhaRecebido({ g }) {
   );
 }
 
-function nomeRecebido(g) {
+export function nomeRecebido(g) {
   return g.as ? 'Assinaturas' : 'Recebido de ' + g.w;
 }
 
-function PagamentosDividas({ c, buscando }) {
+export function PagamentosDividas({ c, buscando }) {
   const { ym, sort, toast } = useUI();
   const aPagar = buscando ? [] : dividasAPagar(ym);
   if (!c.dpx.length && !c.dvPag.length && !aPagar.length) return null;
@@ -518,7 +523,7 @@ function LinhaPagamentoDivida({ x }) {
 const comSinal = (v) => (v < -0.004 ? '− ' : '') + R(Math.abs(v));
 
 /** O que saiu do seu dinheiro: gastos lançados, sem os pagos com vale, + abatimentos que você marcou como gasto seu */
-function gastosDoMes(c) {
+export function gastosDoMes(c) {
   return sum(c.sp) - c.vale + sum(c.abg);
 }
 
@@ -555,7 +560,7 @@ function Barra({ total, vale: v, cor }) {
   );
 }
 
-function PorCategoria({ c }) {
+export function PorCategoria({ c }) {
   const { ym, abrir } = useUI();
   const [tudo, setTudo] = useState(false); // em Dias: contar também contas fixas e parcelas
   const { cat, catm, vale, valem } = totaisPorCategoria(c); // contam também o que foi pago com vale

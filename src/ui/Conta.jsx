@@ -1,6 +1,7 @@
 // Faixa do resumo do Mês com o saldo de verdade da conta (contas em src/lib/conta.js).
 
 import { useState } from 'react';
+import { TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { anotarDiferenca, contaHoje, contaNoMes, informarConta } from '../lib/conta.js';
 import { R, ev, lbl, nomeMes, resolverConta, valorCampo } from '../lib/util.js';
@@ -52,7 +53,7 @@ export function Conta() {
 }
 
 /** A conta linha por linha: de quanto partiu, o que entrou e o que saiu */
-function Linhas({ c, mes, corrigir }) {
+export function Linhas({ c, mes, corrigir }) {
   const linha = (rotulo, v) => Math.abs(v) > 0.004 && (
     <div key={rotulo}><span>{rotulo}</span><span className={v < 0 ? 'sai' : 'ent'}>{(v < 0 ? '− ' : '+ ') + R(Math.abs(v))}</span></div>
   );
@@ -84,7 +85,7 @@ function Linhas({ c, mes, corrigir }) {
 }
 
 /** Informar pela primeira vez ou corrigir quando o banco mostra outro valor */
-function CorrigirConta() {
+export function CorrigirConta() {
   const { fechar, toast } = useUI();
   const [app] = useState(contaHoje);
   const primeira = app === null;
@@ -109,7 +110,7 @@ function CorrigirConta() {
       <form onSubmit={salvar}>
         <label className="fl">
           Valor que aparece no banco
-          <input autoFocus inputMode="text" placeholder="0,00" value={v} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} onBlur={(e) => setV(resolverConta(e.target.value))} />
+          <input autoFocus inputMode={TECLADO_VALOR} placeholder="0,00" value={v} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} onBlur={(e) => setV(resolverConta(e.target.value))} />
           <small className="mu">Some todas as contas que usa no dia a dia. Não conte o que está guardado nas metas.</small>
         </label>
         {!primeira && (

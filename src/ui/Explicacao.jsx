@@ -1,14 +1,15 @@
 // O que cada página faz, em três pontos. Aparece na primeira visita de quem está começando
 // (src/lib/tutorial.js) e sempre que a pessoa clica no "?" ao lado do título.
 
+import { CELULAR } from '../config.js';
 import Icone from './Icone.jsx';
 
 // chave da página (src/config.js): [ícone, título, texto curto]
 export const PONTOS = {
   mes: [
     ['cafe', 'A xícara', 'Mostra quanto do que entrou ainda está com você.'],
-    ['ok', 'A jornada', 'Três fases, do vermelho ao azul, no alto do mês.'],
-    ['pessoas', 'Dividir e cobrar', 'Abra o lápis do gasto e divida. A cobrança sai pronta.'],
+    ['ok', ...(CELULAR ? ['Avisos', 'O que vence nos próximos dias, com um botão para marcar.'] : ['A jornada', 'Três fases, do vermelho ao azul, no alto do mês.'])],
+    ['pessoas', 'Dividir e cobrar', (CELULAR ? 'Toque no gasto e em Dividir.' : 'Abra o lápis do gasto e divida.') + ' A cobrança sai pronta.'],
   ],
   prox: [
     ['proximos', 'Quanto deve sobrar', 'Mês a mês, com o que já se repete.'],
@@ -38,7 +39,7 @@ export const PONTOS = {
   cfg: [
     ['cartao', 'Cartões, pessoas e categorias', 'Mude nomes, cores, ícones e o dia da fatura.'],
     ['pasta', 'Cópias de segurança', 'O Coffree guarda seus dados sozinho.'],
-    ['sol', 'Aparência', 'Tema claro, escuro ou igual ao do computador.'],
+    ['sol', 'Aparência', 'Tema claro, escuro ou igual ao do ' + (CELULAR ? 'celular.' : 'computador.')],
   ],
 };
 

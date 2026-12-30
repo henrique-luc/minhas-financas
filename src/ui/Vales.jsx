@@ -8,6 +8,7 @@ import { primeiroMes, responder, saldoDoVale, semResposta, valeHoje, valeNoMes, 
 import { CorrigirVale } from '../dialogos/Vale.jsx';
 import { Saco } from './Cafe.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
+import { CELULAR } from '../config.js';
 import Icone from './Icone.jsx';
 import { NovoLancamento } from './NovoLancamento.jsx';
 
@@ -22,7 +23,7 @@ const vespera = (dt) => {
 const porDia = (v) => (v < 1 ? 'menos de R$ 1' : R0(v));
 
 /** O que dizer do vale hoje: de = embaixo do valor; frase = até quando dá; curta = na lista com mais de um vale */
-function textosHoje(h) {
+export function textosHoje(h) {
   const { prox, novo } = h;
   if (h.est === 'passou') return { de: 'as compras passaram do saldo', frase: 'Veja o valor no aplicativo do vale e corrija aqui.', curta: 'passou do saldo, veja e corrija' };
   const dt = prox && diaMes(prox.dt);
@@ -41,10 +42,10 @@ function textosHoje(h) {
   return { de, frase: <>Dá uns <b>{porDia(h.porDia)} por dia</b> até {dt}, quando entram mais {R(prox.v)}.</>, curta: 'uns ' + porDia(h.porDia) + ' por dia até ' + dt };
 }
 
-const deAntes = (n) => (n === 1 ? '1 compra' : n + ' compras') + ' de antes do cadastro';
+export const deAntes = (n) => (n === 1 ? '1 compra' : n + ' compras') + ' de antes do cadastro';
 
 /** Compras de antes do cadastro (l): descontam do saldo que a pessoa informou, ou ele já contava com elas? */
-function Pergunta({ vale, l }) {
+export function Pergunta({ vale, l }) {
   const { toast } = useUI();
   const uma = l.length === 1;
   const responde = (desconta) => {
@@ -67,7 +68,7 @@ function Pergunta({ vale, l }) {
 }
 
 /** O vale num mês que já fechou */
-function textosFechado(x, vale, m) {
+export function textosFechado(x, vale, m) {
   const gastou = 'Gastou ' + R(x.gastou) + ' em ' + mesMin(m) + '.';
   if (x.est === 'passou') return { de: 'as compras passaram do saldo', frase: gastou };
   if (x.est === 'acabou') return { de: 'usou os ' + R(x.base), frase: gastou };
@@ -92,7 +93,7 @@ export function Vales({ ym }) {
   if (l.length > 1) {
     return (
       <section className="sec" id="sec-vale" aria-label="Vales">
-        <div className="sec-top"><h2>Vales</h2><span className="mu">clique para ver o extrato</span></div>
+        <div className="sec-top"><h2>Vales</h2><span className="mu">{CELULAR ? 'toque' : 'clique'} para ver o extrato</span></div>
         {l.map(({ vale, x, t }) => (
           <button key={vale.id} type="button" className="vale-l" onClick={() => extrato(vale)}>
             <Saco pct={x.pct} cor={vale.c} tam={56} />

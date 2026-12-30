@@ -136,10 +136,10 @@ function Grafico({ r, mes, escolher }) {
   );
 }
 
-const SELO = { falta: ['bd r', 'falta'], aperto: ['bd y', 'apertado'], sobra: ['bd n', 'sobra'] };
+export const SELO = { falta: ['bd r', 'falta'], aperto: ['bd y', 'apertado'], sobra: ['bd n', 'sobra'] };
 
 /** O que a situação do mês quer dizer, contando o dinheiro do banco (quando a pessoa usa) */
-function frase({ sobra, est, banco: b }) {
+export function frase({ sobra, est, banco: b }) {
   if (est !== 'falta') return (est === 'aperto' ? 'Sobra pouco.' : 'Mês tranquilo.') + (b ? ' O banco deve terminar com ' + R0(b.fim) + '.' : '');
   const falta = 'Falta' + (sobra < -1.5 ? 'm ' : ' ') + R0(-sobra);
   if (!b) return falta + ' para fechar o mês.';
@@ -184,7 +184,7 @@ function ContaDoMes({ x }) {
   );
 }
 
-const QUANDO = { parcela: 'última parcela em ', divida: 'quita em ', assin: 'último mês: ' };
+export const QUANDO = { parcela: 'última parcela em ', divida: 'quita em ', assin: 'último mês: ' };
 
 function OQueAcaba({ l }) {
   return (

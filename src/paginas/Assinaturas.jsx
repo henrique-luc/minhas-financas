@@ -4,6 +4,7 @@
 // abre o detalhe (rodízio, participantes e repasses do mês).
 
 import { useState } from 'react';
+import { CELULAR } from '../config.js';
 import { S, commit, useDados } from '../lib/store.js';
 import {
   aPeople, aReceber, asCalc, assinaturasNoAno, cfgFor, cobraEm, contrato, diaMes, ehAnual, mensagemCobranca, mesesTxt, mudancasPreco, nextCharge, pc, pnome,
@@ -19,16 +20,16 @@ import Icone from '../ui/Icone.jsx';
 import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
 
 const mes3 = (m) => MN[+m.slice(5) - 1].slice(0, 3).toLowerCase();
-const encerradaEm = (A, m) => !!(A.fim && m >= A.fim);
+export const encerradaEm = (A, m) => !!(A.fim && m >= A.fim);
 
 /** Dia em que cai no mês m (dia 31 vira o último dia em meses curtos) */
-function diaNoMes(dia, m) {
+export function diaNoMes(dia, m) {
   const [y, mo] = m.split('-').map(Number);
   return Math.min(dia, new Date(y, mo, 0).getDate());
 }
 
 /** "amanhã", "em 3 dias", "já caiu no cartão"... (só faz sentido no mês atual) */
-function quando(A, ym) {
+export function quando(A, ym) {
   const a = cfgFor(A, ym);
   if (!a.dia || ym !== mesAtual()) return null;
   const d = diaNoMes(a.dia, ym);
@@ -186,7 +187,7 @@ function descricaoModo(a) {
 }
 
 /** Aumento de preço recente (nos últimos 3 meses até o mês aberto) */
-function aumentoRecente(A, ym) {
+export function aumentoRecente(A, ym) {
   const l = mudancasPreco(A).filter((x) => x.m && x.m <= ym && x.m > addM(ym, -3) && x.para > x.de + 0.004);
   return l[l.length - 1] || null;
 }
@@ -334,7 +335,7 @@ function QuemDeve() {
 }
 
 /** Detalhe de uma assinatura: dados, participantes, rodízio e repasses do mês */
-function DetalheAssinatura({ id }) {
+export function DetalheAssinatura({ id }) {
   useDados(); // redesenha ao marcar um repasse
   const { ym, abrir } = useUI();
   const A = (S.assin || []).find((x) => x.id === id);
@@ -391,6 +392,7 @@ function DetalheAssinatura({ id }) {
           </>
         )}
         {enc ? <div className="empty">Assinatura encerrada neste mês.</div> : <DetalheMes A={A} a={a} r={r} ppl={ppl} />}
+        {CELULAR && <button type="button" className="btn c-apaga c-cheio" onClick={() => abrir(<ExcluirAssinatura id={A.id} />)}><Icone n="excluir" />Excluir assinatura</button>}
       </div>
     </Dialogo>
   );
@@ -456,7 +458,7 @@ function DetalheMes({ A, a, r, ppl }) {
     });
     linhaDoTempo = (
       <>
-        <small className="lb">Quem paga nos próximos {anual ? 'anos' : 'meses'} (clique para trocar)</small>
+        <small className="lb">Quem paga nos próximos {anual ? 'anos' : 'meses'} ({CELULAR ? 'toque' : 'clique'} para trocar)</small>
         <div className="tl">{meses}</div>
         {algumManual && <small className="lb" style={{ marginTop: 2 }}>• definido manualmente</small>}
       </>

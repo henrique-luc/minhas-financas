@@ -6,6 +6,7 @@
 // linha marcada para cada pagamento, com o lápis para corrigir quanto a pessoa pagou.
 
 import { Fragment, useState } from 'react';
+import { TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { aReceber, pc } from '../lib/calc.js';
 import { abatimentos, descontar, desfazerPagamento, ondeDescontar, receber, tirarAbatimento } from '../lib/recebidos.js';
@@ -45,7 +46,7 @@ export function Divididos({ c }) {
 }
 
 // Os pagamentos que aparecem no mês da tela: no mês do gasto, todos; num mês seguinte, só os que entraram nele
-const pagosAqui = (g, ym) => (g.m === ym ? g.pgs : g.pgs.filter((p) => p.m === ym));
+export const pagosAqui = (g, ym) => (g.m === ym ? g.pgs : g.pgs.filter((p) => p.m === ym));
 
 function Pessoa({ p, ym, cobrar }) {
   const { abrir, ask } = useUI();
@@ -132,7 +133,7 @@ function Abatidos({ g, l }) {
 const Item = ({ x, children }) => <span className="dvi" style={{ '--c': corDe(x) }}>{children}</span>;
 
 /** O que falta de um grupo: tudo, se a pessoa ainda não pagou nada, ou o que entrou na conta depois. */
-function LinhaAberta({ g, ym, vaga }) {
+export function LinhaAberta({ g, ym, vaga }) {
   const l = g.abertos;
   const sit = l.every((a) => a.sit === l[0].sit) ? l[0].sit : ''; // o selo só aparece quando vale para a linha toda
   const era = sit === 'mudou' && l.length === 1;
@@ -180,7 +181,7 @@ function LinhaAberta({ g, ym, vaga }) {
 }
 
 /** Um pagamento: os gastos que ele quitou. O dinheiro é o que chegou: não muda se um gasto mudar. */
-function LinhaPaga({ g, p, ym }) {
+export function LinhaPaga({ g, p, ym }) {
   const { abrir, mudou, toast } = useUI();
   const daSobra = p === g.daSobra;
   const onde = daSobra && g.aMais > MIN ? ondeDescontar(g) : null;
@@ -239,7 +240,7 @@ function rotuloGrupo(g) {
 }
 
 /** Descontar do que a pessoa deve um valor que você deve a ela */
-function Abater({ w, grupos }) {
+export function Abater({ w, grupos }) {
   const { fechar, toast } = useUI();
   const [chave, setChave] = useState(grupos[0].key);
   const [valor, setValor] = useState('');
@@ -275,7 +276,7 @@ function Abater({ w, grupos }) {
           </select>
         </label>
       )}
-      <Campo rotulo={'Valor a abater (R$, até ' + R(g.aberto) + ')'} inputMode="text" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
+      <Campo rotulo={'Valor a abater (R$, até ' + R(g.aberto) + ')'} inputMode={TECLADO_VALOR} value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
       <Campo rotulo="O que você devia (opcional)" placeholder="Ex.: almoço de sábado" value={desc} onChange={(e) => setDesc(e.target.value)} />
       <button type="button" className="btn sm" onClick={() => setValor(String(g.aberto).replace('.', ','))}>Abater tudo ({R(g.aberto)})</button>
       <label className="ck">

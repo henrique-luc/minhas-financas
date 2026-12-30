@@ -1,0 +1,11 @@
+# O que o "cap sync" escreve de novo a cada montagem
+App/App/public/
+App/App/capacitor.config.json
+App/App/config.xml
+capacitor-cordova-ios-plugins/
+
+# O que o Xcode gera
+build/
+DerivedData/
+xcuserdata/
+.DS_Store

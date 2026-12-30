@@ -1,6 +1,7 @@
 // Janela do limite de gasto de uma categoria (contas em src/lib/limites.js).
 
 import { useState } from 'react';
+import { TECLADO_VALOR } from '../config.js';
 import { commit } from '../lib/store.js';
 import { definirLimite, limiteDe, mediaCategoria } from '../lib/limites.js';
 import { R, R0, ev, mesAtual, resolverConta, valorCampo } from '../lib/util.js';
@@ -29,7 +30,7 @@ export function LimiteCategoria({ c }) {
       <form onSubmit={salvar}>
         <label className="fl">
           Quanto por mês
-          <input autoFocus inputMode="text" placeholder="R$ 0,00" value={v} onChange={(e) => setV(e.target.value)} onBlur={(e) => setV(resolverConta(e.target.value))} />
+          <input autoFocus inputMode={TECLADO_VALOR} placeholder="R$ 0,00" value={v} onChange={(e) => setV(e.target.value)} onBlur={(e) => setV(resolverConta(e.target.value))} />
         </label>
         <p className="mu">
           {media && media.v < 0.5 && <>Você não gastou nada nela {media.n > 1 ? 'nos últimos ' + media.n + ' meses' : 'no último mês'}. </>}

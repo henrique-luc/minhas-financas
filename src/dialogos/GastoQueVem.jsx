@@ -2,6 +2,7 @@
 // Fica como previsto naquele mês até a pessoa anotar que pagou (src/lib/gastosFixos.js).
 
 import { useState } from 'react';
+import { TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import { apagarGastoQueVem, gastoFixo, gastoQueVem } from '../lib/gastosFixos.js';
@@ -51,7 +52,7 @@ export function GastoQueVem({ id, mes }) {
           </label>
           <label className="fl">
             Quanto
-            <input inputMode="text" placeholder="R$ 0,00" value={v} onChange={(x) => setV(x.target.value)} onBlur={(x) => setV(resolverConta(x.target.value))} />
+            <input inputMode={TECLADO_VALOR} placeholder="R$ 0,00" value={v} onChange={(x) => setV(x.target.value)} onBlur={(x) => setV(resolverConta(x.target.value))} />
           </label>
           <label className="fl">
             Quando

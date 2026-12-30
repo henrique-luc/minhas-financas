@@ -1,0 +1,118 @@
+name: Celular (Android e iPhone)
+
+# Monta o app do celular e abre num Android e num iPhone de mentira, com dados de mentira.
+# Os instaladores e as fotos ficam em "Artifacts", na página da execução. Não publica nada.
+#   gh workflow run celular.yml --ref celular
+on:
+  workflow_dispatch:
+  push:
+    branches: [celular]
+    paths: ['celular/**', 'src/**', 'package.json', '.github/workflows/celular.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: celular-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependências
+        run: npm ci --ignore-scripts && npm --prefix celular ci
+
+      - name: Testar as contas
+        run: npm test
+
+      - name: Montar as telas e pôr no projeto do Android
+        working-directory: celular
+        run: npm run build && npx cap sync android
+
+      - name: Montar o APK
+        working-directory: celular/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease --no-daemon
+          mkdir -p ../../pronto
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk ../../pronto/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: pronto/app-release.apk
+
+      - name: Liberar o emulador rápido
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Usar o app num Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: node celular/testes/android.mjs pronto/app-debug.apk pronto/app-release.apk
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fotos-android
+          path: celular/testes/fotos/*.png
+
+  iphone:
+    runs-on: macos-26-intel # as de chip Apple vivem em falta
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Instalar dependências
+        run: npm ci --ignore-scripts && npm --prefix celular ci
+
+      - name: Montar as telas e pôr no projeto do iPhone
+        working-directory: celular
+        run: npm run build && npx cap sync ios
+
+      - name: Montar para o simulador e para o aparelho
+        working-directory: celular/ios/App
+        run: |
+          VERSAO=$(node -p "require('../../../package.json').version")
+          montar() { xcodebuild -project App.xcodeproj -scheme App -configuration Release -derivedDataPath build MARKETING_VERSION="$VERSAO" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO -quiet "$@" build; }
+          montar -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          montar -sdk iphoneos -destination 'generic/platform=iOS'
+          # Sem assinatura: quem assina é a pessoa, na hora de instalar
+          mkdir -p Payload ../../../pronto
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr ../../../pronto/Coffree-sem-assinatura.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: iphone
+          path: pronto/*.ipa
+
+      - name: Usar o app num iPhone
+        run: bash celular/testes/iphone.sh "$GITHUB_WORKSPACE/celular/ios/App/build/Build/Products/Release-iphonesimulator/App.app"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fotos-iphone
+          path: celular/testes/fotos/*.png

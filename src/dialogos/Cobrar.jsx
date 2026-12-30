@@ -3,6 +3,7 @@
 // src/lib/comandaCobranca.js) ou como mensagem. Copiar não marca nada como recebido.
 
 import { useEffect, useRef, useState } from 'react';
+import { CELULAR } from '../config.js';
 import { S } from '../lib/store.js';
 import { baixarArquivo } from '../lib/ajustes.js';
 import { aReceber, mensagemCobrar } from '../lib/calc.js';
@@ -77,9 +78,15 @@ export function CobrarPessoa({ w }) {
       toast('Não consegui salvar a imagem.');
     }
   });
+  // No celular a cobrança vai direto para a conversa, pela janela de compartilhar
+  const mandar = comItens(async () => {
+    const deu = imagem ? await window.coffree.mandarImagem(nomeDoArquivo(w), new Uint8Array(await (await emPng(papel.current)).arrayBuffer()), 'Cobrar ' + w) : await window.coffree.mandarTexto(texto, 'Cobrar ' + w);
+    if (!deu) toast('Não consegui abrir as opções para mandar.');
+  });
   const copiarPix = async () => toast((await copiarTexto(pix)) ? 'Chave Pix copiada. Mande logo depois da imagem.' : 'Sua chave: ' + pix);
 
-  const botoes = imagem ? [['Copiar imagem', copiar], ['Salvar imagem', salvar], ...(pix ? [['Copiar chave Pix', copiarPix]] : [])] : [['Copiar mensagem', copiarMensagem]];
+  const doPix = pix ? [['Copiar chave Pix', copiarPix]] : [];
+  const botoes = CELULAR ? [[imagem ? 'Mandar imagem' : 'Mandar mensagem', mandar], ...(imagem ? doPix : [['Copiar mensagem', copiarMensagem]])] : imagem ? [['Copiar imagem', copiar], ['Salvar imagem', salvar], ...doPix] : [['Copiar mensagem', copiarMensagem]];
   return (
     <Dialogo titulo={'Cobrar ' + w} semEnter botoes={botoes} cancelar="Fechar">
       <div className="cobrar">
@@ -108,7 +115,7 @@ export function CobrarPessoa({ w }) {
               <input maxLength={80} value={recado} onChange={(e) => mudarRecado(e.target.value)} />
             </label>
           )}
-          {!pix && <p className="mu">Cadastre sua chave Pix em Ajustes para ela entrar na {imagem ? 'imagem' : 'mensagem'}.</p>}
+          {!pix && <p className="mu">Cadastre sua chave Pix em Ajustes{CELULAR ? ', no computador,' : ''} para ela entrar na {imagem ? 'imagem' : 'mensagem'}.</p>}
         </div>
         <div>
           <div className="segc q2" role="group" aria-label="Como cobrar">

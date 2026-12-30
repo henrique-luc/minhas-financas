@@ -4,6 +4,7 @@
 // à esquerda e, à direita, os pagamentos do mês e as dívidas quitadas.
 
 import { useState } from 'react';
+import { CELULAR } from '../config.js';
 import { S, commit, useDados } from '../lib/store.js';
 import { parcelas } from '../lib/calc.js';
 import {
@@ -17,7 +18,7 @@ import Icone from '../ui/Icone.jsx';
 import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
 
 const mes3 = (m) => MN[+m.slice(5) - 1].slice(0, 3).toLowerCase();
-const mesAno = (m) => (m ? mes3(m) + '/' + m.slice(0, 4) : '');
+export const mesAno = (m) => (m ? mes3(m) + '/' + m.slice(0, 4) : '');
 const rs = (v) => R(v).replace(/,00$/, '');
 
 export default function Dividas() {
@@ -128,7 +129,7 @@ export default function Dividas() {
   );
 }
 
-function descricao(dv, r) {
+export function descricao(dv, r) {
   if (r.tipo === 'parc') {
     const p = dv.parc;
     return p.n + 'x de ' + R(p.v) + (p.dia ? ' · dia ' + p.dia : '');
@@ -143,7 +144,7 @@ function descricao(dv, r) {
   return 'pegou ' + rs(r.total) + (desde ? ' desde ' + mesAno(desde) : '') + (dv.mensal > 0 ? ' · combinado ' + rs(dv.mensal) + '/mês' : '');
 }
 
-function progresso(dv, r) {
+export function progresso(dv, r) {
   if (r.tipo === 'parc') return parcelas(dv).filter((x) => x.pago).length + ' de ' + dv.parc.n + ' parcelas';
   if (r.pago <= 0.004) return 'nada ainda';
   return rs(r.pago) + ' de ' + rs(r.total);
@@ -158,11 +159,7 @@ function LinhaDivida({ dv }) {
     e.stopPropagation();
     f();
   };
-  const excluir = () =>
-    ask('Excluir esta dívida e todo o histórico dela? Os pagamentos dela saem do Mês.', () => {
-      S.dividas = S.dividas.filter((d) => d.id !== dv.id);
-      commit();
-    });
+  const excluir = () => excluirDivida(dv, ask);
   return (
     <>
       <div
@@ -202,7 +199,7 @@ function LinhaDivida({ dv }) {
 }
 
 /** "Fulano também te deve": paga só a diferença */
-function Acerto({ dv }) {
+export function Acerto({ dv }) {
   const { ym, ask, toast } = useUI();
   const a = valorAcerto(dv);
   if (a.v <= 0.004) return null;
@@ -319,7 +316,14 @@ function Quitadas({ l }) {
 // Detalhe
 // ---------------------------------------------------------------------------
 
-function DetalheDivida({ id }) {
+/** No computador, o lixeiro fica na linha da lista; no celular, no fim da janela dela */
+const excluirDivida = (dv, ask) =>
+  ask('Excluir esta dívida e todo o histórico dela? Os pagamentos dela saem do Mês.', () => {
+    S.dividas = S.dividas.filter((d) => d.id !== dv.id);
+    commit();
+  });
+
+export function DetalheDivida({ id }) {
   useDados();
   const dv = (S.dividas || []).find((x) => x.id === id);
   if (!dv) return null;
@@ -490,6 +494,7 @@ function DetalheEmprestimo({ dv }) {
             )}
           </div>
         )}
+        {CELULAR && <button type="button" className="btn c-apaga c-cheio" onClick={() => excluirDivida(dv, ask)}><Icone n="excluir" />Excluir dívida</button>}
       </div>
     </Dialogo>
   );
@@ -579,6 +584,7 @@ function DetalheParcelado({ dv }) {
             ))}
           </>
         )}
+        {CELULAR && <button type="button" className="btn c-apaga c-cheio" onClick={() => excluirDivida(dv, ask)}><Icone n="excluir" />Excluir dívida</button>}
       </div>
     </Dialogo>
   );

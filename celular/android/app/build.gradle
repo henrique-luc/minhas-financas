@@ -1,0 +1,63 @@
+import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.application'
+
+// A versão é a mesma do computador (package.json na raiz): 2.21.0 vira 22100
+def versao = new JsonSlurper().parse(file('../../../package.json')).version
+def partes = versao.tokenize('.')*.toInteger()
+
+// A chave que assina o app. Quem já instalou só recebe atualização feita com a MESMA chave: ela
+// fica nos segredos do GitHub, nunca aqui. Sem ela, sai o "Coffree teste", que é outro app no
+// celular e não encosta nos dados do verdadeiro.
+def chave = System.getenv('COFFREE_CHAVE')
+
+android {
+    namespace = "app.coffree.celular"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.coffree.celular"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode partes[0] * 10000 + partes[1] * 100 + partes[2]
+        versionName versao
+        manifestPlaceholders = [nome: 'Coffree']
+        aaptOptions {
+            // O que não vai no app: arquivos escondidos e de sistema (padrão do Capacitor)
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (chave) {
+            coffree {
+                storeFile file(chave)
+                storePassword System.getenv('COFFREE_CHAVE_SENHA')
+                keyAlias 'coffree'
+                keyPassword System.getenv('COFFREE_CHAVE_SENHA')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.teste'
+            manifestPlaceholders = [nome: 'Coffree teste']
+        }
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig chave ? signingConfigs.coffree : signingConfigs.debug
+            if (!chave) {
+                applicationIdSuffix '.teste'
+                manifestPlaceholders = [nome: 'Coffree teste']
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$rootProject.ext.androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

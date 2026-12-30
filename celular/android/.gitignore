@@ -1,0 +1,20 @@
+# O que o Gradle gera
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+
+# A chave que assina o app nunca vai para o repositório
+*.jks
+*.keystore
+
+# O que o "cap sync" escreve de novo a cada montagem
+capacitor-cordova-android-plugins/
+capacitor.settings.gradle
+app/capacitor.build.gradle
+app/src/main/assets/
+app/src/main/res/xml/config.xml
+
+.idea/
+*.iml

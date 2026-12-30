@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { S, falhaSalvar, save, useDados } from '../lib/store.js';
 import { useUI } from './contexto.jsx';
 import { copiarTexto } from './comuns.jsx';
+import { CELULAR } from '../config.js';
 
 export default function AvisoSalvar() {
   useDados();
@@ -30,7 +31,7 @@ export default function AvisoSalvar() {
     <div className="aviso-copia" role="alert">
       <div className="atualiza-txt">
         <b>Não estou conseguindo salvar</b>
-        <span>{falha.cheio ? 'Acabou o espaço para guardar os dados.' : 'O computador não deixou gravar os dados.'} O que você mudou agora some se fechar o Coffree.</span>
+        <span>{falha.cheio ? 'Acabou o espaço para guardar os dados.' : 'O ' + (CELULAR ? 'celular' : 'computador') + ' não deixou gravar os dados.'} O que você mudou agora some se fechar o Coffree.</span>
         <div className="atualiza-acoes">
           <button className="btn sm" onClick={() => save() || toast('Ainda não consegui salvar.')}>Tentar de novo</button>
           <button className="btn sm" onClick={copiar}>Copiar backup</button>

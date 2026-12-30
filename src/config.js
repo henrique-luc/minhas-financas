@@ -6,6 +6,13 @@
 // "str" (Assinaturas), "cfg" (Ajustes).
 const PAGINAS_BLOQUEADAS_NA_VERSAO = [];
 
+/** O app do celular (pasta celular/) usa estas mesmas janelas, e diz que é ele no <html data-celular>. */
+export const CELULAR = typeof document !== 'undefined' && 'celular' in document.documentElement.dataset;
+
+/** Campos de valor: no celular abre o teclado de números (que não tem o +, então lá a dica da soma não aparece) */
+export const TECLADO_VALOR = CELULAR ? 'decimal' : 'text';
+export const DICA_CONTA = CELULAR ? '' : 'Aceita conta: 16+16';
+
 // Para testar as páginas trancadas sem publicar: rode com VITE_LIBERAR_TUDO=1.
 export const PAGINAS_BLOQUEADAS = import.meta.env.VITE_LIBERAR_TUDO ? [] : PAGINAS_BLOQUEADAS_NA_VERSAO;
 

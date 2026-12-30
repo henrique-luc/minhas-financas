@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { recuperacao, recuperar } from '../lib/store.js';
+import { CELULAR } from '../config.js';
 import { XicaraDerramada, XicaraVazia } from './Xicara.jsx';
 
 const quandoFoi = (ms) => {
@@ -54,7 +55,7 @@ export default function Recuperar() {
         <h1 id="recup-t">{!copia ? 'Não consegui abrir seus dados' : sumiu ? 'Ué, cadê o café?' : 'Ih, derramou'}</h1>
         <p>
           {copia && <b>{sumiu ? 'Seus dados não estão aqui, mas encontrei uma cópia.' : 'Não consegui abrir seus dados, mas tenho uma cópia boa.'} </b>}
-          {!sumiu && 'O que estava salvo neste computador estragou. ' + (r.guardado ? 'Guardei esse arquivo na pasta das cópias, sem apagar nada.' : 'Nada foi apagado.')}
+          {!sumiu && 'O que estava salvo neste ' + (CELULAR ? 'celular' : 'computador') + ' estragou. ' + (r.guardado ? 'Guardei esse arquivo ' + (CELULAR ? 'com as' : 'na pasta das') + ' cópias, sem apagar nada.' : 'Nada foi apagado.')}
         </p>
         {copia ? (
           <div className="recup-copia">
@@ -68,11 +69,11 @@ export default function Recuperar() {
         <div className="recup-bt">
           {copia && <button className="btn pri" onClick={usar}>Usar esta cópia</button>}
           {ponte && <button className={'btn' + (copia ? '' : ' pri')} onClick={() => ponte.restaurarCopia()}>Escolher outro arquivo…</button>}
-          {ponte && <button className="btn" onClick={() => ponte.abrirPastaCopias()}>Abrir pasta das cópias</button>}
+          {ponte && ponte.abrirPastaCopias && <button className="btn" onClick={() => ponte.abrirPastaCopias()}>Abrir pasta das cópias</button>}
         </div>
         {zerar ? (
           <p className="recup-zero">
-            O Coffree vai abrir vazio. As cópias continuam na pasta.{' '}
+            O Coffree vai abrir vazio. As cópias continuam {CELULAR ? 'guardadas' : 'na pasta'}.{' '}
             <button className="lnk" onClick={() => sair()}>Sim, começar do zero</button>{' · '}
             <button className="lnk" onClick={() => setZerar(false)}>Voltar</button>
           </p>

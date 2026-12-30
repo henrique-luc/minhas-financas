@@ -1,0 +1,14 @@
+{
+  "appId": "app.coffree.celular",
+  "appName": "Coffree",
+  "webDir": "www",
+  "backgroundColor": "#FBF5EC",
+  "zoomEnabled": false,
+  "server": { "errorPath": "atualizar.html" },
+  "android": { "minWebViewVersion": 111, "allowMixedContent": false },
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover" },
+    "Keyboard": { "resize": "native" }
+  }
+}

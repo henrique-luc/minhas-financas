@@ -5,6 +5,7 @@
 // As contas ficam em painelAno() (src/lib/ano.js) e resumoAno() (calc.js).
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import { CELULAR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { painelAno, variacao } from '../lib/ano.js';
 import { temComandaDoAno } from '../lib/comandaAno.js';
@@ -20,7 +21,7 @@ const abrev = (m) => MN[+m.split('-')[1] - 1].slice(0, 3).toLowerCase();
 const nome = (m) => MN[+m.split('-')[1] - 1];
 const plural = (n, um, varios) => (n === 1 ? '1 ' + um : n + ' ' + varios);
 /** Valor sem centavos: "R$ 5.200" */
-const Rc = (v) => R(Math.round(v)).replace(/,00$/, '');
+export const Rc = (v) => R(Math.round(v)).replace(/,00$/, '');
 /** Porcentagem com uma casa: "79,5%" */
 const pct1 = (v) => (Math.round(v * 1000) / 10).toLocaleString('pt-BR') + '%';
 const pct0 = (v) => Math.round(v * 100) + '%';
@@ -415,7 +416,7 @@ function Guardar({ p }) {
         <span><i className="d-vazia" />não guardou ({nao})</span>
       </div>
       <p className="mu ag-nota">
-        Meta de cada mês: 10% do que entrou, a mesma da Jornada.
+        Meta de cada mês: 10% do que entrou{CELULAR ? '' : ', a mesma da Jornada'}.
         {editar ? ' Escreva um valor para usar outra meta naquele mês; apague para voltar aos 10%.' : ' Em "Mudar metas" dá para usar outro valor em um mês.'}
       </p>
       {editar && (
@@ -455,7 +456,7 @@ function Guardar({ p }) {
 }
 
 /** Quanto passou em cada cartão no ano */
-function Cartoes({ p }) {
+export function Cartoes({ p }) {
   if (!p.cartoes.length) return null;
   const maior = p.cartoes[0].v || 1;
   const f = p.fatMax;
@@ -480,7 +481,7 @@ function Cartoes({ p }) {
 }
 
 /** Onde mais gastou: média por mês, comparação com o ano anterior e a categoria mês a mês */
-function Categorias({ p, y }) {
+export function Categorias({ p, y }) {
   const [todas, setTodas] = useState(false);
   const [aberta, setAberta] = useState(null);
   // Quando a outra coluna é mais alta, este cartão estica: em vez de deixar um
@@ -562,7 +563,7 @@ function Categorias({ p, y }) {
             </button>
           )}
           <p className="mu ag-nota">
-            Clique numa categoria para ver quanto ela custou em cada mês.
+            {CELULAR ? 'Toque' : 'Clique'} numa categoria para ver quanto ela custou em cada mês.
             {p.medAnt ? ' A comparação usa a média por mês, para ser justa com ' + ant + (p.medAnt.n < 12 ? ' (que só tem ' + plural(p.medAnt.n, 'mês', 'meses') + ')' : '') + '.' : ''}
           </p>
           </div>
@@ -573,7 +574,7 @@ function Categorias({ p, y }) {
 }
 
 /** Divididos com outras pessoas no ano */
-function Divididos({ p }) {
+export function Divididos({ p }) {
   const d = p.div;
   if (d.pagou <= 0.004) return null;
   const top = d.pessoas.slice(0, 2);
@@ -600,7 +601,7 @@ function Divididos({ p }) {
 }
 
 /** O que já vai sair no ano que vem */
-function Comprometido({ c }) {
+export function Comprometido({ c }) {
   if (!c || c.total <= 0.004) return null;
   const meses = (de, ate) => (de === ate ? abrev(de) : abrev(de) + ' a ' + abrev(ate));
   const pc = c.parc[0];

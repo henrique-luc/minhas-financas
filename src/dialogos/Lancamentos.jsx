@@ -1,9 +1,11 @@
 // Janelas ligadas aos lançamentos: editar, dividir com pessoas e somar valor.
 
 import { useState } from 'react';
+import { CELULAR, DICA_CONTA, TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { ofs, ovs, formasPagamento, proximasParcelas } from '../lib/calc.js';
-import { R, addM, arrumarData, ev, lbl, mIdx, sum, uid, valorCampo } from '../lib/util.js';
+import { R, addM, arrumarData, ev, lbl, mIdx, norm, sum, uid, valorCampo } from '../lib/util.js';
+import { nomesPessoas } from '../lib/ajustes.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
 import { Campo, CampoValor, SelectCategoria } from '../ui/comuns.jsx';
 import { acharMeta, guardado, metasAbertas } from '../lib/metas.js';
@@ -144,7 +146,7 @@ export function EditarLancamento({ id, voltar }) {
         )}
         <Campo rotulo="Descrição" value={d} onChange={(e) => setD(e.target.value)} />
         <div className="dupla">
-          <CampoValor rotulo="Valor" valor={v} onChange={setV} ajuda="Aceita conta: 16+16" />
+          <CampoValor rotulo="Valor" valor={v} onChange={setV} ajuda={DICA_CONTA} />
           <Campo rotulo="Data" type="date" value={dt} onChange={(e) => { setDt(e.target.value); setMes(''); }} />
           {gasto && (
             <>
@@ -229,7 +231,7 @@ export function SomarValor({ id }) {
   return (
     <Dialogo titulo="Somar ao valor" botoes={[['Somar', somar]]}>
       <p className="mu">{t.d}: {R(t.v)}. Informe o valor extra que você recebeu (pode somar, ex.: 50+30).</p>
-      <Campo rotulo="Valor a somar (R$)" inputMode="text" value={x} onChange={(e) => setX(e.target.value)} autoFocus />
+      <Campo rotulo="Valor a somar (R$)" inputMode={TECLADO_VALOR} value={x} onChange={(e) => setX(e.target.value)} autoFocus />
     </Dialogo>
   );
 }
@@ -321,6 +323,14 @@ export function DividirComPessoas({ titulo, total, lista, mes, id, jaPagou = [],
       return n.length ? n : [{ w: '', t: '' }];
     });
 
+  // No celular, os nomes já usados viram botões (a lista do computador não aparece em todo celular)
+  const sugestoes = CELULAR ? nomesPessoas().filter((w) => !linhas.some((r) => norm(r.w) === norm(w))).slice(0, 6) : [];
+  const porNome = (w) =>
+    setLinhas((ls) => {
+      const i = ls.findIndex((r) => !r.w.trim());
+      return i < 0 ? ls.concat({ w, t: '' }) : ls.map((r, j) => (j === i ? { ...r, w } : r));
+    });
+
   const dividirIgual = () => {
     const ns = linhas.filter((r) => r.w.trim());
     if (!ns.length) {
@@ -371,13 +381,18 @@ export function DividirComPessoas({ titulo, total, lista, mes, id, jaPagou = [],
         Valor do gasto: {R(total)}. Informe cada pessoa e quanto ela paga. Para a pessoa pagar o valor todo, use o botão Total (ou deixe o valor vazio, se for só uma pessoa).
       </p>
       {linhas.map((r, i) => (
-        <div key={i} className="row" style={{ gap: 6, borderTop: 0, padding: '4px 0' }}>
+        <div key={i} className="row dv-quem" style={{ gap: 6, borderTop: 0, padding: '4px 0' }}>
           <input list="ppl" placeholder="Nome" aria-label="Nome" value={r.w} style={{ flex: 1.4 }} onChange={(e) => mudar(i, 'w', e.target.value)} />
-          <input placeholder="R$ (aceita somas)" aria-label="Valor" value={r.t} style={{ flex: 1 }} onChange={(e) => mudar(i, 't', e.target.value)} />
+          <input inputMode={TECLADO_VALOR} placeholder={CELULAR ? 'R$ 0,00' : 'R$ (aceita somas)'} aria-label="Valor" value={r.t} style={{ flex: 1 }} onChange={(e) => mudar(i, 't', e.target.value)} />
           <button type="button" className="btn sm" title="A pessoa paga o valor todo" onClick={() => mudar(i, 't', valorCampo(total))}>Total</button>
           <button className="x" aria-label="Remover pessoa" onClick={() => remover(i)}><Icone n="fechar" /></button>
         </div>
       ))}
+      {CELULAR && sugestoes.length > 0 && (
+        <div className="c-chs" role="group" aria-label="Quem costuma dividir com você">
+          {sugestoes.map((w) => <button key={w} type="button" onClick={() => porNome(w)}>{w}</button>)}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
         <button className="btn sm" onClick={() => setLinhas((ls) => ls.concat({ w: '', t: '' }))}>+ Pessoa</button>
         <button className="btn sm" onClick={dividirIgual}>Dividir igual</button>

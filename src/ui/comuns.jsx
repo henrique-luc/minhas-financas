@@ -1,5 +1,6 @@
 // Peças pequenas reaproveitadas nas várias telas.
 
+import { TECLADO_VALOR } from '../config.js';
 import { S, commit } from '../lib/store.js';
 import { pc } from '../lib/calc.js';
 import { az, letraSobre, resolverConta } from '../lib/util.js';
@@ -29,7 +30,7 @@ export function CampoValor({ rotulo, valor, onChange, ajuda, ...props }) {
   return (
     <label className="fl">
       {rotulo}
-      <input inputMode="text" placeholder="R$ 0,00" value={valor} onChange={(e) => onChange(e.target.value)} onBlur={(e) => onChange(resolverConta(e.target.value))} {...props} />
+      <input inputMode={TECLADO_VALOR} placeholder="R$ 0,00" value={valor} onChange={(e) => onChange(e.target.value)} onBlur={(e) => onChange(resolverConta(e.target.value))} {...props} />
       {ajuda && <small className="mu">{ajuda}</small>}
     </label>
   );

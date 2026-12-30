@@ -2,6 +2,7 @@
 // marcar um item como comprado e editar um item de "Quero comprar".
 
 import { useState } from 'react';
+import { CELULAR } from '../config.js';
 import { S, commit, useDados } from '../lib/store.js';
 import { formasPagamento } from '../lib/calc.js';
 import {
@@ -126,6 +127,7 @@ export function DetalheMeta({ id, antes }) {
           {!hist.length && <div className="empty">Nada guardado ainda. Use "Guardar agora" para começar.</div>}
           {hist.length > vis.length && <button type="button" className="lnk" onClick={() => setTodos(true)}>Ver {hist.length - vis.length === 1 ? 'mais um' : 'os outros ' + (hist.length - vis.length)}</button>}
         </div>
+        {CELULAR && <button type="button" className="btn c-apaga c-cheio" onClick={() => abrir(<ExcluirMeta id={id} />)}><Icone n="excluir" />Excluir meta</button>}
       </div>
     </Dialogo>
   );

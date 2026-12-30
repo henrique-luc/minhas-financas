@@ -3,6 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
+import { CELULAR } from '../config.js';
 
 const PARADAS = 'button,a[href],input,select,textarea,summary,[tabindex]';
 const SEM_TEXTO = ['checkbox', 'radio', 'file', 'color', 'range', 'button', 'submit', 'hidden'];
@@ -34,7 +35,8 @@ export function useTecladoDaJanela(caixa, sair, comecarEm) {
     const c = caixa.current;
     if (c.contains(document.activeElement)) return; // um campo com autoFocus já pegou
     const corpo = c.querySelector('.bb');
-    const alvo = (comecarEm && c.querySelector(comecarEm)) || (corpo && primeiroCampo(corpo)) || c;
+    // No celular o foco fica na janela: num campo, ele abriria o teclado em cima dela.
+    const alvo = CELULAR ? c : (comecarEm && c.querySelector(comecarEm)) || (corpo && primeiroCampo(corpo)) || c;
     alvo.focus({ preventScroll: true });
     // Ao editar, o cursor fica no fim do texto
     if (alvo.tagName === 'INPUT' && ['text', 'search'].includes(alvo.type)) alvo.setSelectionRange(alvo.value.length, alvo.value.length);

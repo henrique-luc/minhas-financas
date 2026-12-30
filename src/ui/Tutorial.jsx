@@ -9,6 +9,7 @@ import { NovoCartao } from '../dialogos/Cartoes.jsx';
 import { ContasQueSeRepetem } from '../dialogos/ContasQueSeRepetem.jsx';
 import { ImportarExtrato } from '../dialogos/Importar.jsx';
 import { RestaurarBackup } from '../paginas/Ajustes.jsx';
+import { CELULAR } from '../config.js';
 import { Dialogo, useUI } from './contexto.jsx';
 import { Pontos } from './Explicacao.jsx';
 import Icone from './Icone.jsx';
@@ -26,7 +27,7 @@ function usePular() {
   return () => {
     pularTutorial();
     commit();
-    toast('Tudo bem! Para ver depois, vá em Ajustes ou no menu Ajuda.');
+    toast('Tudo bem! Para ver depois, vá em ' + (CELULAR ? 'Mais e Ajuda.' : 'Ajustes ou no menu Ajuda.'));
   };
 }
 
@@ -109,8 +110,8 @@ const ETAPAS = {
     bt: ['Escolher contas', 'Escolher outras'], janela: () => <ContasQueSeRepetem />, nao: 'Não tenho',
   },
   gasto: {
-    aba: 'Primeiro gasto', icone: 'cafe', titulo: 'Anote seu primeiro gasto', texto: 'Pode ser o café de hoje. Se preferir, traga as compras do mês pela fatura.',
-    bt: ['Anotar gasto', 'Anotar outro'], janela: () => <NovoLancamento tipo="var" />, outro: ['Importar fatura', () => <ImportarExtrato />],
+    aba: 'Primeiro gasto', icone: 'cafe', titulo: 'Anote seu primeiro gasto', texto: 'Pode ser o café de hoje. ' + (CELULAR ? 'Toque no + quando gastar.' : 'Se preferir, traga as compras do mês pela fatura.'),
+    bt: ['Anotar gasto', 'Anotar outro'], janela: () => <NovoLancamento tipo="var" />, outro: CELULAR ? undefined : ['Importar fatura', () => <ImportarExtrato />],
   },
 };
 
