@@ -22,6 +22,7 @@ const ate = async (o, f, vezes = 40) => {
     await esp(500);
   }
   foto('parou');
+  console.log('Na frente:', sh('dumpsys activity activities | grep -E "ResumedActivity" || true'));
   throw new Error('Não aconteceu: ' + o);
 };
 
@@ -51,6 +52,8 @@ async function conectar() {
 }
 const texto = () => pagina('return document.body.innerText');
 const mostra = (t) => ate('aparecer “' + t + '”', async () => (await texto()).replace(/\u00a0/g, ' ').includes(t));
+/** Onde a página começa na tela: nos aparelhos com o navegador interno antigo, só abaixo do relógio */
+let alto = 0;
 /** Toca com o dedo, no lugar em que o botão está na tela (e não por dentro da página) */
 async function tocar(nome, dentro = 'body') {
   const [x, y] = await ate('ter o botão “' + nome + '”', () => pagina(`
@@ -60,7 +63,7 @@ async function tocar(nome, dentro = 'body') {
     await new Promise((r) => setTimeout(r, 250));
     const r = l[0].getBoundingClientRect();
     return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]`));
-  sh(`input tap ${Math.round(x)} ${Math.round(y)}`);
+  sh(`input tap ${Math.round(x)} ${Math.round(y + alto)}`);
   await esp(700);
 }
 const abrir = async () => {
@@ -69,16 +72,27 @@ const abrir = async () => {
 };
 const fechar = () => sh('am force-stop ' + APP);
 const salvos = () => pagina(`return JSON.parse(localStorage.getItem('fin_v1')).tx.length`);
-/** O texto que está na tela do Android, de qualquer app */
-const naTela = async (t) => {
-  sh('uiautomator dump /sdcard/tela.xml');
-  const xml = sh('cat /sdcard/tela.xml');
-  const no = xml.split('<node').find((x) => x.includes(t));
+/** Os cantos [x1, y1, x2, y2] do que tem este texto (ou este tipo) na tela do Android, de qualquer app */
+const cantos = async (t) => {
+  sh('rm -f /sdcard/tela.xml; uiautomator dump /sdcard/tela.xml');
+  const no = sh('cat /sdcard/tela.xml').split('<node').find((x) => x.includes(t));
   const m = no && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(no);
-  return m && [(+m[1] + +m[3]) / 2, (+m[2] + +m[4]) / 2];
+  return m && m.slice(1).map(Number);
 };
+const naTela = async (t) => {
+  const c = await cantos(t);
+  return c && [Math.round((c[0] + c[2]) / 2), Math.round((c[1] + c[3]) / 2)];
+};
+const tocarNaTela = async (t, vezes) => {
+  const [x, y] = await ate('achar “' + t + '” na tela do Android', () => naTela(t), vezes);
+  sh(`input tap ${x} ${y}`);
+  await esp(1500);
+};
+const comTeclado = () => /mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown || true'));
 
 sh('settings put system user_rotation 0');
+sh('settings put secure show_ime_with_hard_keyboard 1'); // o teclado da tela aparece, como num celular
+console.log(sh('dumpsys webviewupdate | grep "Current WebView package" || true'));
 adb('install', '-r', '-g', debug);
 
 // 1. A primeira vez: traz a cópia do computador pela janela de arquivos do Android
@@ -90,12 +104,18 @@ await abrir();
 await mostra('Começar do zero');
 await esp(3500);
 foto('1-comecar');
+alto = (await ate('achar a página na tela', () => cantos('android.webkit.WebView')))[1];
+console.log('A página começa em', alto);
 await tocar('Trazer do computador');
 await tocar('Escolher a cópia');
 await esp(2500);
 foto('2-escolher-arquivo');
-const [ax, ay] = await ate('achar o arquivo na janela do Android', () => naTela('coffree-teste.json'), 12);
-sh(`input tap ${ax} ${ay}`);
+if (!(await naTela('coffree-teste.json').catch(() => null))) {
+  // Não está em "Recentes": vai pela pasta Downloads
+  await tocarNaTela('Show roots');
+  await tocarNaTela('Downloads');
+}
+await tocarNaTela('coffree-teste.json');
 await mostra('Chegou tudo');
 foto('3-chegou');
 await tocar('Está igual, começar');
@@ -110,13 +130,15 @@ await tocar('', '.c-valor');
 sh('input text 25');
 await esp(900);
 foto('5-teclado');
+assert.ok(comTeclado(), 'o teclado não abriu');
 const salvar = await pagina(`const b = [...document.querySelectorAll('.c-tela button')].find((x) => x.textContent === 'Salvar').getBoundingClientRect(); return [b.bottom, innerHeight]`);
 assert.ok(salvar[0] <= salvar[1] + 1, 'o Salvar ficou atrás do teclado: ' + salvar);
 await pagina(`const i = document.querySelectorAll('.c-tela .fl input')[0]; i.scrollIntoView({ block: 'center' }); i.focus()`);
 sh('input text Padaria');
 await esp(400);
-sh('input keyevent 4'); // o voltar fecha só o teclado
+if (comTeclado()) sh('input keyevent 4'); // o voltar fecha só o teclado
 await esp(700);
+foto('5-preenchido');
 await tocar('Pix', '.c-tela');
 await tocar('Salvar', '.c-tela');
 await mostra('R$ 2.357,50');

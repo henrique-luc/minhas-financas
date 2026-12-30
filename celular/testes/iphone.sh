@@ -24,7 +24,7 @@ xcrun simctl terminate booted $APP
 PASTA=$(xcrun simctl get_app_container booted $APP data)
 echo "O que o app gravou:"; find "$PASTA/Library/dados" "$PASTA/Library/copias" -type f || true
 mkdir -p "$PASTA/Library/dados"
-node --input-type=module -e "import { dadosDeMentira } from './dados.mjs'; process.stdout.write('500000\n' + JSON.stringify(dadosDeMentira()))" > "$PASTA/Library/dados/atual-a.txt"
+node --input-type=module -e "import { dadosDeMentira } from './dados.mjs'; process.stdout.write('500000\n' + JSON.stringify({ ...dadosDeMentira(), tema: 'sistema' }))" > "$PASTA/Library/dados/atual-a.txt"
 xcrun simctl launch booted $APP
 sleep 10
 foto 2-mes
@@ -33,5 +33,6 @@ sleep 2
 foto 3-escuro
 # Ao abrir, o app leu o arquivo e guardou a cópia do dia
 ls "$PASTA/Library/copias" | grep -q '^dia-' || { echo "o app não leu o arquivo dele"; exit 1; }
-xcrun simctl spawn booted launchctl list | grep -q $APP || { echo "o app fechou sozinho"; exit 1; }
+ABERTOS=$(xcrun simctl spawn booted launchctl list) # inteiro antes de procurar: o grep -q corta a lista no meio
+grep -q $APP <<< "$ABERTOS" || { echo "o app fechou sozinho"; exit 1; }
 echo "iPhone: tudo certo."

@@ -11,5 +11,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Enquanto a página carrega: claro ou escuro, como o celular (o do capacitor.config.json é um só)
+        getBridge().getWebView().setBackgroundColor(getColor(R.color.fundo));
     }
 }
