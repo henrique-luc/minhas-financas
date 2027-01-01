@@ -87,7 +87,7 @@ function faltaDia(m, c, media) {
 
 /**
  * O que ainda deve acontecer no mês m, além dos previstos do calc() (prev e gprev):
- *   volta    o que as pessoas te devem do próprio mês, contando a parte delas nos gastos previstos
+ *   volta    o que as pessoas te devem do próprio mês, contando a parte delas nos gastos previstos (prev: 1)
  *   dividas  pagamentos combinados e, no mês atual, parcelas vencidas de meses anteriores
  *   dia      estimativa do dia a dia
  * Mês que já passou não tem previsão: tudo zero. Quem pede vários meses passa a media pronta.
@@ -99,7 +99,7 @@ export function aindaPrevisto(m, c = calc(m, true), media = undefined) {
   const voltaLst = c.grupos
     .filter((g) => g.aberto > 0.004)
     .map((g) => ({ w: g.w, v: g.aberto, itens: g.as ? g.nomes : g.abertos.map((i) => i.x.d) }))
-    .concat(c.gprevLst.flatMap((p) => p.os.map((o) => ({ w: o.w, v: o.v, itens: [p.d] }))));
+    .concat(c.gprevLst.flatMap((p) => p.os.map((o) => ({ w: o.w, v: o.v, itens: [p.d], prev: 1 }))));
   const dividasLst = dividasAPagar(m).map((it) => ({ dv: it.dv, v: it.v }));
   if (m === cur) {
     dividasAtrasadas().forEach(({ dv, meses }) => {

@@ -665,12 +665,19 @@ function useInfoApp() {
   return info;
 }
 
-// Aviso do Windows para quem está há dias sem abrir o programa (veja main.js).
+// Avisos do Windows ao ligar o computador: a Agenda e quem está há dias sem abrir o programa (veja main.js).
 function Lembrete() {
   const { toast } = useUI();
   const info = useInfoApp();
   const [novo, setNovo] = useState(null);
+  const [agenda, setAgenda] = useState(null);
   if (!info || info.lembrete == null) return null; // Mac e navegador
+  const daAgenda = agenda ?? info.avisoAgenda;
+  const mudarAgenda = async () => {
+    if (!(await app.mudarAvisoAgenda(!daAgenda))) return;
+    setAgenda(!daAgenda);
+    toast(daAgenda ? 'O Windows não avisa mais da Agenda. Os avisos do Mês continuam.' : 'O Windows vai avisar da Agenda quando você ligar o computador.');
+  };
   const mudar = async (dias) => {
     if (!(await app.mudarLembrete(dias))) return;
     setNovo(dias);
@@ -678,7 +685,11 @@ function Lembrete() {
   };
   return (
     <section className="sec">
-      <h2>Lembrete</h2>
+      <h2>Avisos do Windows</h2>
+      <label className="px-dia aj-agd">
+        <input type="checkbox" className="chk" checked={daAgenda} onChange={mudarAgenda} />
+        <span><b>Avisar da Agenda ao ligar o computador</b><small className="mu">Seus lembretes e as faturas que vencem.</small></span>
+      </label>
       <div className="aj-opc">
         <b>Avisar quando eu ficar sem abrir</b>
         <small className="mu">Ao ligar o computador, o Windows mostra uma notificação se faz tempo que você não abre o Coffree.</small>

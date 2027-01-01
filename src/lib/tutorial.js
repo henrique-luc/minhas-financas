@@ -18,7 +18,7 @@ const tem = (l) => (l || []).length > 0;
 
 /** Ninguém anotou nada ainda? (o nome sozinho não conta) */
 export function semNada() {
-  return ![S.tx, S.cards, S.vales, S.assin, S.dividas, S.goals, S.lista, S.entFixas, S.gasFixos, S.conta].some(tem);
+  return ![S.tx, S.cards, S.vales, S.assin, S.dividas, S.goals, S.lista, S.entFixas, S.gasFixos, S.conta, S.lembretes].some(tem);
 }
 
 /** Primeira vez que o app abre: liga os primeiros passos. Devolve true se é mesmo a primeira vez. */

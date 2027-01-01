@@ -11,8 +11,13 @@
  */
 export const NOVIDADES = [
   {
-    v: '2.21.1',
+    v: '2.22.0',
     itens: [
+      { t: 'Agenda', d: 'um calendário que se preenche sozinho com contas, faturas, salário e o que mais tem dia.', p: 1, ir: 'agenda' },
+      { t: 'Dia mais apertado', d: 'veja quanto deve ter no banco em cada dia, e qual é o pior deles.', p: 1, ir: 'agenda' },
+      { t: 'Lembretes', d: 'anote dentista ou IPVA num dia, com valor ou sem. Dá para repetir e adiar.', p: 1, ir: 'agenda' },
+      { t: 'Avisos', d: 'os lembretes e as faturas aparecem quando você liga o computador (no Windows) e nos avisos do Mês.' },
+      { t: 'Gasto que vem', d: 'agora dá para escolher também o dia.' },
       { t: 'Botão do canto', d: 'no alto da página ele aparece sempre com o nome, e só vira + quando você rola.' },
       { t: 'Cartões em Ajustes', d: 'cada um em uma linha só, com o dia em que você paga o que comprar hoje.' },
       { t: 'Cartão padrão', d: 'agora é uma escolha só, embaixo da lista.' },

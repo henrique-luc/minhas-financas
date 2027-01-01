@@ -41,6 +41,10 @@ const DESTINOS = {
     setExplica('mes');
     destacar('explicacao');
   },
+  agenda: ({ irPara, setTab }) => {
+    irPara(mesAtual());
+    setTab('agd');
+  },
   contas: ({ abrir }) => abrir(<ContasQueSeRepetem />),
   importar: ({ abrir }) => abrir(<ImportarExtrato />),
   estorno: ({ abrir }) => abrir(<NovoLancamento tipo="est" />),

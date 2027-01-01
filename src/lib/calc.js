@@ -5,6 +5,7 @@ import { S } from './store.js';
 import { CASH, CORES_PAGAMENTO, MN, R, addM, az, diaNoMes, sum, lbl, mIdx, mkm, norm, mesAtual, hoje } from './util.js';
 import { previstas } from './entradasFixas.js';
 import { gastosPrevistos } from './gastosFixos.js';
+import { lembretesPrevistos } from './lembretes.js';
 import { acharVale, doBolso } from './vales.js';
 import { abatimentos, fecharConta, pagosPorMes } from './recebidos.js';
 
@@ -137,8 +138,8 @@ export function calc(m, rapido) {
   // Entradas fixas ainda não confirmadas neste mês (não entram no saldo)
   const prevLst = previstas(m, t);
   const prev = sum(prevLst);
-  // E os gastos fixos ainda não anotados (também fora do saldo e das faturas)
-  const gprevLst = gastosPrevistos(m, t);
+  // E os gastos fixos ainda não anotados e os lembretes com valor (também fora do saldo e das faturas)
+  const gprevLst = gastosPrevistos(m, t).concat(lembretesPrevistos(m));
   const gprev = sum(gprevLst.filter(doBolso));
 
   let emAberto = 0;

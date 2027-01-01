@@ -1233,7 +1233,7 @@ main.pg-str{padding-bottom:120px}
 .mes-dest{margin:0 0 12px}.mes-dest b{color:var(--tinta)}
 
 /* ---------- Próximos meses ---------- */
-main.pg-prox{padding-bottom:120px}
+main:is(.pg-prox,.pg-agd){padding-bottom:120px}
 .px-seg{grid-template-columns:repeat(2,auto);margin:0}
 .px-seg button{padding:0 18px}
 main:has(.tela-vazia) .px-seg{display:none}
@@ -1675,3 +1675,69 @@ button.fid-c:hover .fid-furo{background:#F6E7D3}
 .aj-aj{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:2px dashed var(--tracejado)}
 h2+.aj-aj{border-top:0}.aj-aj:last-child{padding-bottom:0}
 .aj-aj>span{flex:1;min-width:0}.aj-aj b{display:block}.aj-aj small{display:block;font-size:var(--t-apoio)}
+
+/* ---------- Agenda ---------- */
+.agd-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;align-items:start}
+.agd-col{min-width:0}
+.agd-so-larga{display:none}
+@media (min-width:1200px){.agd-grade{grid-template-columns:var(--colunas)}.agd-so-larga{display:block}.agd-so-estreita{display:none}}
+/* Topo: a mesma altura em todos os meses e situações */
+.hero.agd-topo{grid-template-columns:minmax(0,1fr) auto;min-height:163px;box-sizing:border-box}
+.agd-topo .big.neg,.agd-topo .caixa .neg{color:var(--saida)}.agd-topo .caixa .ent{color:var(--entrada)}
+.agd-topo .apoio{font-size:var(--t-texto)}
+.agd-topo .caixa b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.agd-cx{grid-template-columns:repeat(4,minmax(116px,auto))}
+.agd-cx:has(>:only-child){grid-template-columns:minmax(150px,auto)}
+.agd-faixa h2{margin:4px 0}
+@media (max-width:1180px){.hero.agd-topo{min-height:233px}.hero.agd-topo:has(.agd-cx){grid-template-columns:minmax(0,1fr)}.agd-cx{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Calendário: cada mês ocupa o mesmo espaço (com 6 semanas, as linhas ficam mais baixas) */
+.agd-cal .filtros{margin:0}
+.agd-cal .filtro i{display:inline-block;width:5px;height:16px;margin-right:7px;border-radius:3px;background:var(--entrada);vertical-align:-3px}
+.agd-cal .filtro i.sai{background:var(--saida)}
+.agd-sem,.agd-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.agd-sem{margin:2px 0 6px;font-size:var(--t-mini);font-weight:600;color:var(--tinta-suave)}.agd-sem span{padding-left:8px}
+.agd-dias{grid-auto-rows:minmax(0,1fr);height:504px}
+.agd-d{display:flex;flex-direction:column;gap:3px;min-width:0;padding:4px 5px;box-sizing:border-box;overflow:hidden;text-align:left;font:500 var(--t-mini)/1.3 var(--f-texto);color:var(--tinta);background:var(--superficie);border:2px solid var(--tracejado);border-radius:12px;cursor:pointer}
+.agd-d:hover{border-color:var(--contorno)}
+.agd-d .num{display:flex;align-items:center;gap:5px;padding:0 2px;font:600 var(--t-apoio)/18px var(--f-titulo)}
+.agd-d em,.agd-d .num i{font:600 var(--t-mini)/1.2 var(--f-texto);font-style:normal;color:var(--tinta-suave);white-space:nowrap}
+.agd-d .num i{margin-left:auto;font-weight:700;color:var(--tinta);font-variant-numeric:tabular-nums}.agd-d em.h{color:var(--tinta)}
+.agd-d.foi .num{color:var(--tinta-suave)}
+.agd-d.hj{background:var(--leite)}
+.agd-d.ap{background:var(--saida-suave);border-color:var(--saida-suave)}
+.agd-d.sel{border-color:var(--contorno);box-shadow:inset 0 0 0 1px var(--contorno)}
+.agd-d.hj:not(.sel){border-color:var(--contorno)}
+.agd-e{display:flex;align-items:center;gap:3px;min-width:0;box-sizing:border-box;padding:1px 5px;border:1.5px solid var(--tracejado);border-left:4px solid var(--saida);border-radius:6px;background:var(--superficie);line-height:17px}
+.agd-e svg{flex:none}
+.agd-e>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container (max-width:680px){.agd-e.sai svg{display:none}.agd-e{padding:1px 3px}.agd-d{padding:4px 3px}}
+.agd-e.in{border-left-color:var(--entrada)}
+.agd-e.lem{border:1.5px dashed var(--contorno);padding-left:3px}
+.agd-e.info,.agd-e.ok{border:1.5px solid transparent;background:none;color:var(--tinta-suave);padding-left:3px}
+/* Linhas do dia, dos próximos dias e de quem te deve */
+.agd-i{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:60px;padding:8px 0;box-sizing:border-box;border-top:2px dashed var(--tracejado)}
+.agd-i>.cob-d{flex:none;width:48px;box-sizing:border-box}
+.agd-n{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
+.agd-n b,.agd-n small{display:block}.agd-n b{font-weight:600}.agd-n small,.agd-i>small{font-size:var(--t-apoio)}
+.agd-i .v{min-width:0}.agd-i .v.ent{color:var(--entrada)}.agd-i .v.mu{font-weight:600}
+.agd-i.feito .agd-n b,.agd-i.feito .v{color:var(--tinta-suave)}.agd-i.feito .bic{background:none}
+.agd-i .lnk{font-size:var(--t-apoio);min-height:28px}
+.agd-mais{display:flex;gap:16px;width:100%;padding-left:52px;box-sizing:border-box}
+.agd-nada{margin:0;padding:12px 0;border-top:2px dashed var(--tracejado)}
+.agd-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;padding-top:12px;border-top:2px dashed var(--tracejado);font-size:var(--t-apoio)}
+.agd-pe .neg{color:var(--saida)}.agd-pe .lnk{min-height:28px}
+.agd-nota{margin:0;padding-top:10px;border-top:2px dashed var(--tracejado);font-size:var(--t-apoio)}
+/* No banco, dia por dia */
+.agd-banco svg{display:block;width:100%;cursor:pointer}
+.agd-banco path{fill:none;stroke:none}
+.agd-banco .ja{fill:var(--caramelo)}.agd-banco .vem{fill:var(--aviso-suave)}.agd-banco .ap{fill:var(--saida-suave)}
+.agd-banco .li{stroke:var(--tinta);stroke-width:2.5;stroke-linejoin:round}.agd-banco .pt{stroke-dasharray:6 4}
+.agd-banco .eixo{stroke:var(--contorno);stroke-width:2}.agd-banco .guia{stroke:var(--tinta-suave);stroke-width:1.5}
+.agd-banco circle{fill:var(--caramelo);stroke:var(--tinta);stroke-width:2.5}
+.agd-banco text{font:500 var(--t-mini) var(--f-texto);fill:var(--tinta-suave)}
+.agd-banco .vl{font-size:var(--t-apoio);fill:var(--tinta)}.agd-banco tspan,.agd-banco .dd.on{font-weight:700;fill:var(--tinta)}
+/* Janelas dos lembretes */
+.agd-dica{margin:-4px 0 12px;font-size:var(--t-apoio)}.mt-ops+.agd-dica,.mt-ops+.fl{margin-top:12px}.agd-dica b{color:var(--tinta)}
+.novo .segc{margin:4px 0 0}
+.aj .aj-agd{margin:10px 0 16px;padding:0;border:0}
+@media (max-width:620px){.agd-cx{grid-template-columns:repeat(2,minmax(0,1fr))}}

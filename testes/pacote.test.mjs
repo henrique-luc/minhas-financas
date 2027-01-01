@@ -13,7 +13,7 @@ const deFora = pacote.build.files.filter((f) => f.startsWith('!')).map((f) => f.
 const vai = (arquivo) => existsSync(arquivo) && !deFora.some((g) => path.matchesGlob(path.relative(raiz, arquivo).replaceAll('\\', '/'), g));
 
 test('o reconhecedor de letras e o português vão no instalador', async () => {
-  for (const f of ['main.js', 'preload.js', 'copias.js', 'leitor.js']) assert.ok(pacote.build.files.includes(f), f);
+  for (const f of ['main.js', 'preload.js', 'copias.js', 'avisos-agenda.js', 'leitor.js']) assert.ok(pacote.build.files.includes(f), f);
   for (const d of ['tesseract.js', '@tesseract.js-data/por']) assert.ok(pacote.dependencies[d], d + ' precisa estar em dependencies');
 
   // Qual variante a biblioteca abre depende dela: pergunta para o próprio código (o "true" é o que createWorker manda)

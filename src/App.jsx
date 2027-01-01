@@ -24,7 +24,9 @@ import Recuperar from './ui/Recuperar.jsx';
 import { BoasVindas } from './ui/Tutorial.jsx';
 import { useSegundaCopia } from './lib/segundaCopia.js';
 import { Comanda } from './ui/Coado.jsx';
+import { avisosDoComputador } from './lib/agenda.js';
 import Mes from './paginas/Mes.jsx';
+import Agenda from './paginas/Agenda.jsx';
 import Proximos from './paginas/Proximos.jsx';
 import Ano from './paginas/Ano.jsx';
 import Metas from './paginas/Metas.jsx';
@@ -32,7 +34,7 @@ import Dividas from './paginas/Dividas.jsx';
 import Assinaturas from './paginas/Assinaturas.jsx';
 import Ajustes from './paginas/Ajustes.jsx';
 
-const PAGINAS = { mes: Mes, prox: Proximos, ano: Ano, metas: Metas, mae: Dividas, str: Assinaturas, cfg: Ajustes };
+const PAGINAS = { mes: Mes, agd: Agenda, prox: Proximos, ano: Ano, metas: Metas, mae: Dividas, str: Assinaturas, cfg: Ajustes };
 
 export default function App() {
   useDados();
@@ -71,6 +73,21 @@ function Tela() {
   useEffect(() => {
     if (levarDescontos()) commit();
   }, [voltou]);
+
+  // O Windows avisa da Agenda ao ligar o computador: o programa guarda a lista do que vem por aí.
+  const guardada = useRef('');
+  useEffect(() => {
+    const ponte = window.coffree;
+    if (!ponte || !ponte.guardarAgenda) return undefined;
+    const t = setTimeout(() => {
+      const l = avisosDoComputador();
+      const texto = JSON.stringify(l);
+      if (texto === guardada.current) return;
+      guardada.current = texto;
+      ponte.guardarAgenda(l);
+    }, 1500);
+    return () => clearTimeout(t);
+  });
 
   // Uma janela de cada vez, depois da pergunta acima: as boas-vindas de quem abre o app pela
   // primeira vez, quais dos gastos fixos já anotados se
@@ -239,13 +256,13 @@ function Lateral() {
   );
 }
 
-const TITULOS = { mes: 'Seu mês', prox: 'Próximos meses', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas' };
+const TITULOS = { mes: 'Seu mês', agd: 'Agenda', prox: 'Próximos meses', ano: 'Seu ano', str: 'Assinaturas', cfg: 'Ajustes', metas: 'Metas', mae: 'Dívidas' };
 
 /** Título da página, com o "?" que explica o que ela faz, e, quando faz sentido, a troca de mês/ano. */
 function Cabecalho({ explicando, aoExplicar }) {
   const { tab, mv, proxN, setProxN } = useUI();
   const ano = tab === 'ano';
-  const frase = tab === 'mes' ? saudacao() : tab === 'prox' ? 'O que já dá para saber daqui para a frente.' : '';
+  const frase = tab === 'mes' ? saudacao() : tab === 'agd' ? 'O que vem pela frente, dia por dia.' : tab === 'prox' ? 'O que já dá para saber daqui para a frente.' : '';
   return (
     <div className="cab">
       <div>
@@ -260,7 +277,7 @@ function Cabecalho({ explicando, aoExplicar }) {
           {[6, 12].map((n) => <button key={n} type="button" className={proxN === n ? 'on' : ''} aria-pressed={proxN === n} onClick={() => setProxN(n)}>{n} meses</button>)}
         </div>
       )}
-      {['mes', 'ano', 'str', 'mae'].includes(tab) && (
+      {['mes', 'agd', 'ano', 'str', 'mae'].includes(tab) && (
         <div className="mn">
           <button className="btn" aria-label={ano ? 'Ano anterior' : 'Mês anterior'} onClick={() => mv(ano ? -12 : -1)}><Icone n="anterior" /></button>
           <EscolherMes ano={ano} />

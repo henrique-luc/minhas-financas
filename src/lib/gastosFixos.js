@@ -5,6 +5,7 @@
 //   ini/fim = primeiro e último mês, como em S.entFixas (entradasFixas.js). Fica numa lista
 //   separada para uma versão antiga do app não mostrar o aluguel como dinheiro a receber.
 //   so: 1 = "Gasto que vem", de uma vez só (IPVA, matrícula): ini e fim são o mesmo mês.
+//     dd: 1 = a pessoa escolheu o dia (sem dd, o dia 1 é só para preencher: não tem data).
 // S.entPulo['AAAA-MM|id'] = 1  -> não aparece previsto naquele mês (o mesmo mapa das entradas).
 // tx.ef = id do gasto fixo de onde o lançamento veio (ou que ele criou).
 // tx.pt = id do lançamento de que este é o resto: a compra passou do saldo do vale (vales.js).
@@ -12,7 +13,8 @@
 
 import { S } from './store.js';
 import { addM, mesAtual, norm, sum, uid } from './util.js';
-import { mesDaCompra } from './faturas.js';
+import { mesDaCompra, mesSugerido } from './faturas.js';
+import { acharLembrete } from './lembretes.js';
 import { anotarEmPartes } from './vales.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -29,12 +31,14 @@ export function gastoRepete(t) {
   return !!e && !e.so && (!e.fim || e.fim > mesDe(t));
 }
 
-/** Guarda um gasto de uma vez só, previsto no mês m (id: muda um que já existe) */
-export function gastoQueVem({ id, d, v, m, pay, c }) {
+/** Guarda um gasto de uma vez só, previsto no mês m, com ou sem dia (id: muda um que já existe) */
+export function gastoQueVem({ id, d, v, m, pay, c, dia }) {
   S.gasFixos = S.gasFixos || [];
   let e = id && gastoFixo(id);
-  if (!e) S.gasFixos.push((e = { id: uid(), dia: 1, so: 1 }));
-  Object.assign(e, { d, v, pay, c, ini: m, fim: m });
+  if (!e) S.gasFixos.push((e = { id: uid(), so: 1 }));
+  Object.assign(e, { d, v, pay, c, ini: m, fim: m, dia: dia || 1 });
+  if (dia) e.dd = 1;
+  else delete e.dd;
   return e;
 }
 
@@ -112,7 +116,8 @@ function inteiro(t) {
 }
 
 /**
- * Gastos previstos do mês m, até anotar ou pular: [{id, d, v, c, pay, os, dia, date, m, so}].
+ * Gastos previstos do mês m, até anotar ou pular: [{id, d, v, c, pay, os, dia, date, m, so, sd}].
+ * sd = de uma vez só e sem dia escolhido.
  * O valor, a categoria, o pagamento e a divisão vêm do último mês anotado. Um gasto
  * anotado à mão com o mesmo nome conta como pago, e um mês que já passou sem nenhum
  * lançamento não cobra nada.
@@ -127,15 +132,19 @@ export function gastosPrevistos(m, lancamentosDoMes) {
     .filter(({ e, b }) => !lancamentosDoMes.some((t) => t.ef === e.id || (ehGasto(t) && !t.as && !t.par && !t.ef && !t.pt && !t.est && norm(t.d) === norm(b.d))))
     .map(({ e, b }) => ({
       id: e.id, d: b.d, v: b.v, c: b.c || '', pay: b.pay || '', os: b.os || (b.o ? [b.o] : []),
-      dia: e.dia, date: dataPrevista(m, e.dia, b.pay), m, so: e.so,
+      dia: e.dia, date: dataPrevista(m, e.dia, b.pay), m, so: e.so, sd: e.so && !e.dd ? 1 : undefined,
     }));
 }
 
-/** O lançamento do gasto previsto p, no mês em que estava previsto */
-export function previstoPago(p, { v, date, pay, vd }) {
+/** Em que mês fica o gasto previsto p: no que estava previsto. Lembrete não é conta do mês: segue a data, ou a fatura */
+export const mesDoPrevisto = (p, date, pay) => (p.lem ? mesSugerido('fixo', pay, date) : p.m);
+
+/** O lançamento do gasto previsto p (de um lembrete também: p.lem, lembretes.js) */
+export function previstoPago(p, { v, date, pay, vd, c }) {
   const os = divisaoPara(p, v);
   return {
-    id: uid(), k: 'fixo', date, m: p.m, d: p.d, c: p.c, pay, par: '', v, paid: false, ef: p.id,
+    id: uid(), k: 'fixo', date, m: mesDoPrevisto(p, date, pay), d: p.d, c: c || p.c, pay, par: '', v, paid: false,
+    ...(p.lem ? { lem: p.lem.id + '|' + p.lem.vez } : { ef: p.id }),
     os: os.length ? os : undefined, vd,
   };
 }
@@ -146,6 +155,11 @@ export function pagarPrevisto(p, pago, partes) {
   const t = previstoPago(p, pago);
   if (partes) anotarEmPartes(t, partes);
   else S.tx.push(t);
+  if (p.lem) {
+    const e = acharLembrete(p.lem.id);
+    if (e && e.rep) e.v = v; // o valor novo vale para as próximas vezes
+    return t;
+  }
   // É o mais novo desse gasto: o valor e o pagamento dele valem daqui para a frente.
   if (mesDe(ultimo(p.id)) === p.m) Object.assign(gastoFixo(p.id), { v, pay });
   return t;

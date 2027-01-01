@@ -166,6 +166,6 @@ test('novidades de verdade: a versão bate com a do programa, e todo "Ver" leva 
 test('cada página do menu tem os seus três pontos', () => {
   const paginas = [...readFileSync(new URL('../src/config.js', import.meta.url), 'utf8').matchAll(/^  \['(\w+)', /gm)].map((x) => x[1]);
   const tela = readFileSync(new URL('../src/ui/Explicacao.jsx', import.meta.url), 'utf8');
-  assert.equal(paginas.length, 7);
+  assert.equal(paginas.length, 8);
   for (const p of paginas) assert.equal(new RegExp('^  ' + p + ': \\[\\n((?:    \\[.*\\],\\n)+)', 'm').exec(tela.replace(/\r/g, ''))[1].trim().split('\n').length, 3, p);
 });

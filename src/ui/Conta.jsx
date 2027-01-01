@@ -84,7 +84,7 @@ function Linhas({ c, mes, corrigir }) {
 }
 
 /** Informar pela primeira vez ou corrigir quando o banco mostra outro valor */
-function CorrigirConta() {
+export function CorrigirConta() {
   const { fechar, toast } = useUI();
   const [app] = useState(contaHoje);
   const primeira = app === null;

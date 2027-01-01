@@ -14,6 +14,7 @@ const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
 const copias = require("./copias.js");
+const avisosAgenda = require("./avisos-agenda.js");
 
 // Mesma chave usada em app/index.html (variável K). Se mudar lá, mude aqui.
 const CHAVE = "fin_v1";
@@ -401,13 +402,17 @@ async function importarBackup() {
 }
 
 // ---------------------------------------------------------------------------
-// Lembrete de quem está há dias sem abrir o programa (só no Windows)
+// Avisos ao ligar o computador (só no Windows): o que há na Agenda e, para quem
+// está há dias sem abrir o programa, o convite para voltar.
 //
 // Fechado, o programa não avisa nada. Por isso o Windows o abre com "--lembrete"
-// ao ligar o computador: ele confere a última vez de uso, sem abrir janela, e
-// fecha sozinho (ou mostra a notificação, se passou do prazo).
+// ao ligar o computador: ele confere a Agenda e a última vez de uso, sem abrir
+// janela, e fecha sozinho (ou mostra a notificação, uma vez por dia).
 //
-// lembrete.json: { dias (0 = desligado), uso, aviso, exe (já registrado) }
+// lembrete.json: { dias (0 = desligado), uso, aviso, exe (já registrado),
+//   agenda (false = desligada; sem ele, ligada se "dias" não estiver desligado),
+//   visto (último dia em que a Agenda avisou) }
+// agenda.json: { l } = a lista que a tela montou (avisos-agenda.js)
 // ---------------------------------------------------------------------------
 function lerLembrete() {
   try {
@@ -424,6 +429,17 @@ function mudarLembrete(mudancas) {
     fs.writeFileSync(path.join(app.getPath("userData"), "lembrete.json"), JSON.stringify(l), "utf8");
   } catch (erro) {
     console.error("Lembrete:", erro);
+  }
+}
+
+const agendaLigada = (l) => l.agenda ?? l.dias > 0;
+const precisaLigar = (l) => l.dias > 0 || agendaLigada(l);
+
+function lerAgenda() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "agenda.json"), "utf8")).l;
+  } catch {
+    return [];
   }
 }
 
@@ -447,7 +463,13 @@ function registrarLembrete(ligado) {
 // Windows, o programa não o liga de novo.
 function ligarLembreteNaPrimeiraVez() {
   const l = lerLembrete();
-  if (l.dias && l.exe !== process.execPath) registrarLembrete(true);
+  if (precisaLigar(l) && l.exe !== process.execPath) registrarLembrete(true);
+}
+
+// Mudou em Ajustes: o Windows só abre o programa ao ligar se algum dos dois avisos estiver ligado.
+function acertarInicio(antes) {
+  const agora = precisaLigar(lerLembrete());
+  if (precisaLigar(antes) !== agora) registrarLembrete(agora);
 }
 
 function lembrar() {
@@ -456,7 +478,9 @@ function lembrar() {
     const dias = l.dias && l.uso ? diasDesde(l.uso) : 0;
     return dias >= l.dias && dias > 0 && !(l.aviso > l.uso && diasDesde(l.aviso) < 3);
   };
-  if (!passou() || !Notification.isSupported()) {
+  const hoje = dataHoje();
+  const daAgenda = agendaLigada(l) && l.visto !== hoje ? avisosAgenda.textoDoAviso(lerAgenda(), hoje) : null;
+  if ((!daAgenda && !passou()) || !Notification.isSupported()) {
     app.quit();
     return;
   }
@@ -465,13 +489,15 @@ function lembrar() {
     if (iniciado) return;
     const dias = diasDesde(l.uso);
     aviso = new Notification({
-      title: `Faz ${dias} ${dias === 1 ? "dia" : "dias"} que você não abre o Coffree`,
-      body: "Quer anotar os gastos desse tempo? Clique para abrir.",
+      ...(daAgenda || {
+        title: `Faz ${dias} ${dias === 1 ? "dia" : "dias"} que você não abre o Coffree`,
+        body: "Quer anotar os gastos desse tempo? Clique para abrir.",
+      }),
       icon: path.join(__dirname, "build", "icon.png"),
     });
     aviso.on("click", abrirOuFocar);
     aviso.show();
-    mudarLembrete({ aviso: Date.now() });
+    mudarLembrete(daAgenda ? { visto: hoje } : { aviso: Date.now() });
     // Continua em segundo plano por 1 hora, para o clique na notificação funcionar.
     // Depois disso ela sai da central de notificações, onde não abriria mais nada.
     setTimeout(() => {
@@ -484,10 +510,27 @@ function lembrar() {
 
 ipcMain.handle("mudar-lembrete", (_e, dias) => {
   if (![0, 3, 7, 15, 30].includes(dias)) return false;
-  const antes = lerLembrete().dias;
-  mudarLembrete({ dias });
-  if (!antes !== !dias) registrarLembrete(dias > 0);
+  const antes = lerLembrete();
+  mudarLembrete({ dias, agenda: agendaLigada(antes) }); // desligar um não desliga o outro
+  acertarInicio(antes);
   return true;
+});
+ipcMain.handle("mudar-aviso-agenda", (_e, ligado) => {
+  const antes = lerLembrete();
+  mudarLembrete({ agenda: ligado === true });
+  acertarInicio(antes);
+  return true;
+});
+// A lista do que vem por aí, montada pela tela. Só textos e datas, conferidos antes de guardar.
+ipcMain.handle("guardar-agenda", (_e, lista) => {
+  if (process.platform !== "win32") return false;
+  try {
+    fs.writeFileSync(path.join(app.getPath("userData"), "agenda.json"), JSON.stringify({ l: avisosAgenda.limpar(lista) }), "utf8");
+    return true;
+  } catch (erro) {
+    console.error("Agenda:", erro);
+    return false;
+  }
 });
 
 // Pedidos da página Ajustes (veja preload.js). Nenhum deles recebe caminho
@@ -504,7 +547,7 @@ ipcMain.handle("info-app", () => {
   } catch {
     // sem pasta ainda
   }
-  return { versao: app.getVersion(), anterior: versaoAnterior, instalado: app.isPackaged, ultimaCopia, copias, falhaCopia, segunda: infoSegunda(), lembrete: process.platform === "win32" ? lerLembrete().dias : null };
+  return { versao: app.getVersion(), anterior: versaoAnterior, instalado: app.isPackaged, ultimaCopia, copias, falhaCopia, segunda: infoSegunda(), lembrete: process.platform === "win32" ? lerLembrete().dias : null, avisoAgenda: agendaLigada(lerLembrete()) };
 });
 ipcMain.handle("salvar-copia", async () => {
   try {

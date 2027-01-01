@@ -36,7 +36,7 @@ function lerCopia(texto) {
 }
 
 function temConteudo(o) {
-  return ["tx", "assin", "dividas", "goals", "lista"].some((k) => Array.isArray(o[k]) && o[k].length > 0);
+  return ["tx", "assin", "dividas", "goals", "lista", "lembretes"].some((k) => Array.isArray(o[k]) && o[k].length > 0);
 }
 
 // Grava ao lado e só depois troca: se a luz cair no meio, o arquivo antigo continua inteiro.

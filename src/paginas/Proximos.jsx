@@ -14,6 +14,7 @@ import BotaoPrincipal from '../ui/BotaoPrincipal.jsx';
 import { QuaisRepetem } from '../ui/Previstos.jsx';
 import { ContasQueSeRepetem } from '../dialogos/ContasQueSeRepetem.jsx';
 import { GastoQueVem } from '../dialogos/GastoQueVem.jsx';
+import { FormLembrete } from '../dialogos/Lembrete.jsx';
 import { FormDivida } from './Dividas.jsx';
 
 const mesMin = (m) => nomeMes(m).toLowerCase();
@@ -158,7 +159,7 @@ function ContaDoMes({ x }) {
   const linha = (i, k) => (
     <div key={k} className="px-l">
       <span><b>{i.nome}</b><small className="mu">{i.det}</small></span>
-      {i.id && <button type="button" className="x ed" aria-label={'Mudar ' + i.nome} title="Mudar" onClick={() => abrir(<GastoQueVem id={i.id} />)}><Icone n="editar" /></button>}
+      {(i.id || i.lem) && <button type="button" className="x ed" aria-label={'Mudar ' + i.nome} title="Mudar" onClick={() => abrir(i.lem ? <FormLembrete {...i.lem} /> : <GastoQueVem id={i.id} />)}><Icone n="editar" /></button>}
       <span className="v">{R0(i.v)}</span>
     </div>
   );

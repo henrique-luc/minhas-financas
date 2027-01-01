@@ -4,14 +4,15 @@
 import { useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { formasPagamento, ovs, pc } from '../lib/calc.js';
-import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, uid, valorCampo } from '../lib/util.js';
-import { entradaFixa } from '../lib/entradasFixas.js';
-import { candidatosARepetir, divisaoPara, gastoFixo, pagarPrevisto, previstoPago, repetirEscolhidos } from '../lib/gastosFixos.js';
+import { R, addM, arrumarData, br, ev, hoje, lbl, mesAtual, resolverConta, valorCampo } from '../lib/util.js';
+import { confirmarPrevista, entradaFixa } from '../lib/entradasFixas.js';
+import { candidatosARepetir, divisaoPara, gastoFixo, mesDoPrevisto, pagarPrevisto, previstoPago, repetirEscolhidos } from '../lib/gastosFixos.js';
 import { ehVale, vdDaCompra } from '../lib/vales.js';
 import { GastoQueVem } from '../dialogos/GastoQueVem.jsx';
+import { FormLembrete } from '../dialogos/Lembrete.jsx';
 import { DicaVale, ValeNaoCobre, avisoPartes, faltaNoVale } from '../dialogos/Vale.jsx';
 import { Dialogo, useUI } from './contexto.jsx';
-import { Chip } from './comuns.jsx';
+import { Chip, SelectCategoria } from './comuns.jsx';
 import Icone from './Icone.jsx';
 import { IconeCategoria } from './IconeCategoria.jsx';
 
@@ -19,7 +20,7 @@ import { IconeCategoria } from './IconeCategoria.jsx';
 export function LinhaPrevista({ p, icone }) {
   const { abrir, toast } = useUI();
   const confirmar = () => {
-    S.tx.push({ id: uid(), k: 'in', date: p.date, m: p.date.slice(0, 7), d: p.d, c: '', pay: '', par: '', v: p.v, paid: false, ef: p.id });
+    confirmarPrevista(p);
     commit();
     toast(p.d + ' confirmado nas Entradas. Se o valor veio diferente, ajuste no lápis.');
   };
@@ -41,22 +42,22 @@ export function LinhaPrevista({ p, icone }) {
   );
 }
 
-/** Gasto fixo ainda não anotado neste mês */
+/** Gasto fixo (ou lembrete com valor) ainda não anotado neste mês */
 export function LinhaGastoPrevisto({ p }) {
   const { abrir } = useUI();
   const outros = ovs(p);
   return (
     <div className="row t3 ci prev" style={p.pay ? { '--c': pc(p.pay) } : undefined}>
-      <IconeCategoria c={p.c} />
+      {p.lem ? <span className="bic"><Icone n="sino" /></span> : <IconeCategoria c={p.c} />}
       <span className="n">
-        <b>{p.d}<span className="tag">previsto</span></b>
+        <b>{p.d}<span className="tag">{p.lem ? 'lembrete' : 'previsto'}</span></b>
         <small>
-          {p.so ? 'só neste mês' : 'todo dia ' + p.dia} · {ehVale(p.pay) ? 'sai do vale quando você anotar' : 'não entra no saldo até você anotar'}
+          {p.lem ? 'dia ' + p.dia : p.so ? 'só neste mês' : 'todo dia ' + p.dia} · {ehVale(p.pay) ? 'sai do vale quando você anotar' : 'não entra no saldo até você anotar'}
           {outros > 0.004 && ' · com ' + p.os.map((o) => o.w).join(', ') + ' (sua parte ' + R(p.v - outros) + ')'}
         </small>
       </span>
       <div className="mt">
-        <span className="dt">{p.so ? '—' : br(p.date)}</span>
+        <span className="dt">{p.sd ? '—' : br(p.date)}</span>
         <span className="ct">{p.c}</span>
         <span className="pg"><Chip n={p.pay} /></span>
       </div>
@@ -64,8 +65,8 @@ export function LinhaGastoPrevisto({ p }) {
       <span className="ac" />
       <span className="prev-acoes rod">
         <button type="button" className="btn sm" onClick={() => abrir(<PagarPrevisto p={p} />)}><Icone n="ok" tam={16} /> Paguei</button>
-        {p.so ? (
-          <button type="button" className="btn sm" onClick={() => abrir(<GastoQueVem id={p.id} />)}><Icone n="editar" tam={16} /> Mudar</button>
+        {p.so || p.lem ? (
+          <button type="button" className="btn sm" onClick={() => abrir(p.lem ? <FormLembrete {...p.lem} /> : <GastoQueVem id={p.id} />)}><Icone n="editar" tam={16} /> Mudar</button>
         ) : (
           <button type="button" className="btn sm" onClick={() => abrir(<Pular p={p} m={p.m} fixo={gastoFixo(p.id)} gasto />)}><Icone n="pular" tam={16} /> Pular</button>
         )}
@@ -75,7 +76,7 @@ export function LinhaGastoPrevisto({ p }) {
 }
 
 /** "Paguei": confere o valor (vem o do mês passado), a data e o pagamento. ja = o que estava preenchido */
-function PagarPrevisto({ p, ja }) {
+export function PagarPrevisto({ p, ja }) {
   const { abrir, fechar, toast } = useUI();
   const hj = hoje();
   const cartao = S.cards.some((c) => c.n === p.pay);
@@ -85,6 +86,7 @@ function PagarPrevisto({ p, ja }) {
   // Conta paga à mão: hoje. No cartão a cobrança cai sozinha: o dia de sempre, se já passou.
   const [dt, setDt] = useState(ja ? ja.dt : p.m !== mesAtual() || (cartao && !p.so && p.date <= hj) ? p.date : hj);
   const [pay, setPay] = useState(ja ? ja.pay : p.pay || pays[0] || '');
+  const [c, setC] = useState(ja ? ja.c : p.c);
   const [desconta, setDesconta] = useState(ja && ja.desconta); // compra de antes do saldo informado do vale
   const valor = ev(v) || 0;
   const os = valor > 0 ? divisaoPara(p, valor) : [];
@@ -93,14 +95,14 @@ function PagarPrevisto({ p, ja }) {
     const data = dt && arrumarData(dt);
     if (!(valor > 0)) return toast('Informe um valor maior que zero.');
     if (!data) return toast('Confira o ano da data.');
-    const pago = { v: valor, date: data, pay, vd: vdDaCompra(pay, data, { desconta }) };
+    const pago = { v: valor, date: data, pay, c, vd: vdDaCompra(pay, data, { desconta }) };
     const gravar = (partes) => {
       pagarPrevisto(p, pago, partes);
       commit();
       fechar();
-      toast(partes ? avisoPartes(partes, data) : 'Anotado! ' + p.d + ' entrou nos gastos de ' + lbl(p.m) + '.');
+      toast(partes ? avisoPartes(partes, data) : 'Anotado! ' + p.d + ' entrou nos gastos de ' + lbl(mesDoPrevisto(p, data, pay)) + '.');
     };
-    if (faltaNoVale(pay, data, valor, desconta) > 0) abrir(<ValeNaoCobre t={previstoPago(p, pago)} anotar={gravar} voltar={() => abrir(<PagarPrevisto p={p} ja={{ v, dt, pay, desconta }} />)} />);
+    if (faltaNoVale(pay, data, valor, desconta) > 0) abrir(<ValeNaoCobre t={previstoPago(p, pago)} anotar={gravar} voltar={() => abrir(<PagarPrevisto p={p} ja={{ v, dt, pay, c, desconta }} />)} />);
     else gravar();
   };
   return (
@@ -109,7 +111,7 @@ function PagarPrevisto({ p, ja }) {
         <label className="fl">
           Quanto foi
           <input autoFocus inputMode="text" value={v} onChange={(e) => setV(e.target.value)} onBlur={(e) => setV(resolverConta(e.target.value))} />
-          <small className="mu">{!p.so && 'Este valor vira o previsto do mês seguinte. '}Aceita conta: 16+16.</small>
+          <small className="mu">{!p.so && (p.lem ? 'Este valor vale também para os próximos meses. ' : 'Este valor vira o previsto do mês seguinte. ')}Aceita conta: 16+16.</small>
         </label>
         <label className="fl">
           Pagou em
@@ -121,9 +123,15 @@ function PagarPrevisto({ p, ja }) {
             {pays.map((x) => <option key={x}>{x}</option>)}
           </select>
         </label>
+        {p.lem && (
+          <label className="fl">
+            Categoria
+            <SelectCategoria value={c} onChange={setC} />
+          </label>
+        )}
         <DicaVale pay={pay} data={dt && arrumarData(dt)} valor={valor} desconta={desconta} onDesconta={setDesconta} />
         {os.length > 0 && <p className="mu">Dividido como no mês passado: {os.map((o) => o.w + ' ' + R(o.v)).join(', ')}.</p>}
-        {dt.slice(0, 7) !== p.m && <p className="mu">Fica nos gastos de {lbl(p.m)}, o mês em que estava previsto.</p>}
+        {!p.lem && dt.slice(0, 7) !== p.m && <p className="mu">Fica nos gastos de {lbl(p.m)}, o mês em que estava previsto.</p>}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
     </Dialogo>

@@ -8,6 +8,7 @@
 import { S } from './store.js';
 import { asAtiva, calc, cfgFor, dividasAtrasadas, ehAnual, nextCharge } from './calc.js';
 import { addM, diaNoMes, hoje, mesAtual } from './util.js';
+import { lembretesParaAvisar } from './lembretes.js';
 import { limitesDoMes } from './limites.js';
 import { segundaCopiaParada } from './segundaCopia.js';
 import { vaiAcabar, valesAtivos } from './vales.js';
@@ -37,6 +38,7 @@ export function faturasAntigas() {
  *   'antiga'    {cartao, m, v, vence}         fatura de um mês que passou, sem marcar como paga
  *   'antigas'   {l: [antiga...], v}           mais de duas antigas viram uma linha só
  *   'divida'    {dv, v, meses, dia}
+ *   'lembrete'  {x: {d, v, dt, dias...}}      da Agenda, do dia do aviso até ser feito
  *   'limite'    {c, usado, lim, resta, est, chave}  categoria perto do limite ou acima dele
  *   'confirmar' {m, l: [{d, v}]}              previstos do mês passado que ficaram sem resposta
  *   'vale'      {vale, saldo, prox, chave}    no seu ritmo, acaba antes da próxima recarga
@@ -65,6 +67,8 @@ export function avisos() {
 
   dividasAtrasadas().forEach((x) => l.push({ tipo: 'divida', id: 'd' + x.dv.id, ...x }));
 
+  lembretesParaAvisar().forEach((x) => l.push({ tipo: 'lembrete', id: 'lem' + x.id + x.vez, x }));
+
   const limites = limitesDoMes(cur)
     .filter((x) => x.est)
     .map((x) => ({ tipo: 'limite', id: 'l' + x.c, ...x, chave: 'lim|' + x.est + '|' + x.c + '|' + diaNoMes(cur, 31) }))
@@ -73,7 +77,7 @@ export function avisos() {
 
   const mAnt = addM(cur, -1);
   const ant = calc(mAnt);
-  const falta = ant.prevLst.concat(ant.gprevLst);
+  const falta = ant.prevLst.concat(ant.gprevLst.filter((p) => !p.lem)); // o lembrete tem o aviso dele
   if (falta.length) l.push({ tipo: 'confirmar', id: 'confirmar', m: mAnt, l: falta });
   l.push(...limites.filter((x) => x.est !== 'passou'));
 

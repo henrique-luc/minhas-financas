@@ -43,6 +43,9 @@ contextBridge.exposeInMainWorld("coffree", {
   recuperado: () => ipcRenderer.invoke("recuperado"),
   abrirPastaCopias: () => ipcRenderer.invoke("abrir-pasta-copias"),
   mudarLembrete: (dias) => ipcRenderer.invoke("mudar-lembrete", dias),
+  mudarAvisoAgenda: (ligado) => ipcRenderer.invoke("mudar-aviso-agenda", ligado),
+  // Agenda: [{ de, dt, t, v }], o que o Windows avisa ao ligar o computador (avisos-agenda.js)
+  guardarAgenda: (lista) => ipcRenderer.invoke("guardar-agenda", lista),
   verificarAtualizacoes: () => ipcRenderer.invoke("verificar-atualizacoes"),
   salvarPlanilha: (nome, texto) => ipcRenderer.invoke("salvar-planilha", nome, texto),
   // Comanda de cobrança: a imagem (PNG, em bytes) que a tela desenhou

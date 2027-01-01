@@ -21,6 +21,11 @@ export function repeteTodoMes(t) {
   return !!e && (!e.fim || e.fim > mesDe(t));
 }
 
+/** "Chegou": anota a entrada prevista p nas Entradas */
+export function confirmarPrevista(p, date = p.date) {
+  S.tx.push({ id: uid(), k: 'in', date, m: p.date.slice(0, 7), d: p.d, c: '', pay: '', par: '', v: p.v, paid: false, ef: p.id });
+}
+
 /** Liga ou desliga a repetição a partir de um lançamento de entrada */
 export function definirRepeticao(t, repetir) {
   S.entFixas = S.entFixas || [];

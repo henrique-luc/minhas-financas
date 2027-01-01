@@ -23,6 +23,11 @@ export function GastoQueVem({ id, mes }) {
   const [m, setM] = useState(e ? e.ini : mes || addM(mesAtual(), 1));
   const [pay, setPay] = useState(e ? e.pay : pays.includes(S.defCard) ? S.defCard : pays[0] || '');
   const [c, setC] = useState(e ? e.c || '' : '');
+  const [dia, setDia] = useState(e && e.dd ? e.dia : '');
+  // No cartão e no vale o dinheiro não sai da conta no dia: a data não faz diferença.
+  const comDia = !S.cards.some((x) => x.n === pay) && !ehVale(pay);
+  const [ano, mes0] = m.split('-').map(Number);
+  const dias = new Date(ano, mes0, 0).getDate();
   const meses = Array.from({ length: 13 }, (_, i) => addM(mesAtual(), i));
   if (!meses.includes(m)) meses.unshift(m);
 
@@ -30,10 +35,10 @@ export function GastoQueVem({ id, mes }) {
     if (ev0 && ev0.preventDefault) ev0.preventDefault();
     const valor = ev(v);
     if (!d.trim() || !(valor > 0)) return toast('Preencha o que é e um valor maior que zero.');
-    gastoQueVem({ id, d: d.trim(), v: valor, m, pay, c });
+    gastoQueVem({ id, d: d.trim(), v: valor, m, pay, c, dia: comDia && Math.min(+dia, dias) });
     commit();
     fechar();
-    toast('Anotado! ' + d.trim() + ' fica como previsto em ' + nomeMes(m).toLowerCase() + '.');
+    toast('Anotado! ' + d.trim() + ' fica como previsto em ' + nomeMes(m).toLowerCase() + (comDia && dia ? ', no dia ' + dia : '') + '.');
   };
   const apagar = () => {
     apagarGastoQueVem(id);
@@ -66,10 +71,21 @@ export function GastoQueVem({ id, mes }) {
             </select>
           </label>
         </div>
-        <label className="fl">
-          Categoria
-          <SelectCategoria value={c} onChange={setC} />
-        </label>
+        <div className="dupla">
+          {comDia && (
+            <label className="fl">
+              Dia (opcional)
+              <select value={Math.min(+dia || 0, dias) || ''} onChange={(x) => setDia(x.target.value)}>
+                <option value="">Ainda não sei</option>
+                {Array.from({ length: dias }, (_, i) => <option key={i} value={i + 1}>Dia {i + 1}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="fl">
+            Categoria
+            <SelectCategoria value={c} onChange={setC} />
+          </label>
+        </div>
         <p className="mu">
           Fica como <b>previsto</b> em {nomeMes(m).toLowerCase()}, {ehVale(pay) ? 'no Mês. Pago com o vale, não muda a sobra nem entra em Próximos meses.' : 'em Próximos meses e no Mês. Só entra no saldo quando você anotar que pagou.'}
           {S.cards.some((x) => x.n === pay) && ' No cartão, escolha o mês em que a fatura vence.'}

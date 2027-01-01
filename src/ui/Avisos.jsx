@@ -7,6 +7,7 @@ import { MN, R, br, lbl, mesAtual } from '../lib/util.js';
 import { avisos, dispensar, faturasAntigas } from '../lib/avisos.js';
 import { useSegundaCopia } from '../lib/segundaCopia.js';
 import { Dialogo, useUI } from './contexto.jsx';
+import { marcarFeito } from '../lib/lembretes.js';
 import Icone from './Icone.jsx';
 import { Extrato } from './Vales.jsx';
 
@@ -29,7 +30,7 @@ export function Avisos() {
 }
 
 function Aviso({ a }) {
-  const { abrir, irPara, setTab, toast } = useUI();
+  const { abrir, irPara, setTab, toast, mudou } = useUI();
   const verMes = (m, secao) => {
     irPara(m);
     // Espera o mês novo aparecer. Sem animação: a troca de mês cancelava a rolagem suave no meio.
@@ -62,6 +63,21 @@ function Aviso({ a }) {
     const titulo = a.dv.pessoa + ': ' + (n > 1 ? n + ' parcelas atrasadas' : a.dv.parc ? 'parcela atrasada' : 'pagamento atrasado');
     const venc = n > 1 || !a.dia ? mesesTxt(a.meses) : 'venceu dia ' + a.dia + (a.meses[0] === mesAtual() ? '' : ' de ' + nomeMes(a.meses[0]));
     return <Linha urg icone="alerta" titulo={titulo} sub={venc + ' · ' + R(a.v)}>{bt('Ver em Dívidas', () => setTab('mae'))}</Linha>;
+  }
+  if (a.tipo === 'lembrete') {
+    const { x } = a;
+    const dia = x.dias === 0 ? 'Hoje' : x.dias === 1 ? 'Amanhã' : x.dias === -1 ? 'Ontem' : x.dias > 0 ? 'Em ' + x.dias + ' dias' : 'Dia ' + br(x.dt);
+    const feito = () => {
+      const volta = marcarFeito(x.id, x.vez);
+      commit();
+      mudou('“' + x.d + '” feito.', volta);
+    };
+    return (
+      <Linha urg={x.dias < 0} icone="sino" titulo={dia + ': ' + x.d} sub={'lembrete' + (x.v > 0 ? ' · ' + R(x.v) : '')}>
+        {bt('Ver na Agenda', () => { irPara(mesAtual()); setTab('agd'); window.scrollTo(0, 0); })}
+        {!(x.v > 0) && bt('Feito', feito)}
+      </Linha>
+    );
   }
   if (a.tipo === 'limite') {
     const titulo = a.c + (a.est === 'passou' ? ' passou ' + R(-a.resta) + ' do limite' : a.est === 'cheio' ? ' chegou no limite' : ' está perto do limite');

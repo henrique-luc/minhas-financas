@@ -51,7 +51,7 @@ function linhas(c, p, media) {
   const outros = sp.filter((t) => !fora.has(t));
   const prevRep = gprev.filter((e) => !e.so);
   por(sai, 'Contas que se repetem', nomes(repetem.map(nome).concat(prevRep.map(nome))), sum(repetem) + sum(prevRep));
-  gprev.filter((e) => e.so).forEach((e) => por(sai, e.d, 'só neste mês', e.v, { id: e.id }));
+  gprev.filter((e) => e.so).forEach((e) => por(sai, e.d, e.lem ? 'lembrete, dia ' + e.dia : 'só neste mês' + (e.sd ? '' : ', dia ' + e.dia), e.v, e.lem ? { lem: e.lem } : { id: e.id }));
   outros.filter(unico).forEach((t) => por(sai, t.d, 'só neste mês, já anotado', t.v));
   const noCartao = parcelas.every((t) => t.pay in c.ct);
   por(sai, noCartao ? 'Parcelas no cartão' : 'Parcelas', nomes(parcelas.map((t) => t.d + ' ' + t.par)), sum(parcelas));

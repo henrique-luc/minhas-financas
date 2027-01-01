@@ -10,6 +10,11 @@ export const PONTOS = {
     ['ok', 'A jornada', 'Três fases, do vermelho ao azul, no alto do mês.'],
     ['pessoas', 'Dividir e cobrar', 'Abra o lápis do gasto e divida. A cobrança sai pronta.'],
   ],
+  agd: [
+    ['agenda', 'Se preenche sozinha', 'Contas, faturas e salário caem no dia certo.'],
+    ['alerta', 'O dia mais apertado', 'Quanto deve ter no banco no pior dia do mês.'],
+    ['sino', 'Lembretes', 'Anote num dia, com valor ou sem, e adie se precisar.'],
+  ],
   prox: [
     ['proximos', 'Quanto deve sobrar', 'Mês a mês, com o que já se repete.'],
     ['mais', 'Gasto que vem', 'Anote IPVA ou matrícula antes de chegar.'],
