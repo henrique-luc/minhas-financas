@@ -4,8 +4,9 @@
 
 import { S } from './store.js';
 import { aReceber, abatimentos, calc, dividaSaldo, isMe, ofs, pagamentosDivida } from './calc.js';
+import { mesDaCompra } from './faturas.js';
 import { detalharMarcas, moverRecebidos } from './recebidos.js';
-import { CASH, lbl, mesAtual, norm, sum } from './util.js';
+import { CASH, br, diaNoMes, hoje, lbl, mesAtual, mesTexto, norm, sum } from './util.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -297,6 +298,13 @@ export function dicaFechamento(c) {
   if (!c.cl) return 'Preencha os dias para o app saber em qual fatura cai cada compra.';
   if (c.vc && c.vc <= c.cl) return 'Fecha dia ' + c.cl + ' e vence dia ' + c.vc + ' do mês seguinte. Comprou a partir do dia ' + c.cl + ', vai para a fatura depois dessa.';
   return 'Comprou a partir do dia ' + c.cl + ', vai para a fatura seguinte.';
+}
+
+/** Na lista de cartões: quando se paga uma compra feita hoje nele */
+export function quandoPaga(c) {
+  if (!c.cl) return 'Falta o dia em que fecha';
+  const m = mesDaCompra(c.n, hoje());
+  return c.vc ? 'Comprou hoje, paga em ' + br(diaNoMes(m, c.vc)).slice(0, 5) : 'Comprou hoje, entra na fatura de ' + mesTexto(m);
 }
 
 // ---------------------------------------------------------------------------

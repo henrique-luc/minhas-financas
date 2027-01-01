@@ -110,6 +110,21 @@ export function aindaPrevisto(m, c = calc(m, true), media = undefined) {
   return { volta: r2(sum(voltaLst)), voltaLst, dividas: r2(sum(dividasLst)), dividasLst, dia: faltaDia(m, c, media) };
 }
 
+/**
+ * O que cada pessoa vai te dever pelos gastos divididos do mês m que ainda estão previstos (ela só
+ * deve mesmo quando você anotar o gasto): [{ w, v, l: [{ id, d, pay, v }] }]. Mês que já passou: nada.
+ */
+export function divididoPrevisto(m, gprevLst) {
+  if (m < mesAtual()) return [];
+  const P = {};
+  gprevLst.forEach((p) => p.os.forEach((o) => {
+    const x = (P[o.w] = P[o.w] || { w: o.w, v: 0, l: [] });
+    x.v = r2(x.v + o.v);
+    x.l.push({ id: p.id, d: p.d, pay: p.pay, v: o.v });
+  }));
+  return Object.values(P);
+}
+
 /** Quanto o mês deve sobrar no fim, contando faturas em aberto e tudo o que está previsto */
 export function sobraPrevista(c, p) {
   return r2(c.saldo - c.emAberto + c.prev - c.gprev + p.volta - p.dividas - p.dia);

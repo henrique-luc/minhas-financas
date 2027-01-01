@@ -670,20 +670,30 @@ main.pg-str{padding-bottom:120px}
 .aj .ac .x{color:var(--tinta-suave);width:36px;min-width:36px;padding:0}
 .aj .ac .x.on{color:var(--tinta);background:var(--leite)}
 .aj .ac .btn{margin-right:6px}
-.aj-cartao{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 0;border-top:2px dashed var(--tracejado)}
+/* Um cartão por linha, na mesma altura: miniatura, nome, dias e botões. Sem largura, os dias descem. */
+.aj-cartao{display:grid;grid-template-columns:76px minmax(0,1fr) auto;grid-template-areas:"tile info ac" "tile dias ac" ". cores cores";column-gap:14px;align-items:center;padding:14px 0;border-top:2px dashed var(--tracejado)}
 .aj-cartao:first-of-type,.sec-top+.aj-cartao{border-top:0;padding-top:4px}
-.aj-tile{width:104px;height:66px;border-radius:12px;border:2.5px solid #2A1A12;box-shadow:3px 3px 0 var(--sombra);color:#fff;padding:7px 10px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;font:700 var(--t-apoio) var(--f-titulo);overflow:hidden}
-.aj-tile i{display:block;flex:none;width:16px;height:10px;border-radius:3px;background:rgba(255,255,255,.75)}
-.aj-tile span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}
-.aj-cartao-info{min-width:0}
-.aj-cartao-info>div:first-child{display:flex;align-items:center;gap:8px;min-height:32px}.aj-cartao-info>div:first-child:has(.btn){margin-bottom:6px}
-.aj-cartao-info b{font-size:var(--t-texto)}
-.aj-nome{max-width:240px;min-height:34px;padding:4px 10px;font-weight:600}
+.aj-tile{grid-area:tile;display:block;width:76px;height:48px;padding:8px 9px;border:2.5px solid #2A1A12;border-radius:12px;box-shadow:3px 3px 0 var(--sombra)}
+.aj-tile i{display:block;width:16px;height:11px;border-radius:3px;background:rgba(255,255,255,.75)}
+.aj-cartao-info{grid-area:info;min-width:0}
+.aj-cartao-info>b{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:var(--t-texto);font-weight:600;overflow-wrap:anywhere}
+.aj-cartao-info>small{display:block;font-size:var(--t-apoio);text-wrap:pretty}
+.aj-nome{max-width:260px;font-weight:600}
 .aj-padrao{background:var(--leite)}
-.aj-dias{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:4px 0 2px;font-size:var(--t-apoio)}
-.aj-dias label{display:inline-flex;align-items:center;gap:8px}
-.aj-dias input{width:62px;min-height:34px;padding:2px 6px;text-align:center}
-.aj-cartao-info>small{display:block;font-size:var(--t-apoio)}
+.aj-dias{grid-area:dias;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:8px;font-size:var(--t-apoio);color:var(--tinta-suave)}
+.aj-dias b{margin-left:-9px;font-weight:600;color:var(--tinta)}
+.aj-dias label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.aj-dias input{width:52px;padding-inline:4px;text-align:center;appearance:textfield}
+.aj-dias input::-webkit-inner-spin-button{display:none}
+.aj-cartao>.ac{grid-area:ac}
+.aj-cartao>.aj-cores{grid-area:cores}
+.aj-pad{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:14px 0 2px;border-top:2px dashed var(--tracejado)}
+.aj-pad b{display:block;font-weight:600}.aj-pad small{display:block;font-size:var(--t-apoio)}
+.aj-pad select{width:240px;max-width:100%}
+@container (min-width:660px){
+  .aj-cartao{grid-template-columns:76px minmax(0,1fr) 262px auto;grid-template-areas:"tile info dias ac" ". cores cores cores"}
+  .aj-dias{margin:0}
+}
 .aj-cores{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .aj-cores button{width:30px;height:30px;border-radius:99px;border:2.5px solid var(--contorno);padding:0;cursor:pointer}
 .aj-cores button.on{outline:3px solid var(--tinta);outline-offset:2px}
@@ -742,7 +752,7 @@ main.pg-str{padding-bottom:120px}
 .aj-sobre{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .aj-sobre small{display:block;font-size:var(--t-apoio)}
 .aj-versao{font:700 var(--t-titulo) var(--f-titulo)}
-@media(max-width:760px){.aj-2,.aj-cats{grid-template-columns:minmax(0,1fr)}.aj-cartao{grid-template-columns:72px minmax(0,1fr)}.aj-cartao .ac{grid-column:1/-1;justify-content:flex-end}.aj-tile{width:72px;height:48px;font-size:var(--t-mini)}.aj-dup{flex-direction:column;align-items:flex-start}}
+@media(max-width:760px){.aj-2,.aj-cats{grid-template-columns:minmax(0,1fr)}.aj-dup{flex-direction:column;align-items:flex-start}}
 /* ---------- Dívidas ---------- */
 .dv-barra{display:block;height:12px;border:2px solid var(--contorno);border-radius:99px;background:var(--leite);overflow:hidden}
 .dv-barra i{display:block;height:100%;background:var(--c,var(--caramelo))}
@@ -1564,6 +1574,7 @@ button.fid-c:hover .fid-furo{background:#F6E7D3}
 /* ---------- O que a pessoa já pagou (Divididos e ao dividir um gasto) ---------- */
 .row.dvl{padding-left:14px}
 .row.dvl .m{gap:4px 10px;align-items:center}
+.row.dvl .dvl-vaga{flex:none;width:22px}
 .row.dvl .m+.m{margin-top:4px}
 .row.dvl .v{min-width:84px}
 .row.dvl .x{color:var(--tinta-suave)}

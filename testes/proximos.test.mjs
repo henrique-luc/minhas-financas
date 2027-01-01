@@ -9,7 +9,7 @@ import { avisos, dispensar } from '../src/lib/avisos.js';
 import { contaNoMes, informarConta } from '../src/lib/conta.js';
 import { apagarGastoQueVem, gastoQueVem, gastoRepete, ligarAoPrevisto, pagarPrevisto, repetirGasto } from '../src/lib/gastosFixos.js';
 import { definirLimite, limiteDe, limitesDoMes, mediaCategoria, situacaoLimite } from '../src/lib/limites.js';
-import { aindaPrevisto, mediaDia, sobraPrevista } from '../src/lib/previsao.js';
+import { aindaPrevisto, divididoPrevisto, mediaDia, sobraPrevista } from '../src/lib/previsao.js';
 import { foraDaConta, oQueAcaba, proximosMeses } from '../src/lib/proximos.js';
 
 afterEach(voltarRelogio);
@@ -40,6 +40,30 @@ function exemplo(extra = {}) {
     ...extra,
   });
 }
+
+test('divididos: no mês que ainda não começou, mostra também a parte das pessoas no que está previsto', () => {
+  hojeE('2027-01-01');
+  dados({
+    gasFixos: [
+      { id: 'a', d: 'Aluguel', v: 1200, dia: 10, c: 'Casa', pay: 'Pix', ini: '2026-12', os: [{ w: 'Ana', v: 400 }, { w: 'Caio', v: 400 }] },
+      { id: 'l', d: 'Luz', v: 90, dia: 8, c: 'Casa', pay: 'Pix', ini: '2026-12', os: [{ w: 'Ana', v: 45 }] },
+      { id: 'n', d: 'Internet', v: 100, dia: 8, c: 'Casa', pay: 'Pix', ini: '2026-12' },
+    ],
+    tx: [tx('var', 200, '2026-12-20', { m: '2027-02', d: 'Cafeteira', pay: 'Nubank', os: [{ w: 'Ana', v: 100 }] }), tx('in', 10, '2026-12-01')],
+  });
+  const ver = (m) => divididoPrevisto(m, calc(m).gprevLst).map((x) => [x.w, x.v, x.l.map((i) => i.d)]);
+  assert.deepEqual(ver('2027-02'), [['Ana', 445, ['Aluguel', 'Luz']], ['Caio', 400, ['Aluguel']]]);
+  assert.deepEqual(ver('2027-01').map((x) => x[1]), [445, 400]);
+  assert.deepEqual(ver('2026-12'), []); // mês que já passou: só o que foi anotado
+  // o que já foi anotado continua separado, e a previsão soma os dois
+  const c = calc('2027-02');
+  assert.deepEqual(c.grupos.map((g) => [g.w, g.aberto]), [['Ana', 100]]);
+  assert.equal(aindaPrevisto('2027-02', c).volta, 945);
+  // anotou o aluguel: sai do previsto e vira conta de verdade
+  pagarPrevisto(c.gprevLst.find((p) => p.id === 'a'), { v: 1200, date: '2027-02-10', pay: 'Pix' });
+  assert.deepEqual(ver('2027-02'), [['Ana', 45, ['Luz']]]);
+  assert.deepEqual(calc('2027-02').grupos.map((g) => [g.w, g.aberto]), [['Ana', 500], ['Caio', 400]]);
+});
 
 test('próximos meses: os números do desenho, e as linhas somam até a sobra', () => {
   exemplo();

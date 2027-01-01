@@ -4,10 +4,13 @@
 // abrir) e, aberta, cada grupo que ela deve (gastos divididos do mês, cada assinatura e
 // os atrasados de meses anteriores): o que falta numa linha com a caixinha vazia e uma
 // linha marcada para cada pagamento, com o lápis para corrigir quanto a pessoa pagou.
+// Do mês atual em diante entra também a parte dela nos gastos que ainda estão previstos: é o que
+// ela VAI dever, então não soma no "a receber" nem na cobrança.
 
 import { Fragment, useState } from 'react';
 import { S, commit } from '../lib/store.js';
 import { aReceber, pc } from '../lib/calc.js';
+import { divididoPrevisto } from '../lib/previsao.js';
 import { abatimentos, descontar, desfazerPagamento, ondeDescontar, receber, tirarAbatimento } from '../lib/recebidos.js';
 import { R, br, ev, hoje, lbl, mesTexto, sum, uid } from '../lib/util.js';
 import { CobrarPessoa } from '../dialogos/Cobrar.jsx';
@@ -26,18 +29,21 @@ export function Divididos({ c }) {
   const pessoa = (w) => porNome[w] || (pessoas.push((porNome[w] = { w, grupos: [] })), porNome[w]);
   c.grupos.forEach((g) => pessoa(g.w).grupos.push(g));
   c.atrasados.forEach((g) => pessoa(g.w).grupos.push(g));
+  const previstos = divididoPrevisto(ym, c.gprevLst);
+  previstos.forEach((x) => (pessoa(x.w).prev = x));
 
   if (!pessoas.length) {
-    return null; // só aparece quando alguém te deve
+    return null; // só aparece quando alguém te deve, ou vai dever
   }
   const cobrar = aReceber(); // sempre o total de hoje, mesmo com outro mês aberto
   const doMes = sum(c.grupos);
   const emAtraso = soma(c.atrasados);
+  const previsto = sum(previstos);
   return (
     <div className="sec" id="sec-rec">
       <h2>
         Divididos com outras pessoas{' '}
-        <span className="mu">{R(doMes)} no mês{emAtraso > MIN ? ' · ' + R(emAtraso) + ' em atraso' : ''}</span>
+        <span className="mu">{R(doMes)} no mês{previsto > MIN ? ' · ' + R(previsto) + ' previsto' : ''}{emAtraso > MIN ? ' · ' + R(emAtraso) + ' em atraso' : ''}</span>
       </h2>
       {pessoas.map((p) => <Pessoa key={p.w} p={p} ym={ym} cobrar={!!cobrar[p.w]} />)}
     </div>
@@ -64,10 +70,13 @@ function Pessoa({ p, ym, cobrar }) {
   const recebido = sum(pagos.filter((x) => x.m === ym));
   const abatido = sum(p.grupos.flatMap((g) => g.abats).concat(pagos.flatMap((x) => x.abats)));
   const nPend = pendentes.reduce((n, g) => n + g.abertos.length, 0);
-  const nItens = p.grupos.reduce((n, g) => n + new Set(g.abertos.concat(...pagosAqui(g, ym).map((x) => x.itens)).map((q) => q.x.id)).size, 0);
+  const nItens = p.grupos.reduce((n, g) => n + new Set(g.abertos.concat(...pagosAqui(g, ym).map((x) => x.itens)).map((q) => q.x.id)).size, p.prev ? p.prev.l.length : 0);
   const resumo = []; // o total a receber já aparece à direita
   if (recebido > MIN) resumo.push(R(recebido) + ' recebido');
   if (abatido > MIN) resumo.push(R(abatido) + ' abatido');
+  const previsto = p.prev ? p.prev.v : 0;
+  const soPrevisto = aReceber <= MIN && previsto > MIN; // o valor previsto vai para a direita
+  if (previsto > MIN) resumo.push(soPrevisto ? 'previsto' : 'mais ' + R(previsto) + ' previsto');
   if (nItens) resumo.push(nItens === 1 ? '1 item' : nItens + ' itens');
   const receberTudo = () =>
     ask(
@@ -87,7 +96,7 @@ function Pessoa({ p, ym, cobrar }) {
             <span>{emAtraso > MIN && <span className="atraso">{R(emAtraso)} em atraso</span>}{emAtraso > MIN && resumo.length > 0 && ' · '}{resumo.join(' · ')}</span>
           </div>
         </div>
-        <span className="v">{aReceber > MIN ? R(aReceber) : <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>em dia</span>}</span>
+        <span className="v">{aReceber > MIN ? R(aReceber) : soPrevisto ? <span className="mu">{R(previsto)}</span> : <span className="mu" style={{ fontSize: 'var(--t-apoio)' }}>em dia</span>}</span>
         {pendentes.length > 0 && (
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }} onClick={parar}>
             {cobrar && <button className="btn sm" title="Montar a mensagem com tudo o que esta pessoa deve" onClick={() => abrir(<CobrarPessoa w={p.w} />)}>Cobrar</button>}
@@ -102,7 +111,23 @@ function Pessoa({ p, ym, cobrar }) {
           {pagosAqui(g, ym).slice().reverse().map((x) => <LinhaPaga key={x.id} g={g} p={x} ym={ym} />)}
         </Fragment>
       ))}
+      {aberto && p.prev && <LinhaPrevista p={p.prev} vaga={pagos.length > 0} />}
     </>
+  );
+}
+
+/** A parte da pessoa nos gastos que ainda estão previstos no mês */
+function LinhaPrevista({ p, vaga }) {
+  return (
+    <div className="row dvl">
+      <span className="dvl-vaga" aria-hidden="true" />
+      <div className="d">
+        <div className="m">{p.l.map((x) => <Item key={x.id} x={x}>{x.d}: {R(x.v)}</Item>)}</div>
+        <div className="m"><span>previsto: {p.l.length === 1 ? 'entra quando você anotar o gasto' : 'entram quando você anotar os gastos'}</span></div>
+      </div>
+      <span className="v mu">{R(p.v)}</span>
+      {vaga && <button className="x ed vz" aria-hidden="true" tabIndex={-1} disabled><Icone n="editar" /></button>}
+    </div>
   );
 }
 

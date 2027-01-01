@@ -97,12 +97,10 @@ export default function Mes() {
               <Vales ym={ym} />
               <Faturas c={c} />
             </div>
-            {!buscando && (
-              <div className="lado-fim">
-                <Divididos c={c} />
-                <PorCategoria c={c} />
-              </div>
-            )}
+            <div className="lado-fim">
+              <Divididos c={c} />
+              <PorCategoria c={c} />
+            </div>
           </div>
         </div>
       </div>
@@ -198,7 +196,7 @@ function Gastos({ c, buscando, achados, geral, todos, setEscopo, abrirMes }) {
           {!todos && (
             <p className="mu" style={{ margin: '0 0 8px' }}>
               {achados
-                ? 'Divididos e categorias ficam escondidos durante a busca.'
+                ? ''
                 : geral.total
                   ? 'Nada em ' + nomeMes(ym).toLowerCase() + ', mas encontrei ' + (geral.total === 1 ? '1 item' : geral.total + ' itens') + ' em outros meses.'
                   : 'Nada encontrado. Confira a escrita ou tente outra palavra.'}{' '}

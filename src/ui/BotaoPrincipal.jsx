@@ -1,6 +1,7 @@
 // O botão que fica no canto de cada página (Novo lançamento, Nova meta…). A tecla N faz o mesmo.
-// Ele encolhe para só o "+", na margem, quando a página rola ou quando o nome tamparia um botão ou um
-// campo. Com o mouse em cima, o nome aparece.
+// No alto da página ele aparece com o nome; quando ela rola, encolhe para só o "+", na margem, e não
+// tampa mais nada. Em página que não rola, encolhe se o nome ficar em cima de um botão ou campo.
+// Com o mouse em cima, o nome aparece.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icone from './Icone.jsx';
@@ -11,6 +12,9 @@ const CLICAVEIS = 'main button,main a,main input,main select,main summary';
 
 /** Rolou a página, ou a coluna da direita (que tem rolagem própria)? */
 const rolou = () => window.scrollY > ROLOU || (document.querySelector('.col-rola')?.scrollTop || 0) > ROLOU;
+
+/** Dá para rolar a página o bastante para ele encolher? */
+const rola = () => document.documentElement.scrollHeight - window.innerHeight > ROLOU;
 
 /** O botão inteiro (l x a pixels, a 28 do canto) ficaria em cima de algo em que se clica? */
 function tampa(botao, { l, a }) {
@@ -35,7 +39,7 @@ export default function BotaoPrincipal({ aoClicar, children }) {
     const b = botao.current;
     if (!b) return;
     if (!inteiro.current) inteiro.current = { l: b.offsetWidth, a: b.offsetHeight };
-    setMini(rolou() || tampa(b, inteiro.current));
+    setMini(rolou() || (!rola() && tampa(b, inteiro.current)));
   };
   // A cada mudança na tela (um aviso que some, uma lista que abre) e ao rolar ou mudar a janela
   useLayoutEffect(() => conferir.current());

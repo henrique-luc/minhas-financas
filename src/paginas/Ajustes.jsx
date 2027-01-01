@@ -6,7 +6,7 @@ import { S, commit, save, substituirDados, useDados } from '../lib/store.js';
 import { R, az, lbl, letraSobre, mesAtual } from '../lib/util.js';
 import { recargaEm, saldoDoVale } from '../lib/vales.js';
 import {
-  adicionarPessoa, anosComDados, baixarArquivo, corPessoa, dicaFechamento, marcarDiferentes, parecidas, pessoas, planilha,
+  adicionarPessoa, anosComDados, baixarArquivo, corPessoa, marcarDiferentes, parecidas, pessoas, planilha, quandoPaga,
   renomearCartao, renomearPessoa, trocarCategoria, usoCartoes, usoCategorias,
 } from '../lib/ajustes.js';
 import { Dialogo, useUI } from '../ui/contexto.jsx';
@@ -100,6 +100,9 @@ function Voce() {
 // Cartões
 // ---------------------------------------------------------------------------
 
+/** O cartão em miniatura, na cor dele */
+const Plastico = ({ cor }) => <span className="aj-tile" style={{ background: cor }} aria-hidden="true"><i /></span>;
+
 function Cartoes() {
   const { abrir, ask, toast } = useUI();
   const [editando, setEditando] = useState('');
@@ -145,64 +148,43 @@ function Cartoes() {
       {!ativos.length && !valesAtivos.length && <p className="mu">Nenhum cartão ainda. Adicione os seus para separar as faturas no Mês.</p>}
 
       {ativos.map((c) => {
-        const padrao = S.defCard === c.n;
         const aberto = editando === c.n;
         return (
           <div key={c.n} className="aj-cartao">
-            <div className="aj-tile" style={{ background: c.c, color: letraSobre(c.c) }}><i /><span>{c.n}</span></div>
+            <Plastico cor={c.c} />
             <div className="aj-cartao-info">
-              <div>
-                {aberto ? (
-                  <input
-                    className="aj-nome"
-                    aria-label="Nome do cartão"
-                    defaultValue={c.n}
-                    onBlur={(e) => {
-                      const n = e.target.value.trim();
-                      if (n && n !== c.n) {
-                        if (renomearCartao(c.n, n)) {
-                          setEditando(n);
-                          commit();
-                        } else toast('Já existe um cartão ou pagamento com esse nome.');
-                      }
-                    }}
-                    onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-                  />
-                ) : (
-                  <b>{c.n}</b>
-                )}
-                {padrao ? <span className="bd aj-padrao">padrão</span> : (
-                  <button
-                    className="btn sm"
-                    onClick={() => {
-                      S.defCard = c.n;
-                      commit();
-                    }}
-                  >
-                    Tornar padrão
-                  </button>
-                )}
-              </div>
-              <div className="aj-dias">
-                <label>
-                  Fecha dia
-                  <input type="number" min="1" max="31" inputMode="numeric" defaultValue={c.cl || ''} onBlur={(e) => mudarDia(c, 'cl', e.target.value)} />
-                </label>
-                <label>
-                  Vence dia
-                  <input type="number" min="1" max="31" inputMode="numeric" defaultValue={c.vc || ''} onBlur={(e) => mudarDia(c, 'vc', e.target.value)} />
-                </label>
-              </div>
-              <small className="mu">{dicaFechamento(c)}</small>
-              {aberto && (
-                <Paleta
-                  cor={c.c}
-                  mudar={(cor) => {
-                    c.c = cor;
-                    commit();
+              {aberto ? (
+                <input
+                  className="aj-nome"
+                  aria-label="Nome do cartão"
+                  defaultValue={c.n}
+                  onBlur={(e) => {
+                    const n = e.target.value.trim();
+                    if (n && n !== c.n) {
+                      if (renomearCartao(c.n, n)) {
+                        setEditando(n);
+                        commit();
+                      } else toast('Já existe um cartão ou pagamento com esse nome.');
+                    }
                   }}
+                  onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
                 />
+              ) : (
+                <>
+                  <b>{c.n}{S.defCard === c.n && <span className="bd aj-padrao">padrão</span>}</b>
+                  <small className="mu">{quandoPaga(c)}</small>
+                </>
               )}
+            </div>
+            <div className="aj-dias">
+              <label>
+                Fecha dia
+                <input type="number" min="1" max="31" inputMode="numeric" defaultValue={c.cl || ''} onBlur={(e) => mudarDia(c, 'cl', e.target.value)} />
+              </label>
+              <label>
+                Vence dia
+                <input type="number" min="1" max="31" inputMode="numeric" defaultValue={c.vc || ''} onBlur={(e) => mudarDia(c, 'vc', e.target.value)} />
+              </label>
             </div>
             <div className="ac">
               <button className={'x' + (aberto ? ' on' : '')} title={aberto ? 'Pronto' : 'Editar nome e cor'} aria-label={aberto ? 'Pronto' : 'Editar ' + c.n} onClick={() => setEditando(aberto ? '' : c.n)}>
@@ -212,6 +194,15 @@ function Cartoes() {
                 <Icone n="arquivar" />
               </button>
             </div>
+            {aberto && (
+              <Paleta
+                cor={c.c}
+                mudar={(cor) => {
+                  c.c = cor;
+                  commit();
+                }}
+              />
+            )}
           </div>
         );
       })}
@@ -220,12 +211,12 @@ function Cartoes() {
         const r = recargaEm(v, mesAtual());
         return (
           <div key={v.id} className="aj-cartao">
-            <div className="aj-tile" style={{ background: v.c, color: letraSobre(v.c) }}><i /><span>{v.n}</span></div>
+            <Plastico cor={v.c} />
             <div className="aj-cartao-info">
-              <div><b>{v.n}</b></div>
-              <small className="mu">{r.v > 0 ? 'entram ' + R(r.v) + ' todo dia ' + r.dia : 'não entra valor novo'}</small>
-              <small className="mu">hoje tem {R(saldoDoVale(v))}</small>
+              <b>{v.n}</b>
+              <small className="mu">{r.v > 0 ? 'Entram ' + R(r.v) + ' todo dia ' + r.dia : 'Não entra valor novo'}</small>
             </div>
+            <div className="aj-dias">Hoje tem <b>{R(saldoDoVale(v))}</b></div>
             <div className="ac">
               <button className="x" title="Editar vale" aria-label={'Editar ' + v.n} onClick={() => abrir(<EditarVale id={v.id} />)}>
                 <Icone n="editar" />
@@ -237,6 +228,22 @@ function Cartoes() {
           </div>
         );
       })}
+
+      {(ativos.length > 1 || (ativos.length === 1 && S.defCard !== ativos[0].n)) && (
+        <label className="aj-pad">
+          <span><b>Cartão padrão</b><small className="mu">Já vem escolhido quando você anota um gasto.</small></span>
+          <select
+            value={ativos.some((c) => c.n === S.defCard) ? S.defCard : ''}
+            onChange={(e) => {
+              S.defCard = e.target.value;
+              commit();
+            }}
+          >
+            {!ativos.some((c) => c.n === S.defCard) && <option value="" disabled>Escolha</option>}
+            {ativos.map((c) => <option key={c.n}>{c.n}</option>)}
+          </select>
+        </label>
+      )}
 
       {arquivados.length > 0 && (
         <div className="aj-arq">
@@ -273,7 +280,7 @@ function Cartoes() {
           })}
         </div>
       )}
-      <p className="mu aj-nota">Arquivar tira o cartão das opções de pagamento, mas o histórico continua com a cor dele. Pix, Débito, Boleto e Dinheiro já existem e não contam como cartão.</p>
+      <p className="mu aj-nota">Compra feita no dia em que a fatura fecha já vai para a próxima. Arquivar tira o cartão das opções de pagamento, mas o histórico continua com a cor dele. Pix, Débito, Boleto e Dinheiro já existem e não contam como cartão.</p>
     </section>
   );
 }

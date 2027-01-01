@@ -11,6 +11,15 @@
  */
 export const NOVIDADES = [
   {
+    v: '2.21.1',
+    itens: [
+      { t: 'Botão do canto', d: 'no alto da página ele aparece sempre com o nome, e só vira + quando você rola.' },
+      { t: 'Cartões em Ajustes', d: 'cada um em uma linha só, com o dia em que você paga o que comprar hoje.' },
+      { t: 'Cartão padrão', d: 'agora é uma escolha só, embaixo da lista.' },
+      { t: 'Quem vai te dever', d: 'em Divididos, a parte das pessoas nos gastos previstos já aparece, também nos meses que vêm. E a busca não esconde mais esse cartão.' },
+    ],
+  },
+  {
     v: '2.21.0',
     itens: [
       { t: 'Prêmio do cartão', d: 'escolha o que você ganha quando juntar os carimbos do ano.', p: 1, ir: 'premio' },

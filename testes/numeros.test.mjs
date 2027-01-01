@@ -1,11 +1,12 @@
 // Contas corrigidas na 2.10.1 (grupo "Números errados").
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { S } from '../src/lib/store.js';
 import { calc, jornada } from '../src/lib/calc.js';
 import { agendaMes } from '../src/lib/dividas.js';
 import { previstas } from '../src/lib/entradasFixas.js';
 import { mesAoEditar, mesDaCompra, mesSugerido } from '../src/lib/faturas.js';
-import { anosComDados, planilha } from '../src/lib/ajustes.js';
+import { anosComDados, planilha, quandoPaga } from '../src/lib/ajustes.js';
 import { dados, hojeE, tx, voltarRelogio } from './ajuda.mjs';
 
 afterEach(voltarRelogio);
@@ -26,6 +27,15 @@ test('fatura: a compra entra no mês em que a fatura vence', () => {
   // Só gasto segue a fatura.
   assert.equal(mesSugerido('in', 'Nubank', '2026-12-20'), '2026-12');
   assert.equal(mesSugerido('var', 'Nubank', '2026-12-20'), '2027-01');
+});
+
+test('lista de cartões: quando se paga a compra feita hoje', () => {
+  dados({ cards: CARTOES.concat({ n: 'Só fecha', c: '#444', cl: 28 }, { n: 'Fim do mês', c: '#555', cl: 20, vc: 31 }) });
+  const frases = () => S.cards.map(quandoPaga);
+  hojeE('2026-12-24');
+  assert.deepEqual(frases(), ['Comprou hoje, paga em 17/01', 'Comprou hoje, paga em 05/01', 'Comprou hoje, paga em 08/01', 'Falta o dia em que fecha', 'Comprou hoje, entra na fatura de dezembro', 'Comprou hoje, paga em 31/01']);
+  hojeE('2027-01-28');
+  assert.deepEqual(frases().slice(1), ['Comprou hoje, paga em 05/03', 'Comprou hoje, paga em 08/02', 'Falta o dia em que fecha', 'Comprou hoje, entra na fatura de fevereiro', 'Comprou hoje, paga em 28/02']);
 });
 
 test('editar: trocar a data, o cartão ou nada', () => {
